@@ -292,13 +292,18 @@ export function createRenderer(canvas, tables) {
   }
 
   const ALL_VISIBLE = ORBITALS.map(() => true);
+  const orderData = new Int32Array(NUM_ORBITALS);
 
   // Packed detections of the streak path (1/k buffer size).
   let detTarget = null;
 
-  // Pack the occupied, visible orbitals of `el` into the uniform block.
-  function uploadOrbitals(el, visible, gains, scheme) {
+  // Pack the occupied, visible orbitals of `el` into the uniform block (slot
+  // order = canonical order; the random streams are keyed by slot) and
+  // return their count and visiting order: in nearest color largest
+  // physical extent (extent / kappa) first, see uOrder in fragment.glsl.
+  function uploadOrbitals(el, visible, gains, scheme, nearest) {
     let count = 0;
+    const reach = [];
     ORBITALS.forEach((o, i) => {
       if (!(el.occupancy[i] > 0) || !visible[i]) return;
       const b = STRIDE * count++;
@@ -312,11 +317,14 @@ export function createRenderer(canvas, tables) {
       blockData[b + 5] = row;
       blockData[b + 6] = chroma;
       blockData[b + 7] = tables.rows[row].extent;
+      reach.push(tables.rows[row].extent / (el.zeff[i] / o.n));
       blockData.set(coefs, b + 8);
     });
     gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, blockData, 0, Math.max(1, count) * STRIDE);
-    return count;
+    const order = reach.map((r, slot) => slot);
+    if (nearest) order.sort((a, b) => reach[b] - reach[a] || a - b);
+    return { count, order };
   }
 
   /**
@@ -374,7 +382,9 @@ export function createRenderer(canvas, tables) {
         state.bohrPerPixel ?? null);
       const viewArea = 4 * geo.halfExtent[0] * geo.halfExtent[1];
       const gains = orbitalGains(tables, el, state.density, viewArea, state.equalize);
-      const count = uploadOrbitals(el, visible, gains, scheme);
+      const { count, order } = uploadOrbitals(el, visible, gains, scheme, nearest);
+      orderData.fill(0).set(order);
+      gl.uniform1iv(u.uOrder, orderData);
 
       // The pane's 1/k buffer region covers bw*k x bh*k device pixels
       // (>= rect); the vertex shader scales its NDC so geometry matches

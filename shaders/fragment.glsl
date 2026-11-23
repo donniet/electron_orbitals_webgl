@@ -135,6 +135,12 @@ layout(std140) uniform Orbitals {
   Orbital uOrbitals[NUM_ORBITALS];
 };
 uniform int uCount;
+// Visiting order of the slots (nearest color): largest physical extent
+// first, so a detection near the front is found early and the marches of
+// orbitals lying behind it stop at once (nearestDepthRef's tStop). The
+// result does not depend on the order: a march stops early only once its
+// orbital can no longer be the nearest. Blend: slot order.
+uniform int uOrder[NUM_ORBITALS];
 
 // This pixel's ray, from the vertex shader (atom frame, Bohr):
 in vec3 vP;                  // closest point of the ray to the nucleus
@@ -203,8 +209,9 @@ void main() {
   vec3 nearX = vec3(0.0);     // the nearest detection, scaled by its orbital's kappa
 #endif
 
-  for (int i = 0; i < NUM_ORBITALS; i++) {
-    if (i >= uCount) break;
+  for (int j = 0; j < NUM_ORBITALS; j++) {
+    if (j >= uCount) break;
+    int i = uOrder[j];                          // slot: random streams follow it
     Orbital o = uOrbitals[i];
     vec4 orb = o.orb;
     float kappa = orb.y;
