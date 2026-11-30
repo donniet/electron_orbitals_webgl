@@ -348,8 +348,8 @@ export function jacobiEigen(A0) {
 }
 
 // Momentum (units of kappa, atom frame) of a streak for pixel key
-// [x, y, seed] and the detection at scaled point X; mode 'global' | 'local'
-// | 'axis'. Mirrors the momentum part of streakHalf().
+// [x, y, seed] and the detection at scaled point X; mode 'global' | 'local'.
+// Mirrors the momentum part of streakHalf().
 export function streakMomentum(tables, orbital, key, mode = 'global', X = null) {
   if (mode === 'global') {
     const dir = momentumDirection(orbital, key);
@@ -364,14 +364,6 @@ export function streakMomentum(tables, orbital, key, mode = 'global', X = null) 
   const z = [m0 * Math.cos(2 * Math.PI * r[1]), m0 * Math.sin(2 * Math.PI * r[1]), m1 * Math.cos(2 * Math.PI * r[3])];
   const zV = [0, 1, 2].map(k => V[0][k] * z[0] + V[1][k] * z[1] + V[2][k] * z[2]);
   const fromBasis = w => [0, 1, 2].map(i => V[i][0] * w[0] + V[i][1] * w[1] + V[i][2] * w[2]);
-  if (mode === 'axis') {
-    // principal axis; random within the eigenspace of coinciding largest
-    // eigenvalues (spectral weight (lam / max)^8 on z)
-    const lmax = Math.max(...l);
-    const a = fromBasis(l.map((v, k) => (v / Math.max(lmax, 1e-30)) ** 8 * zV[k]));
-    const al = Math.hypot(...a);
-    return al > 0 ? a.map(c => Math.sqrt(lmax) * c / al) : [0, 0, 0];
-  }
   // symmetric square root V sqrt(L) V^T z (independent of the eigenbasis)
   return fromBasis(l.map((v, k) => Math.sqrt(v) * zV[k]));
 }

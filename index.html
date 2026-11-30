@@ -15,7 +15,57 @@
       <canvas id="gl"></canvas>
       <canvas id="overlay"></canvas>
       <button id="rec-dot" class="rec-dot" title="Render a video" aria-label="Render a video" aria-pressed="false"></button>
+      <!-- Transport, left of the record dot and drawn like it (STYLE.md). -->
+      <div class="vtransport">
+        <button id="v-play" class="vt" aria-label="Pause" title="Pause (space)">
+          <svg class="v-ico v-when-off" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/><rect x="9.4" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/></svg>
+          <svg class="v-ico v-when-on" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 1.5v13l11-6.5Z" fill="currentColor"/></svg>
+        </button>
+        <button id="v-step" class="vt" aria-label="Step one frame" title="Step: draw one new frame (pause first)">
+          <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 1.5v13l9-6.5Z" fill="currentColor"/><rect x="11.4" y="1.5" width="3.1" height="13" rx="0.8" fill="currentColor"/></svg>
+        </button>
+      </div>
       <div id="error" hidden></div>
+    </div>
+    <!-- View controls: over the view's bottom-left on wide stages, a strip
+         below it on narrow ones (STYLE.md). -->
+    <div id="vbar" class="vbar" role="toolbar" aria-label="View controls">
+      <label class="vslider" id="v-exposure-wrap">
+        <span class="v-lbl" data-reset="exposure">
+          <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="2" width="14" height="14" rx="2.5"/><path d="M2.8 15.2 15.2 2.8"/><path d="M4.5 6.5h4M6.5 4.5v4M10 12.5h4"/></svg>
+          <span>Exposure</span>
+          <output id="v-exposure-val"></output>
+        </span>
+        <input id="v-exposure" type="range" min="-20" max="5" step="1">
+      </label>
+      <label class="vslider" id="v-gamma-wrap">
+        <span class="v-lbl" data-reset="gamma">
+          <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2" y="2" width="14" height="14" rx="2.5" stroke-width="1" opacity="0.5"/><path id="v-tone-curve" stroke-width="1.7"/></svg>
+          <span>Tone</span>
+          <output id="v-gamma-val"></output>
+        </span>
+        <input id="v-gamma" type="range" min="0.2" max="1.5" step="0.05">
+      </label>
+      <div class="vtoggles">
+        <button id="v-cut" class="vtog" aria-label="Cut away front half" aria-pressed="false">
+          <svg class="v-ico" aria-hidden="true" width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 2a7 7 0 0 1 0 14Z" fill="currentColor" fill-opacity="0.3" stroke="none"/><path d="M9 2a7 7 0 0 1 0 14"/><path d="M9 2a7 7 0 0 0 0 14" stroke-dasharray="1.4 2.2" opacity="0.7"/><path d="M9 0.8v16.4" stroke-width="1.9"/></svg>
+        </button>
+        <button id="v-xray" class="vtog" aria-label="X-ray" aria-pressed="false">
+          <svg class="v-ico" aria-hidden="true" width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 4.67A5 5 0 0 1 9 13.33A5 5 0 0 1 9 4.67Z" fill="currentColor" fill-opacity="0.5" stroke="none"/><circle cx="6.5" cy="9" r="5"/><circle cx="11.5" cy="9" r="5"/></svg>
+        </button>
+        <button id="v-momentum" class="vtog" aria-label="Momentum lines" aria-pressed="false">
+          <svg class="v-ico v-when-off" aria-hidden="true" width="22" height="22" viewBox="0 0 18 18"><g fill="currentColor"><circle cx="4.5" cy="5" r="1.35"/><circle cx="11" cy="3.6" r="1.35"/><circle cx="14.4" cy="9.6" r="1.35"/><circle cx="6.2" cy="12.6" r="1.35"/><circle cx="11.6" cy="14.4" r="1.35"/><circle cx="8.6" cy="8.6" r="1.35"/></g></svg>
+          <svg class="v-ico v-when-on" aria-hidden="true" width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.87 3.77L7.13 6.23M12.23 0.97L9.77 6.23M13.17 6.97L15.63 12.23M8.93 11.61L3.47 13.59M9.38 12.54L13.82 16.26M8.85 5.71L8.35 11.49"/><g fill="currentColor" stroke="none"><circle cx="4.5" cy="5" r="0.9"/><circle cx="11" cy="3.6" r="0.9"/><circle cx="14.4" cy="9.6" r="0.9"/><circle cx="6.2" cy="12.6" r="0.9"/><circle cx="11.6" cy="14.4" r="0.9"/><circle cx="8.6" cy="8.6" r="0.9"/></g></svg>
+        </button>
+        <button id="v-bg" class="vtog" aria-label="White background" aria-pressed="false">
+          <svg class="v-ico" aria-hidden="true" width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2a7 7 0 0 0 0 14Z" fill="currentColor" stroke="none"/><circle cx="9" cy="9" r="7"/></svg>
+        </button>
+        <button id="v-res" class="vtog vmulti" aria-label="Resolution">
+          <svg class="v-ico v-res-full" aria-hidden="true" width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 2h3.5v3.5H2ZM9 2h3.5v3.5H9ZM5.5 5.5h3.5v3.5H5.5ZM12.5 5.5h3.5v3.5h-3.5ZM2 9h3.5v3.5H2ZM9 9h3.5v3.5H9ZM5.5 12.5h3.5v3.5H5.5ZM12.5 12.5h3.5v3.5h-3.5Z" fill="currentColor" stroke="none"/><rect x="2" y="2" width="14" height="14" rx="1"/></svg>
+          <svg class="v-ico v-res-half" aria-hidden="true" width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 2h7v7H2ZM9 9h7v7H9Z" fill="currentColor" stroke="none"/><rect x="2" y="2" width="14" height="14" rx="1"/></svg>
+          <span class="v-badge" aria-hidden="true">A</span>
+        </button>
+      </div>
     </div>
   </main>
 
@@ -105,11 +155,10 @@
       </label>
       <div id="palette-key" class="palette-key" hidden></div>
       <p id="palette-note" class="note" hidden>Phase and momentum color each detection, so they need Nearest color; Blend shows Shape.</p>
-      <div class="row" id="streak-row" title="Nearest color only. Draws each detection as a short line along the electron's momentum at that point: its local momentum spread, from the Wigner function (T = −½ ∇∇ ln|ψ|). Local: a random momentum with that spread. Axis: the spread's main axis. Lines have no arrow (+p and −p are equally likely); lengths are relative to each orbital's typical momentum. (m)">
+      <div class="row" id="streak-row" title="Nearest color only. Draws each detection as a short line along the electron's momentum at that point: its local momentum spread, from the Wigner function (T = −½ ∇∇ ln|ψ|). Local: a random momentum with that spread. Lines have no arrow (+p and −p are equally likely); lengths are relative to each orbital's typical momentum. (m)">
         <span>Momentum</span>
         <label><input type="radio" name="streakmode" value="off"> Off</label>
         <label><input type="radio" name="streakmode" value="local"> Local</label>
-        <label><input type="radio" name="streakmode" value="axis"> Axis</label>
       </div>
       <div class="row" id="fog-row" title="Nearest color only. Dims each detection by its depth, falling off with distance squared (Gaussian fog): full brightness at the front of the atom (its atomic radius, or the cut plane), fading toward the back; higher strength fades sooner. A visual cue for depth, not physics. Denser lines of sight tend to have nearer detections, so fog also brightens dense regions slightly. (f)">
         <label><input type="checkbox" id="fog"> Depth fog</label>

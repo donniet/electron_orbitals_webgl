@@ -53,7 +53,7 @@ const state = {
   fixedScale: params.get('scale') === 'fixed',
   cut: params.get('cut') === '1',  // cut-away: only the cloud behind the nucleus
   color: params.get('color') === 'blend' ? 'blend' : 'nearest',
-  // momentum streaks (nearest color only): false | 'local' | 'axis' | 'global' (URL only)
+  // momentum streaks (nearest color only): false | 'local' | 'global' (URL only)
   streaks: streakParam(params.get('streaks')),
   scheme: schemeParam(params.get('scheme')),   // color scheme: what hue encodes
   radialMode: 'auto',            // 'auto' | 'shell' | 'subshell'

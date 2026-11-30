@@ -116,8 +116,7 @@ uniform sampler2D uMomentumTables;
 uniform mat3  uRot;
 uniform float uStreakLen;
 // 0: global -- a sample of the orbital's whole momentum distribution;
-// 1: local  -- a sample of the local momentum spread at the detection;
-// 2: axis   -- the principal axis of that local spread.
+// 1: local  -- a sample of the local momentum spread at the detection.
 uniform int   uStreakMode;
 #endif
 
@@ -599,9 +598,7 @@ float momentumQ(int row, float F) {
 // pattern), rotated to view space, projected onto the screen, scaled by
 // uStreakLen and clamped to STREAK_R.
 //  global: q * direction from the whole momentum distribution;
-//  local:  a Gaussian sample with covariance T (negative part dropped);
-//  axis:   sqrt(largest eigenvalue of T) along its eigenvector (random
-//          within the eigenspace where the largest eigenvalues coincide).
+//  local:  a Gaussian sample with covariance T (negative part dropped).
 vec2 streakHalf(Orbital o, uvec3 key, vec3 X) {
   vec3 p;
   if (uStreakMode == 0) {
@@ -614,23 +611,10 @@ vec2 streakHalf(Orbital o, uvec3 key, vec3 X) {
     vec2 m = sqrt(-2.0 * log(1.0 - r.xz));                 // Box-Muller, 1 - u in (0, 1]
     vec3 z = vec3(m.x * cos(TWO_PI * r.y), m.x * sin(TWO_PI * r.y), m.y * cos(TWO_PI * r.w));
     vec3 zV = transpose(V) * z;                            // z in the eigenbasis
-    if (uStreakMode == 2) {
-      // Principal axis, length sqrt(largest eigenvalue). Where the largest
-      // eigenvalues coincide (the tangential plane of s) no axis is singled
-      // out: the direction is random in that eigenspace, from the spectral
-      // weight (lam / max)^8 applied to z -- a function of T alone.
-      float lmax = max(lam.x, max(lam.y, lam.z));
-      vec3 w = lam / max(lmax, 1e-30);
-      w *= w; w *= w; w *= w;
-      vec3 a = V * (w * zV);
-      float al = length(a);
-      p = al > 0.0 ? sqrt(lmax) * a / al : vec3(0.0);
-    } else {
-      // symmetric square root V sqrt(L) V^T: unique even where eigenvalues
-      // coincide, so the sample does not depend on the eigenbasis Jacobi
-      // happens to pick
-      p = V * (sqrt(lam) * zV);
-    }
+    // symmetric square root V sqrt(L) V^T: unique even where eigenvalues
+    // coincide, so the sample does not depend on the eigenbasis Jacobi
+    // happens to pick
+    p = V * (sqrt(lam) * zV);
   }
   vec2 h = uStreakLen * (transpose(uRot) * p).xy;         // atom -> view
   float len = length(h);

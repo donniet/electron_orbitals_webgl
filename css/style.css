@@ -31,6 +31,8 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--bg);
+  position: relative;            /* the view controls are placed over the view */
+  container-type: inline-size;   /* ...or below it when the stage is narrow */
 }
 #view {
   position: relative;
@@ -112,6 +114,113 @@ footer a { color: var(--accent); }
 .rec-dot.blink { animation: rec-blink 1s steps(2, jump-none) infinite; }
 @keyframes rec-blink { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .rec-dot.blink { animation: none; outline: 2px solid #e0302a; outline-offset: 2px; } }
+
+/* ---------------------------------------------------------------- view controls */
+/* Controls drawn on the image itself, with no panel behind them: legibility
+   comes from a halo in the background color, as for the canvas labels.
+   Rules and rationale: STYLE.md. */
+:root {
+  --ov-fg: #f4f6fa;                /* text, icons, slider track and thumb */
+  --ov-halo: rgba(0, 0, 0, 0.9);   /* matches the canvas overlay's halo */
+  --ov-bg: #000;                   /* the view's background */
+}
+body.mode-white {
+  --ov-fg: #11141a;
+  --ov-halo: rgba(255, 255, 255, 0.9);
+  --ov-bg: #fff;
+}
+.v-ico { flex: none; filter: drop-shadow(0 0 1px var(--ov-halo)) drop-shadow(0 0 3px var(--ov-halo)); }
+
+/* Transport: 16 px glyphs left of the record dot, drawn like it. */
+.vtransport { position: absolute; top: 30px; right: 34px; z-index: 1; display: flex; gap: 2px; }
+.vt {
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--ov-fg); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.vt:hover:not(:disabled) .v-ico { transform: scale(1.15); }
+.vt:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* The bar: bottom-left, after the axes gizmo, clear of the scale bar
+   (at most 30% of the pane plus its margin). */
+.vbar {
+  position: absolute; left: 100px; right: calc(30% + 40px); bottom: 12px; z-index: 1;
+  display: flex; flex-wrap: wrap-reverse; align-items: flex-end; gap: 4px 24px;
+  pointer-events: none;            /* only the controls themselves take input */
+  color: var(--ov-fg); font-size: 13px;
+}
+.vbar > * { pointer-events: auto; }
+#view.rendering .vtransport, #view.rendering ~ .vbar { display: none; }   /* a video is rendering */
+
+/* Slider: icon, name and value above a thin track. */
+.vslider { display: flex; flex-direction: column; width: 160px; }
+.v-lbl {
+  display: flex; align-items: center; gap: 6px; user-select: none;
+  text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo), 0 0 9px var(--ov-halo);
+}
+.v-lbl output { margin-left: auto; font-variant-numeric: tabular-nums; }
+.vslider input {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 32px;
+  margin: 0; padding: 0; background: transparent; cursor: pointer;
+}
+.vslider input::-webkit-slider-runnable-track {
+  height: 2px; border-radius: 1px; background: var(--ov-fg);
+  box-shadow: 0 0 0 1px var(--ov-halo), 0 0 5px var(--ov-halo);
+}
+.vslider input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box;
+  width: 16px; height: 16px; margin-top: -7px; border-radius: 50%;
+  background: var(--ov-fg); border: 2px solid var(--ov-halo); box-shadow: 0 0 5px var(--ov-halo);
+}
+.vslider input::-moz-range-track {
+  height: 2px; border-radius: 1px; background: var(--ov-fg);
+  box-shadow: 0 0 0 1px var(--ov-halo), 0 0 5px var(--ov-halo);
+}
+.vslider input::-moz-range-thumb {
+  box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--ov-fg); border: 2px solid var(--ov-halo);
+}
+
+/* Toggles: a 44 px round target around a 22 px icon. Pressed: a solid
+   disc in the foreground color with the icon cut out of it. */
+.vtoggles { display: flex; gap: 4px; }
+.vtog {
+  position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ov-fg); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.vtog:hover:not(:disabled) { background: color-mix(in srgb, var(--ov-fg) 16%, transparent); }
+.vtog[aria-pressed=true] {
+  background: var(--ov-fg); color: var(--ov-bg);
+  box-shadow: 0 0 0 2px var(--ov-halo), 0 0 8px var(--ov-halo);
+}
+.vtog[aria-pressed=true] .v-ico { filter: none; }
+.vtog:disabled { opacity: 0.35; cursor: not-allowed; }
+.vtog:focus-visible, .vt:focus-visible, .vslider input:focus-visible {
+  outline: 2px solid var(--ov-fg); outline-offset: 2px;
+}
+/* Two-icon controls (play/pause, momentum): .on picks the icon. */
+.on > .v-when-off, :not(.on) > .v-when-on { display: none; }
+/* Resolution: the grid shows what is drawn (data-k), the badge marks Auto. */
+.vtog[data-k="2"] .v-res-full, .vtog:not([data-k="2"]) .v-res-half { display: none; }
+.v-badge {
+  position: absolute; top: 5px; right: 2px; padding: 1px 3px; border-radius: 3px;
+  font: 700 9px/1 system-ui, sans-serif;
+  background: var(--ov-fg); color: var(--ov-bg); box-shadow: 0 0 0 1px var(--ov-halo);
+}
+.vtog:not([data-auto]) .v-badge { display: none; }
+
+/* Mid-width stages: shorter sliders keep the bar on one line. */
+@container (max-width: 1159px) { .vslider { width: 130px; } }
+/* Narrow stage (phones): the bar no longer fits beside the gizmo and scale
+   bar, so it becomes a strip below the view, on the view's background. */
+@container (max-width: 619px) {
+  .vbar {
+    position: static; padding: 4px 10px 6px; background: var(--ov-bg);
+    flex-wrap: wrap; gap: 2px 20px;
+  }
+  .vslider { width: 140px; }
+}
 
 /* Recording controls: take the periodic-table strip's place, at the height
    of the collapsed strip (set from JS: it depends on the layout). Compact

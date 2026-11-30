@@ -36,6 +36,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | Path | Role |
 |---|---|
 | `index.html`, `css/style.css` | Page and styles (responsive: stacked layout in portrait/narrow, compact strip on short screens). `css/categories.css`: element-category colors, shared with the print page. |
+| `STYLE.md` | Style guide for controls on the view (`#vbar`, transport): halo legibility, both themes, toggle/slider anatomy, icons, tooltips. Follow it when moving a panel control onto the view. |
 | `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme) and model notes. State comes in the URL (`printParams` in `main.js`). |
 | `js/main.js` | App state, frame loop, resize, render scale (Auto/Full/Half), spin, selection actions. |
 | `js/renderer.js` | WebGL renderer: `renderViews` (one pane per atom), `splitViews`, view geometry (`viewRadius`, `baseHalf`), equalize gains, d/f peak search. |

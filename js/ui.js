@@ -119,6 +119,7 @@ export function buildUI(app) {
   for (const r of document.querySelectorAll('input[name=resmode]')) {
     r.addEventListener('change', () => r.checked && app.setResMode(r.value));
   }
+  buildViewControls(app);
   $('#pause').addEventListener('click', () => app.setPaused(!app.state.paused));
   $('#step').addEventListener('click', () => app.step());
   $('#debug-seed').addEventListener('change', e => app.setDebugSeed(e.target.checked));
@@ -148,13 +149,109 @@ export function buildUI(app) {
       app.setFog(!app.state.fogOn);
     }
     else if (e.key === 'm') {
-      // off -> local -> axis -> off (momentum lines need nearest color)
-      const next = { local: 'axis', axis: false }[app.state.streaks] ?? 'local';
+      // off <-> local (momentum lines need nearest color)
+      const next = app.state.streaks ? false : 'local';
       if (next && app.state.color !== 'nearest') app.setColor('nearest');
       app.setStreaks(next);
     }
     else if (e.key === 'Escape') { if (app.pickingSecond) app.togglePicking(); else app.clearSecond(); }
   });
+}
+
+// ------------------------------------------------------------ view controls
+// The controls drawn on the view (#vbar, #v-play, #v-step; see STYLE.md).
+// They call the same app setters as the panel, and syncControls() updates
+// both, so the two stay in step while the panel copies remain.
+
+// Exposure moves in third-stops: value n -> density 2^(n/3), within the
+// model's range [0.01, 3]; 0 is the default (1).
+const EXPOSURE_MIN = 0.01, EXPOSURE_MAX = 3;
+const exposureToDensity = n => Math.min(EXPOSURE_MAX, Math.max(EXPOSURE_MIN, 2 ** (n / 3)));
+const densityToExposure = d => Math.round(3 * Math.log2(d));
+const RES_NEXT = { auto: 'full', full: 'half', half: 'auto' };
+const RES_TEXT = {
+  auto: 'Auto: full resolution, dropping to half only if frames are slow',
+  full: 'Full: one sample per screen pixel',
+  half: 'Half: one sample per 2×2 pixels (crisp grains, faster)',
+};
+const capital = s => s[0].toUpperCase() + s.slice(1);
+
+function buildViewControls(app) {
+  const exposure = $('#v-exposure'), gamma = $('#v-gamma');
+  exposure.addEventListener('input', () => app.setDensity(exposureToDensity(+exposure.value)));
+  gamma.addEventListener('input', () => app.setGamma(+gamma.value));
+  // Double-click a slider's name to reset it.
+  const defaults = { exposure: () => app.setDensity(1), gamma: () => app.setGamma(0.5) };
+  for (const lbl of document.querySelectorAll('#vbar [data-reset]')) {
+    lbl.addEventListener('dblclick', e => { e.preventDefault(); defaults[lbl.dataset.reset](); });
+  }
+  const s = () => app.state;
+  $('#v-cut').addEventListener('click', () => app.setCut(!s().cut));
+  $('#v-xray').addEventListener('click', () => app.setColor(s().color === 'blend' ? 'nearest' : 'blend'));
+  $('#v-momentum').addEventListener('click', () => app.setStreaks(s().streaks ? false : 'local'));
+  $('#v-bg').addEventListener('click', () => app.setMode(s().mode === 'white' ? 'dark' : 'white'));
+  $('#v-res').addEventListener('click', () => app.setResMode(RES_NEXT[s().resMode]));
+  $('#v-play').addEventListener('click', () => app.setPaused(!s().paused));
+  $('#v-step').addEventListener('click', () => app.step());
+}
+
+// Tone icon: the curve brightness = t^gamma in the icon's 18-unit box.
+function toneCurve(gamma) {
+  let d = '';
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    d += `${i ? 'L' : 'M'}${(3 + 12 * t).toFixed(2)} ${(15 - 12 * t ** gamma).toFixed(2)}`;
+  }
+  return d;
+}
+
+function syncViewControls(state) {
+  const set = (el, pressed, tip) => {
+    el.setAttribute('aria-pressed', String(pressed));
+    el.classList.toggle('on', pressed);
+    el.title = tip;
+  };
+  const d = state.density;
+  $('#v-exposure').value = densityToExposure(d);
+  $('#v-exposure-val').textContent = d.toFixed(d < 0.1 ? 3 : 2);
+  $('#v-exposure-wrap').title = (state.equalize
+    ? 'Exposure: with Equalize on, each orbital\'s peak expected detections per pixel is exposure × 20.'
+    : 'Exposure: mean electron detections per pixel per frame (if the whole atom were in view). More exposure, less noise.')
+    + ' Double-click the name to reset.';
+  $('#v-gamma').value = state.gamma;
+  $('#v-gamma-val').textContent = `γ ${state.gamma.toFixed(2)}`;
+  $('#v-tone-curve').setAttribute('d', toneCurve(state.gamma));
+  $('#v-gamma-wrap').title = 'Tone: brightness = (count ÷ full)^γ. Lower lifts single detections; 1 is linear. Double-click the name to reset.';
+
+  set($('#v-cut'), state.cut, state.cut
+    ? 'Cut away front half: on. Showing only the cloud behind a plane through the nucleus, parallel to the screen, at double brightness. Click to show the whole atom. (c)'
+    : 'Cut away front half: show only the cloud behind a plane through the nucleus, parallel to the screen (at double brightness). Rotate to see the depth structure. (c)');
+  const xray = state.color === 'blend';
+  set($('#v-xray'), xray, xray
+    ? 'X-ray: on. Mixing the colors of every orbital detected along each line of sight. Click to show only the nearest detection, like an opaque surface. (n)'
+    : 'X-ray: see through the cloud, mixing the colors of every orbital detected along each line of sight. Off shows only the nearest detection, like an opaque surface. (n)');
+  // Momentum lines draw the nearest detection, so they need X-ray off.
+  const mom = $('#v-momentum'), momOn = !!state.streaks && !xray;
+  const momWhat = 'Draws each detection as a short line along a momentum the electron could have there (from its local momentum spread, the Wigner function). No arrowheads: +p and −p are equally likely. (m)';
+  mom.disabled = xray;
+  set(mom, momOn, xray ? `Momentum lines need X-ray off (they draw the nearest detection). ${momWhat}`
+    : `Momentum lines: ${momOn ? 'on. Click for detection dots.' : 'off. Click to show them.'} ${momWhat}`);
+  const white = state.mode === 'white';
+  set($('#v-bg'), white, white
+    ? 'Background: white, the exact negative of the dark image (hues rotated 180°), for print and bright rooms. Click for dark.'
+    : 'Background: dark. Click for white, the exact negative of the dark image (hues rotated 180°), for print and bright rooms.');
+  const res = $('#v-res');
+  res.toggleAttribute('data-auto', state.resMode === 'auto');
+  if (state.resMode !== 'auto') res.dataset.k = state.resMode === 'half' ? '2' : '1';
+  res.title = `Resolution — ${RES_TEXT[state.resMode]}. Click for ${capital(RES_NEXT[state.resMode])}.`;
+  res.setAttribute('aria-label', `Resolution: ${state.resMode}`);
+
+  const play = $('#v-play');
+  play.classList.toggle('on', state.paused);       // on: show the play glyph
+  play.setAttribute('aria-label', state.paused ? 'Play' : 'Pause');
+  play.title = state.paused ? 'Play (space)' : 'Pause (space)';
+  $('#v-step').disabled = !state.paused;
+  $('#v-step').title = state.paused ? 'Step: draw one new frame' : 'Step: draw one new frame (pause first)';
 }
 
 // Long-press (touch: the equivalent of shift-click). Fires after `ms` unless
@@ -218,6 +315,7 @@ export function syncControls(state) {
   $('#debug-seed').checked = state.debugSeed;
   $('#show-overlay').checked = state.overlay;
   document.body.classList.toggle('mode-white', state.mode === 'white');
+  syncViewControls(state);
 }
 
 export function updateTable(app) {
@@ -482,6 +580,9 @@ function infoRow(k, v, title) {
 export function updatePerf(fps, renderK = 1, paused = false) {
   const res = renderK > 1 ? `1/${renderK} resolution` : 'full resolution';
   $('#perf').textContent = (paused ? 'paused' : `${fps.toFixed(0)} fps`) + ` · ${res}`;
+  // The resolution icon shows what is drawn (Auto may have dropped to half).
+  const v = $('#v-res'), k = String(renderK > 1 ? 2 : 1);
+  if (v.dataset.k !== k) v.dataset.k = k;
 }
 
 // ------------------------------------------------------------ overlay

@@ -1049,8 +1049,8 @@ const halfFloat = b => {
   return sgn * (e === 0 ? m / 1024 * 2 ** -14 : (1 + m / 1024) * 2 ** (e - 15));
 };
 
-test('GPU streaks (local, axis): half-vectors match the CPU mirror at the detection\'s 3-D point', () => {
-  for (const mode of ['local', 'axis']) {
+test('GPU streaks (local): half-vectors match the CPU mirror at the detection\'s 3-D point', () => {
+  for (const mode of ['local']) {
     const { det, state } = streakFrame(1, mode);
     const el = state.element;
     const slotIdx = ORBITALS.map((o, i) => i).filter(i => el.occupancy[i] > 0);
@@ -1148,7 +1148,7 @@ test('GPU streaks: the streak pass is the nearest covering segment (CPU gather),
   }
 });
 
-await testAsync('app: Momentum row follows the URL, needs nearest color, m cycles off/local/axis', async () => {
+await testAsync('app: Momentum row follows the URL, needs nearest color, m toggles off/local', async () => {
   const f = document.createElement('iframe');
   f.style.cssText = 'position:absolute;left:-10000px;width:1400px;height:1000px';
   f.src = '../index.html?z=5&paused=1&spin=0&streaks=local';
@@ -1161,12 +1161,10 @@ await testAsync('app: Momentum row follows the URL, needs nearest color, m cycle
   }
   assert(!q('#streak-note').hidden, 'note shown');
   const key = k => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: k }));
-  key('m');
-  assert(q('input[name=streakmode][value=axis]').checked, 'm: local -> axis');
   q('input[name=colormode][value=blend]').click();
-  assert(q('input[name=streakmode][value=axis]').disabled && q('#streak-note').hidden, 'blend disables');
+  assert(q('input[name=streakmode][value=local]').disabled && q('#streak-note').hidden, 'blend disables');
   key('m');
-  assert(q('input[name=streakmode][value=off]').checked && q('#streak-note').hidden, 'm: axis -> off');
+  assert(q('input[name=streakmode][value=off]').checked && q('#streak-note').hidden, 'm: local -> off');
   key('m');
   assert(q('input[name=streakmode][value=local]').checked, 'm: off -> local');
   assert(q('input[name=colormode][value=nearest]').checked && !q('input[name=streakmode][value=local]').disabled,
@@ -1175,9 +1173,9 @@ await testAsync('app: Momentum row follows the URL, needs nearest color, m cycle
 });
 
 await testAsync('print page: momentum lines and depth fog carried in the URL and named in the caption', async () => {
-  const f = await loadFrame('../print.html?z=5&seed=7&paper=letter&grain=4&streaks=axis&fog=0.5');
+  const f = await loadFrame('../print.html?z=5&seed=7&paper=letter&grain=4&streaks=local&fog=0.5');
   const cap = f.contentDocument.getElementById('caption').textContent;
-  assert(cap.includes('momentum lines: local main axis') && cap.includes('depth fog 0.5'), `caption: ${cap}`);
+  assert(cap.includes('momentum lines: local spread') && cap.includes('depth fog 0.5'), `caption: ${cap}`);
   f.remove();
 });
 
@@ -1185,7 +1183,7 @@ test('GPU depth fog: each detection dims by its depth (whole and cut), hue kept,
   const el = ELEMENTS[9];                                        // Ne
   const r = viewGeometry(el, 256, 256, 1).radius;
   for (const cut of [false, true]) {
-    const opts = { color: 'nearest', streaks: 'axis', seed: 3, q: STREAK_Q, density: 0.5, cut, withDetections: true };
+    const opts = { color: 'nearest', streaks: 'local', seed: 3, q: STREAK_Q, density: 0.5, cut, withDetections: true };
     const off = renderFrame(10, opts).det, on = renderFrame(10, { ...opts, fog: 0.8 }).det;
     const f32 = new Float32Array(on.data.buffer);
     let n = 0, bad = 0, dimmed = 0;
@@ -1302,7 +1300,7 @@ test('palettes: core/valence per orbital; sign of psi and local momentum (CPU)',
 
 test('GPU phase and momentum palettes match the CPU mirror at each detection', () => {
   for (const [z, scheme] of [[10, 'phase'], [18, 'phase'], [18, 'momentum']]) {
-    const { det, state } = renderFrame(z, { color: 'nearest', streaks: 'axis', scheme, seed: 5, q: STREAK_Q,
+    const { det, state } = renderFrame(z, { color: 'nearest', streaks: 'local', scheme, seed: 5, q: STREAK_Q,
       density: 0.5, withDetections: true });
     const el = state.element;
     const slotIdx = ORBITALS.map((o, i) => i).filter(i => el.occupancy[i] > 0);

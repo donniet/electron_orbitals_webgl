@@ -187,6 +187,7 @@ export function createRecorderUI(ctx) {
 
   function render() {
     dot.hidden = phase === 'rendering';
+    $('#view').classList.toggle('rendering', phase === 'rendering');   // hides the view controls too
     dot.classList.toggle('blink', phase === 'setup' || phase === 'done' || phase === 'error');
     dot.setAttribute('aria-pressed', String(phase !== 'closed'));
     if (videoSupported()) dot.title = phase === 'closed' ? 'Render a video' : 'Close the render controls';

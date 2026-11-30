@@ -8,7 +8,7 @@
 //   z, z2               atom A and optional atom B (side by side)
 //   q=w,x,y,z | zoom    orientation quaternion and zoom (default: the app's)
 //   density, kmax, gamma, equalize=1, scale=fixed, cut=1, color=blend,
-//   streaks=local|axis|global, fog=strength, scheme=gray|subshell|shell|valence|phase|momentum,
+//   streaks=local|global, fog=strength, scheme=gray|subshell|shell|valence|phase|momentum,
 //   overlay=0, radial=shell|subshell|compare   as in the app
 //   hide=i,j,...        orbital indices hidden (in both panes, like the app)
 // Print-page options (also in its toolbar):
@@ -173,7 +173,7 @@ function caption(W, H) {
   if (state.cut) parts.push('cut away: half behind the nucleus');
   if (state.fog > 0 && state.color === 'nearest') parts.push(`depth fog ${state.fog}`);
   if (state.streaks && state.color === 'nearest') {
-    parts.push({ local: 'momentum lines: local spread', axis: 'momentum lines: local main axis',
+    parts.push({ local: 'momentum lines: local spread',
       global: 'momentum lines: whole-orbital sample' }[state.streaks]);
   }
   if (state.fixedScale) parts.push('fixed scale');

@@ -13,14 +13,13 @@ import { viewToAtom, mat3ToGL, momentLookup, columnRef, angularMax2 } from './ma
 export const STREAK_LEN = 2;
 
 // state.streaks -> uStreakMode (see fragment.glsl): a sample of the whole
-// momentum distribution, a sample of the local spread at the detection, or
-// the local principal axis.
-export const STREAK_MODES = { global: 0, local: 1, axis: 2 };
+// momentum distribution, or a sample of the local spread at the detection.
+export const STREAK_MODES = { global: 0, local: 1 };
 
-// URL value -> state.streaks: local | axis | global (also 1) | anything else off.
+// URL value -> state.streaks: local | global (also 1) | anything else off.
 export function streakParam(v) {
   if (v === '1' || v === 'global') return 'global';
-  return v === 'local' || v === 'axis' ? v : false;
+  return v === 'local' ? v : false;
 }
 
 // Per-detection palettes (nearest color only) -> uPalette.
@@ -273,8 +272,7 @@ export function createRenderer(canvas, tables) {
    *   streaks   - (prototype) in 'nearest' color, draw each detection as a
    *               short line along a momentum: false | 'global' (a sample of
    *               its orbital's momentum distribution) | 'local' (a sample of
-   *               the local spread at the detection) | 'axis' (the local
-   *               principal axis); true means 'global' 
+   *               the local spread at the detection); true means 'global' 
    * }
    */
   // Low-resolution target for render scale k > 1. The result is copied to
