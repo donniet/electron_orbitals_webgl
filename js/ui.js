@@ -98,8 +98,6 @@ export function buildUI(app) {
   // ---------------------------------------------------- controls
   const exposure = $('#exposure');
   exposure.addEventListener('input', () => app.setDensity(sliderToDensity(+exposure.value)));
-  const kmax = $('#kmax');
-  kmax.addEventListener('input', () => app.setKMax(+kmax.value));
   const gamma = $('#gamma');
   gamma.addEventListener('input', () => app.setGamma(+gamma.value));
   $('#equalize').addEventListener('change', e => app.setEqualize(e.target.checked));
@@ -184,8 +182,6 @@ export function densityToSlider(d) { return 100 * Math.log(d / 0.01) / Math.log(
 export function syncControls(state) {
   $('#exposure').value = densityToSlider(state.density);
   $('#exposure-val').textContent = state.density.toFixed(state.density < 0.1 ? 3 : 2);
-  $('#kmax').value = state.kMax;
-  $('#kmax-val').textContent = state.kMax.toFixed(1);
   $('#gamma').value = state.gamma;
   $('#gamma-val').textContent = state.gamma.toFixed(2);
   $('#equalize').checked = state.equalize;

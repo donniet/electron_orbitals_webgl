@@ -182,7 +182,6 @@ const app = {
     selectionChanged();
   },
   setDensity(d) { state.density = d; syncControls(state); dirty = true; },
-  setKMax(k) { state.kMax = k; syncControls(state); dirty = true; },
   setGamma(g) { state.gamma = g; syncControls(state); dirty = true; },
   setEqualize(b) { state.equalize = b; syncControls(state); dirty = true; },
   setFixedScale(b) { state.fixedScale = b; syncControls(state); dirty = true; },
