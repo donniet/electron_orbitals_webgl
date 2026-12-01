@@ -9,8 +9,9 @@
 </head>
 <body>
   <main id="stage">
-    <nav id="ptable" class="ptable" aria-label="Periodic table"></nav>
-    <div id="recbar" class="recbar" hidden aria-label="Video rendering"></div>
+    <!-- The view and its controls (placed over it, or in strips below it on
+         narrow stages); the periodic table (or the video render bar) below. -->
+    <div id="viewport">
     <div id="view">
       <canvas id="gl"></canvas>
       <canvas id="overlay"></canvas>
@@ -104,6 +105,9 @@
         </div>
       </div>
     </div>
+    </div>
+    <nav id="ptable" class="ptable" aria-label="Periodic table"></nav>
+    <div id="recbar" class="recbar" hidden aria-label="Video rendering"></div>
   </main>
 
   <aside id="panel">

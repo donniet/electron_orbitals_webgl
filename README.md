@@ -28,7 +28,7 @@ The server lets the browser cache files. If you edit the code, hard-reload
 
 ## Using it
 
-- **Choose an element** in the periodic table at the top, or step through
+- **Choose an element** in the periodic table below the view, or step through
   them with ‹ › under the element's tile on the view (or ← / →). Stepping
   keeps the orbitals you picked, so you can follow, say, 3d along a period.
   La, Ce and Gd are greyed out (see *Limits* below).
