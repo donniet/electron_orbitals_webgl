@@ -201,6 +201,7 @@ function buildViewControls(app) {
   $('#v-momentum').addEventListener('click', () => app.setStreaks(s().streaks ? false : 'local'));
   $('#v-bg').addEventListener('click', () => app.setMode(s().mode === 'white' ? 'dark' : 'white'));
   $('#v-res').addEventListener('click', () => app.setResMode(RES_NEXT[s().resMode]));
+  $('#v-reset').addEventListener('click', () => app.resetView());
   $('#v-play').addEventListener('click', () => app.setPaused(!s().paused));
   $('#v-step').addEventListener('click', () => app.step());
 }

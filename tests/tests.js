@@ -1597,6 +1597,21 @@ await testAsync('app: palette picker opens, previews on hover, picks, closes', a
   f.remove();
 });
 
+await testAsync('app: the reset button restores the start orientation, zoom and spin', async () => {
+  const f = await loadApp('z=26&paused=1');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const start = { q: [...app.state.orientation], spin: JSON.stringify(app.state.spin) };
+  app.state.orientation = [0, 0, 0, 1];
+  app.state.zoom = 2.5;
+  app.state.spin = null;
+  q('#v-reset').click();
+  assert(app.state.zoom === 1, `zoom ${app.state.zoom}`);
+  assert(app.state.orientation.every((c, i) => Math.abs(c - start.q[i]) < 1e-9), 'start orientation');
+  assert(JSON.stringify(app.state.spin) === start.spin, 'start spin');
+  assert(q('#v-reset').title.includes('(r)'), 'tooltip names the key');
+  f.remove();
+});
+
 await testAsync('GPU: picking 3d on the view draws the same frame as hiding everything else', async () => {
   const hide = ORBITALS.flatMap((o, i) => (o.subshell === '3d' ? [] : [i])).join(',');
   const base = 'z=26&debug=1&paused=1&spin=0&res=full';

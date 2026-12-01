@@ -133,6 +133,8 @@ body.mode-white {
 
 /* Transport: 16 px glyphs left of the record dot, drawn like it. */
 .vtransport { position: absolute; top: 30px; right: 34px; z-index: 1; display: flex; gap: 2px; }
+/* Reset view is about the view, not time: a little apart from play / step. */
+#v-reset { margin-right: 6px; }
 .vt {
   width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px;
   background: transparent; color: var(--ov-fg); cursor: pointer;
