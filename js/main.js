@@ -27,6 +27,8 @@
 //                 is tapped, the rest added); ?unfold=3d opens an axis fan
 //                 as holding the hover does (for screenshots)
 //   ?icons=axes   orbital icons drawn looking down z (default: the start view)
+//   ?orbpos=edge  orbital controls at the right edge, centred (default: the
+//                 bottom-right corner, the scale bar moving above the gizmo)
 
 import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
@@ -445,7 +447,7 @@ function frame(t) {
     const views = paneViews(state).map((v, i) => ({ ...v, rect: rects[i] }));
     const geos = renderer.renderViews(state, renderK, views);
     lastViews = views.map((v, i) => ({ element: v.element, geo: geos[i] }));
-    drawOverlay(overlay, state, lastViews);
+    drawOverlay(overlay, state, lastViews, null, { scaleBarLeft: view.dataset.scalebar === 'left' });
     recorder.drawCrop(overlay);
     dirty = false;
     // Radial inset only changes with the element or the *target* view scale,

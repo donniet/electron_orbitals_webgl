@@ -595,7 +595,10 @@ function haloText(ctx, text, x, y, halo, width) {
 // drawn once, and two panes are separated by a thin divider.
 // `scale`: device pixels per CSS pixel. Defaults to the canvas' on-screen
 // ratio; give it for canvases that are not in the page (video frames).
-export function drawOverlay(canvas, state, views, scale = null) {
+// scaleBarLeft: the live view's orbital controls hold the bottom-right corner,
+// so the scale bar moves above the axes gizmo (videos and print keep it
+// bottom-right).
+export function drawOverlay(canvas, state, views, scale = null, { scaleBarLeft = false } = {}) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width, hgt = canvas.height;
   ctx.clearRect(0, 0, w, hgt);
@@ -622,7 +625,8 @@ export function drawOverlay(canvas, state, views, scale = null) {
     ctx.rect(box.left, box.top, box.w, box.h);
     ctx.clip();
     drawPane(ctx, state, element, geo, box,
-      { dpr, fg, halo, hw, scaleBar: i === views.length - 1, badge: views.length > 1 ? 'AB'[i] : null });
+      { dpr, fg, halo, hw, badge: views.length > 1 ? 'AB'[i] : null,
+        scaleBar: scaleBarLeft ? (i === 0 && 'left') : (i === views.length - 1 && 'right') });
     ctx.restore();
   });
 
@@ -687,15 +691,17 @@ function drawPane(ctx, state, el, geo, box, { dpr, fg, halo, hw, scaleBar = true
   ctx.fillStyle = fg;
   haloText(ctx, `${Math.round(el.atomicRadius)} pm`, cx + r * 0.707 + 4 * dpr, cy - r * 0.707 - 4 * dpr, halo, hw);
 
-  // Scale bar: 1 Å, or 1 a0 if that is too long; bottom-right of the pane.
-  if (scaleBar) drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw });
+  // Scale bar: 1 Å, or 1 a0 if that is too long; bottom-right of the pane
+  // (or bottom-left, above the axes gizmo).
+  if (scaleBar) drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw, left: scaleBar === 'left' });
   drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, compact });
 }
 
-function drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw }) {
+function drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw, left = false }) {
   let len = 100 / BOHR_PM, label = '1 Å';
   if (len * pxPerBohr > box.w * 0.3) { len = 1; label = '1 a₀'; }
-  const bx = box.left + box.w - 30 * k * dpr - len * pxPerBohr, by = box.top + box.h - 30 * k * dpr;
+  const bx = left ? box.left + 18 * dpr : box.left + box.w - 30 * k * dpr - len * pxPerBohr;
+  const by = box.top + box.h - (left ? 122 : 30 * k) * dpr;
   ctx.strokeStyle = ctx.fillStyle = fg;
   ctx.lineWidth = 2 * dpr;
   ctx.beginPath();

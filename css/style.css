@@ -263,6 +263,25 @@ body.mode-white {
   box-shadow: 0 0 0 1px var(--ov-halo);
 }
 .vorbs button:disabled { opacity: 0.35; cursor: not-allowed; }
+/* Corner placement (default; ?orbpos=edge for the right edge): bottom-right,
+   on the bar's baseline, laid out like the phone strip: the configuration
+   reads as a line ([Ar] 3d⁶ 4s²; the core unfolds in place into the full
+   configuration), wrapping upward. Fans open above the whole block. The
+   scale bar moves above the axes gizmo (drawn by the overlay). */
+@container (min-width: 620px) {
+  .vorbs.pos-corner {
+    top: auto; bottom: 12px; right: 12px; transform: none; max-width: calc(36% - 20px);
+    align-items: flex-end;
+  }
+  .pos-corner :is(.vo-list, .vo-group, .vo-sub, .vo-shapes, .vo-shells) {
+    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+  }
+  .pos-corner .vo-cols { flex-direction: column; align-items: flex-end; }
+  .pos-corner .vo-sub { margin-right: 0; }
+  .pos-corner .vo-row { position: static; }
+  .pos-corner .vo-fan { top: auto; bottom: 100%; right: 0; transform: none; padding: 0 0 4px; }
+  .vorbs.pos-corner ~ .vbar { right: calc(36% + 8px); }
+}
 /* Too tall for the view (heavy atoms, the core unfolded): denser rows. */
 .vorbs.dense { gap: 2px; }
 .vorbs.dense :is(.vo-list, .vo-sub, .vo-group, .vo-row) { gap: 0; }

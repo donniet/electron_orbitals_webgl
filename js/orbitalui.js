@@ -42,7 +42,8 @@ let hoverUnfold = null;     // the fan opened by holding the hover (not by a pic
 
 export function buildOrbitalControls(app) {
   const root = $('#vorbs');
-  root.classList.add(`layout-${app.orbModel.name}`);
+  root.classList.add(`layout-${app.orbModel.name}`,
+    new URLSearchParams(location.search).get('orbpos') === 'edge' ? 'pos-edge' : 'pos-corner');
   hoverUnfold = new URLSearchParams(location.search).get('unfold');
 
   // Centred on the view: #vorbs sits in #stage (so that on narrow stages it
@@ -124,12 +125,18 @@ export function syncOrbitalControls(app) {
   placeOrbitalControls();
 }
 
-// Centre the column on the view, between the transport (top) and the scale
-// bar (bottom); if it does not fit there, use denser rows, then pin it below
-// the transport.
+// Corner placement (CSS): the controls take the bottom-right corner over the
+// view, so the overlay draws the scale bar on the left; in the strip below a
+// narrow view they cover nothing and the scale bar stays.
+// Edge placement: centre the column on the view, between the transport (top)
+// and the scale bar (bottom); if it does not fit there, use denser rows, then
+// pin it below the transport.
 const TOP_CLEAR = 62, BOTTOM_CLEAR = 50;
 function placeOrbitalControls() {
   const root = $('#vorbs'), view = $('#view');
+  const over = getComputedStyle(root).position === 'absolute';
+  view.dataset.scalebar = over && root.classList.contains('pos-corner') ? 'left' : 'right';
+  if (!root.classList.contains('pos-edge')) return;
   const room = view.offsetHeight - TOP_CLEAR - BOTTOM_CLEAR;
   root.classList.remove('dense');
   if (root.offsetHeight > room) root.classList.add('dense');
