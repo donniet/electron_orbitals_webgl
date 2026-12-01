@@ -74,6 +74,8 @@ The server lets the browser cache files. If you edit the code, hard-reload
   every setting at its default and every orbital shown. The
   background and play/pause stay as they are. The `r` key and the panel's
   *Reset* button do the same.
+- **The side panel** is hidden: everything above is on the view and in the
+  dock. Add `?panel=1` to the address to show it with the items below.
 - **Orbitals table:** show or hide whole shells, subshells, or single orbitals.
   Click ▸ to expand a row. *Valence* shows only the outer shell (plus an open
   d subshell). The table also lists each subshell's electron count,
@@ -145,6 +147,7 @@ for reproducible screenshots:
 | `density=0.5` | Exposure. |
 | `kmax=4`, `gamma=0.5` | Tone curve: counts for full brightness, and gamma. |
 | `fog=0.6` | Depth fog on, at this strength (0.1–1). |
+| `panel=1` | Show the side panel (hidden by default). |
 | `overlay=0` | Hide the labels and controls on the view (the eye). |
 | `res=full` | Noise resolution: `auto` (default), `full` or `half`. |
 | `record=1` | Open the video render controls. |

@@ -25,6 +25,7 @@
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
 //   ?palettes=open  open the palette picker's row (for screenshots)
+//   ?panel=1      show the side panel (hidden by default)
 //   ?overlay=0    start with the labels and controls on the view hidden (the eye)
 //   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider (for screenshots)
 
@@ -43,6 +44,12 @@ import { placeAtomNav } from './atomnav.js';
 import { createRecorderUI } from './recordui.js';
 
 const params = new URLSearchParams(location.search);
+
+// The side panel is hidden: everything it held is on the view or in the
+// dock. ?panel=1 shows it again.
+const panelEl = document.getElementById('panel');
+panelEl.hidden = params.get('panel') !== '1';
+document.body.classList.toggle('no-panel', panelEl.hidden);
 
 // Default orientation: see view.js. Gentle spin at start (about view +y),
 // unless the viewer prefers reduced motion or ?spin=0. A fling replaces it;

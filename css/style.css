@@ -74,6 +74,7 @@ body.mode-white #view { background: #fff; }
 }
 
 /* ---------------------------------------------------------------- panel */
+#panel[hidden] { display: none; }
 #panel {
   width: 340px;
   flex: none;
@@ -689,6 +690,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
     border-left: 0;
     border-top: 1px solid var(--border);
   }
+  /* No panel below: the stage fills the screen and the view takes what the
+     strips and the table leave. */
+  body.no-panel { height: 100%; overflow: hidden; }
+  body.no-panel #stage { position: relative; flex: 1; min-height: 0; }
+  body.no-panel #view { flex: 1; height: auto; }
 }
 
 /* Compact strip on narrow or short screens. */

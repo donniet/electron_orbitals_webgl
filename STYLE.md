@@ -1,7 +1,8 @@
 # STYLE.md — controls on the view
 
 How controls that sit on the electron-cloud view look and behave. The side
-panel is being emptied into the view one control at a time; everything that
+panel has been emptied into the view one control at a time and is now
+hidden (`?panel=1` shows it); everything that
 moves follows these rules so the view stays one coherent instrument.
 Code: `#vbar`, `#vorbs` and the tools dock `#vtools` in `index.html`, the "view
 controls" section of `css/style.css`, `buildViewControls` /

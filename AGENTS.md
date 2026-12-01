@@ -148,7 +148,8 @@ timeout 240 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
   Look at them; check overlaps, clipping and both themes.
 - **Reproducible frames:** URL options `?z=26&debug=1&paused=1&spin=0&res=full`
   (also `z2=` for a second atom, `mode=white`, `equalize=1`, `scale=fixed`, `cut=1`,
-  `color=blend` (default is nearest), `scheme=`, `record=1`,
+  `color=blend` (default is nearest), `scheme=`, `record=1`, `panel=1` (the
+  side panel, hidden by default),
   `density=`, `hide=`, `pick=3d`; for screenshots of things hover opens,
   `unfold=3d` or `unfold=core:Ar`, `palettes=open`, `open=exposure`,
   `open=tone` or `open=fog`; the full list is at the
