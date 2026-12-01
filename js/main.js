@@ -26,7 +26,7 @@
 //   ?pick=3d      pick on the view at start (keys, comma-separated: the first
 //                 is tapped, the rest added); ?unfold=3d opens an axis fan
 //                 as holding the hover does (for screenshots)
-//   ?icons=axes   orbital icons drawn looking down z (default: the start view)
+//   ?icons=start  orbital icons drawn from the start view (default: down z)
 //   ?orbpos=edge  orbital controls at the right edge, centred (default: the
 //                 bottom-right corner, the scale bar moving above the gizmo)
 
@@ -321,7 +321,7 @@ attachControls(glCanvas, {
   setSpin: s => { state.spin = s; recorder?.refresh(); },
 });
 
-if (params.get('icons') === 'axes') ICON_STYLE.view = 'axes';
+if (params.get('icons') === 'start') ICON_STYLE.view = 'start';
 buildUI(app);
 app.tables = tables;
 // Video recording (red dot over the view). While it renders, the live view

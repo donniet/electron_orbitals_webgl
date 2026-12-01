@@ -232,17 +232,21 @@ body.mode-white {
   position: relative; border: 0; background: transparent; color: var(--ov-fg); font: inherit; cursor: pointer;
 }
 .vchip {
-  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 4px 0 10px; border-radius: 18px;
+  display: flex; align-items: flex-start; height: 40px; padding: 3px; border-radius: 20px;
+}
+/* Electron count, as a superscript beside the icon (3d⁶; 6|10 for a pair). */
+.vo-cnt {
+  font-size: 10px; line-height: 1; margin: 1px 1px 0 -2px; font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo), 0 0 9px var(--ov-halo);
 }
 .vo-txt { height: 30px; min-width: 40px; padding: 0 12px; border-radius: 15px; }
-.vo-lab, .vo-txt, .vo-ax, .vo-pips {
+.vo-txt, .vo-pips {
   text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo), 0 0 9px var(--ov-halo);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.vo-lab sup { font-size: 10px; margin-left: 1px; }
 .vo-fan { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); display: flex; gap: 2px; padding-right: 4px; }
 .vaxis {
-  min-width: 44px; padding: 3px 3px 2px; border-radius: 10px;
+  min-width: 40px; padding: 3px 3px 2px; border-radius: 10px;
   display: flex; flex-direction: column; align-items: center; gap: 1px;
   font-size: 11px; line-height: 1.1;
 }
@@ -254,11 +258,19 @@ body.mode-white {
   background: var(--ov-fg); color: var(--ov-bg);
   box-shadow: 0 0 0 2px var(--ov-halo), 0 0 8px var(--ov-halo);
 }
-.vorbs [aria-pressed=true] :is(.v-ico, .vo-lab, .vo-ax, .vo-pips),
+.vorbs [aria-pressed=true] :is(.v-ico, .v-lobe, .vo-cnt, .vo-pips),
 .vo-txt[aria-pressed=true] { filter: none; text-shadow: none; }
-.vorbs [data-shown=none]:not([aria-pressed=true]) > * { opacity: 0.4; }
+/* Pressed: the name keeps a halo, in the disc's color, over the outline. */
+.vorbs [aria-pressed=true] .v-lobe-label { stroke: var(--ov-fg); stroke-width: 2.2; }
+.vo-ax { font-size: 10px; line-height: 1.1; white-space: nowrap;
+  text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo), 0 0 9px var(--ov-halo); }
+.vorbs [aria-pressed=true] .vo-ax { text-shadow: none; }
+/* Hidden: the outline dashed and empty (STYLE.md); text buttons fade. */
+.vorbs [data-shown=none]:not([aria-pressed=true]) .v-lobe-shape { fill: none; stroke-dasharray: 1.4 2.2; opacity: 0.7; }
+.vorbs [data-shown=none]:not([aria-pressed=true]) :is(.v-lobe-label, .vo-cnt, .vo-pips) { opacity: 0.6; }
+.vo-txt[data-shown=none]:not([aria-pressed=true]) { opacity: 0.5; }
 .vorbs [data-shown=some]::after {
-  content: ''; position: absolute; top: 4px; right: 3px; width: 6px; height: 6px; border-radius: 50%;
+  content: ''; position: absolute; bottom: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%;
   border: 1.2px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%);
   box-shadow: 0 0 0 1px var(--ov-halo);
 }
@@ -282,10 +294,18 @@ body.mode-white {
   .pos-corner .vo-fan { top: auto; bottom: 100%; right: 0; transform: none; padding: 0 0 4px; }
   .vorbs.pos-corner ~ .vbar { right: calc(36% + 8px); }
 }
+/* Lobe icons (orbicons.js lobeIcon): the lobes' outline with the name set
+   inside on a halo. Hidden: dashed outline, no fill (STYLE.md). */
+.v-lobe { flex: none; overflow: visible; filter: drop-shadow(0 0 1px var(--ov-halo)) drop-shadow(0 0 3px var(--ov-halo)); }
+.v-lobe-shape { fill: currentColor; fill-opacity: 0.3; stroke: currentColor; stroke-width: 1.1; stroke-linejoin: round; }
+.v-lobe-label {
+  fill: currentColor; stroke: var(--ov-halo); stroke-width: 1.6; paint-order: stroke;
+  font-family: system-ui, sans-serif; font-weight: 700;
+}
 /* Too tall for the view (heavy atoms, the core unfolded): denser rows. */
 .vorbs.dense { gap: 2px; }
 .vorbs.dense :is(.vo-list, .vo-sub, .vo-group, .vo-row) { gap: 0; }
-.vorbs.dense .vchip { height: 29px; }
+.vorbs.dense .vchip { height: 36px; padding: 1px; }
 .vorbs.dense .vo-txt { height: 26px; }
 .vorbs button:focus-visible { outline: 2px solid var(--ov-fg); outline-offset: 2px; }
 

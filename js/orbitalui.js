@@ -15,7 +15,7 @@
 import { ORBITALS, SUBSHELL, orbitalsOf } from './orbitals.js';
 import { atomsOf } from './selection.js';
 import { configChips, commonCore, shownState, L_LETTER } from './orbitalpick.js';
-import { orbitalIcon, axisLabel, FAMILY_SHAPE } from './orbicons.js';
+import { lobeIcon, axisLabel, FAMILY_SHAPE } from './orbicons.js';
 import { onLongPress } from './press.js';
 
 const PREVIEW_MS = 150, UNPREVIEW_MS = 120, UNFOLD_MS = 600, FOLD_MS = 300;
@@ -146,9 +146,12 @@ function placeOrbitalControls() {
 
 // ------------------------------------------------------------ building
 
-const chip = (key, labelHtml, icon, unfold) =>
+// A chip: the shape's lobes with the name inside, and the electron count
+// (one per atom) as a superscript, as in the written configuration.
+const chip = (key, label, shape, { unfold = null, count = null, core = 0 } = {}) =>
   h('button', { class: 'vchip', 'data-key': key, 'data-unfold': unfold, 'aria-pressed': 'false' },
-    h('span', { class: 'vo-lab', html: labelHtml }), icon);
+    lobeIcon(shape, label, 34, { core }),
+    ...(count != null ? [h('sup', { class: 'vo-cnt' }, count)] : []));
 
 const textButton = (attrs, label) =>
   h('button', { class: 'vo-txt', 'aria-pressed': 'false', ...attrs }, label);
@@ -158,8 +161,10 @@ const textButton = (attrs, label) =>
 function fan(fanKey, items) {
   return h('div', { class: 'vo-fan', 'data-fan': fanKey, hidden: '' }, ...items.map(({ key, shape, pips }) =>
     h('button', { class: 'vaxis', 'data-key': key, 'aria-pressed': 'false' },
-      orbitalIcon(shape, 22),
-      h('span', { class: 'vo-ax', html: axisLabel(shape) }),
+      // Names too long to read inside the icon (most f) go under it.
+      ...([...axisLabel(shape)].length > 5
+        ? [lobeIcon(shape, null, 34), h('span', { class: 'vo-ax' }, axisLabel(shape))]
+        : [lobeIcon(shape, axisLabel(shape), 34)]),
       ...(pips ? [h('span', { class: 'vo-pips', html: pips })] : []))));
 }
 
@@ -175,8 +180,7 @@ function buildConfig(app, atoms) {
       key: ORBITALS[i].id, shape: `${c.l}:${ORBITALS[i].m}`,
       pips: atoms.map(el => pip(el.occupancy[i])).join('<br>'),
     })))])),
-    ...chips.map(c => chip(c.id, `${c.id}<sup>${count(c.counts)}</sup>`, orbitalIcon(FAMILY_SHAPE[c.l]),
-      c.l > 0 ? c.id : null)));
+    ...chips.map(c => chip(c.id, c.id, FAMILY_SHAPE[c.l], { unfold: c.l > 0 ? c.id : null, count: count(c.counts) })));
   const out = [h('div', { class: 'vo-presets' },
     textButton({ 'data-key': 'valence' }, 'Valence'),
     textButton({ 'data-act': 'all' }, 'All'))];
@@ -185,7 +189,7 @@ function buildConfig(app, atoms) {
     // The unfolded core: one row per shell, like a small Aufbau table.
     const shells = [...new Set(core.subshells.map(c => +c.id[0]))];
     list.append(h('div', { class: 'vo-group', 'data-rows': 'core' },
-      h('div', { class: 'vo-row' }, chip('core', core.label, orbitalIcon('0:', 22, { core: true }), 'core')),
+      h('div', { class: 'vo-row' }, chip('core', core.label, '0:', { unfold: 'core', core: shells.length })),
       h('div', { class: 'vo-sub', 'data-sub': 'core', hidden: '' },
         ...shells.map(n => row(core.subshells.filter(c => +c.id[0] === n))))));
   }
@@ -202,7 +206,7 @@ function buildShape(app, atoms) {
     }));
     return h('div', { class: 'vo-row', 'data-rows': letter },
       ...(items ? [fan(letter, items)] : []),
-      chip(letter, letter, orbitalIcon(FAMILY_SHAPE[l]), items ? letter : null));
+      chip(letter, letter, FAMILY_SHAPE[l], { unfold: items ? letter : null }));
   }));
   const maxP = Math.max(...atoms.map(el => el.period));
   const shells = h('div', { class: 'vo-shells' },

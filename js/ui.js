@@ -695,6 +695,17 @@ function drawPane(ctx, state, el, geo, box, { dpr, fg, halo, hw, scaleBar = true
   // (or bottom-left, above the axes gizmo).
   if (scaleBar) drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw, left: scaleBar === 'left' });
   drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, compact });
+
+  // An atom with none of the shown orbitals occupied draws nothing: say so,
+  // rather than leave an empty pane that looks broken.
+  const visible = state.preview ?? state.visible;
+  if (visible && !el.occupancy.some((c, i) => c > 0 && visible[i])) {
+    ctx.font = `${13 * kt * dpr}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = fg;
+    haloText(ctx, `${el.name} has no electrons in the orbitals shown`, cx, cy, halo, hw);
+  }
 }
 
 function drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw, left = false }) {
