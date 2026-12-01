@@ -1,27 +1,23 @@
-// Which orbitals to show, picked on the view (STYLE.md; prototype of two
-// layouts). Pure logic, no DOM: the controls in js/orbitalui.js call it,
-// and the result is written to state.visible, which stays the one source of
-// truth (the panel legend, print page and URL read it).
+// Which orbitals to show, picked on the view (STYLE.md). Pure logic, no
+// DOM: the controls in js/orbitalui.js call it, and the result is written to
+// state.visible, which stays the one source of truth (the panel legend,
+// print page and URL read it).
 //
 // A pick is what the viewer chose, kept only to know what "tap again" steps
 // out to and which axis fans are open; null means everything is shown.
 // Tapping an item shows only it ("solo"); tapping the current selection
 // steps out one level; shift-click / long-press adds or removes it.
 //
-// Two layouts, two models with the same interface:
-//   config  configuration chips: [Ar] 3d⁶ 4s². A core is a menu of the next
-//           core and its own subshells ([Ar] -> [Ne] 3s 3p); a p/d/f
-//           subshell fans out its orbitals. Keys: 'valence', 'core:Ar', a
-//           subshell id ('3d') or an orbital id ('3dz2').
-//   shape   shape × shell: shapes s p d f (keys 'p', or 'p:x' for one axis)
-//           and shells 1-6 or valence (keys 'n3', 'val'). An orbital is
-//           shown when its shape and its shell are both picked.
+// The controls are configuration chips: [Ar] 3d⁶ 4s². A core is a menu of
+// the next core and its own subshells ([Ar] -> [Ne] 3s 3p); a p/d/f
+// subshell fans out its orbitals. Keys: 'valence', 'core:Ar', a subshell id
+// ('3d') or an orbital id ('3dz2'). (A second layout, shape × shell, was
+// tried and removed; see the git tag orbs-shape-layout.)
 
 import { ORBITALS, SUBSHELLS, SUBSHELL, orbitalsOf } from './orbitals.js';
 import { nobleCore, NOBLE_CORES } from './elements.js';
 import { valenceUnion } from './selection.js';
 
-export const L_LETTER = ['s', 'p', 'd', 'f'];
 const ALL = () => ORBITALS.map(() => true);
 
 // ------------------------------------------------------------ configuration
@@ -125,7 +121,6 @@ function configOpens(keys, atoms) {
 const sameSet = (a, keys) => a.size === keys.length && keys.every(k => a.has(k));
 
 export const configModel = {
-  name: 'config',
   mask(pick, atoms) {
     if (!pick) return ALL();
     const on = new Set([...pick.keys].flatMap(k => configKeyOrbitals(k, atoms)));
@@ -149,67 +144,6 @@ export const configModel = {
   opens: (pick, atoms) => configOpens(pick ? pick.keys : [], atoms),
   keyOrbitals: configKeyOrbitals,
 };
-
-// ------------------------------------------------------------ shape × shell
-
-// Shape keys: 'p' (the family) or 'p:x' (one angular shape, m).
-const shapeOk = (o, keys) => keys.has(L_LETTER[o.l]) || keys.has(`${L_LETTER[o.l]}:${o.m}`);
-
-function shapeShellMask(shapes, shells, atoms) {
-  const valence = shells?.has('val') ? valenceUnion(atoms) : null;
-  return ORBITALS.map((o, i) =>
-    (!shapes || shapeOk(o, shapes)) &&
-    (!shells || shells.has(`n${o.n}`) || (valence && valence.has(i))));
-}
-
-const isShellKey = key => key === 'val' || /^n\d$/.test(key);
-
-export const shapeModel = {
-  name: 'shape',
-  mask(pick, atoms) {
-    if (!pick) return ALL();
-    return shapeShellMask(pick.shapes, pick.shells, atoms);
-  },
-  // Shapes and shells are two independent selectors: tapping one leaves the
-  // other as it is. Tapping the selection steps out: 'p:x' -> 'p' -> all.
-  tap(pick, key) {
-    const side = isShellKey(key) ? 'shells' : 'shapes';
-    const cur = pick?.[side];
-    let next;
-    if (cur && sameSet(cur, [key])) next = key.includes(':') ? new Set([key.split(':')[0]]) : null;
-    else next = new Set([key]);
-    return normShape({ shapes: pick?.shapes ?? null, shells: pick?.shells ?? null, [side]: next });
-  },
-  toggle(pick, key) {
-    const side = isShellKey(key) ? 'shells' : 'shapes';
-    const keys = new Set(pick?.[side] ?? []);
-    if (keys.has(key)) keys.delete(key); else keys.add(key);
-    return normShape({ shapes: pick?.shapes ?? null, shells: pick?.shells ?? null, [side]: keys.size ? keys : null });
-  },
-  valence: pick => normShape({ shapes: pick?.shapes ?? null, shells: new Set(['val']) }),
-  pressed(pick, key) {
-    const side = isShellKey(key) ? 'shells' : 'shapes';
-    return !!pick?.[side]?.has(key);
-  },
-  /** { menus, fans }: the shape families whose axes fan is open. */
-  opens(pick) {
-    const fans = new Set();
-    for (const k of pick?.shapes ?? []) fans.add(k.split(':')[0]);
-    return { menus: new Set(), fans };
-  },
-  keyOrbitals(key, atoms) {
-    const m = isShellKey(key)
-      ? shapeShellMask(null, new Set([key]), atoms)
-      : shapeShellMask(new Set([key]), null, atoms);
-    return m.flatMap((v, i) => (v ? [i] : []));
-  },
-};
-
-function normShape(p) {
-  return p.shapes || p.shells ? p : null;
-}
-
-export const PICK_MODELS = { config: configModel, shape: shapeModel };
 
 /**
  * How much of a set of orbitals is shown: 'all' | 'some' | 'none', counting

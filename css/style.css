@@ -228,10 +228,9 @@ body.mode-white {
 .vorbs button { pointer-events: auto; }
 #view.rendering ~ .vorbs { display: none; }
 .vo-presets { display: flex; gap: 2px; }
-.vo-list, .vo-menu, .vo-shapes, .vo-shells, .vo-fan {
+.vo-list, .vo-menu, .vo-fan {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px;
 }
-.vo-cols { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .vo-pop {
   position: absolute; bottom: 100%; right: 0; width: max-content; max-width: 60vw;
   display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 4px; padding-bottom: 4px;
@@ -337,8 +336,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
     background: var(--ov-bg); flex-direction: row; flex-wrap: wrap; align-items: center;
   }
   .vorbs ~ .vbar { right: auto; }
-  .vo-list, .vo-shapes, .vo-shells { justify-content: flex-start; }
-  .vo-cols { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .vo-list { justify-content: flex-start; }
   .vo-pop { left: 10px; right: auto; max-width: calc(100% - 20px); align-items: flex-start; }
   .vo-menu, .vo-fan { justify-content: flex-start; }
   /* Palette row: narrower items to fit a phone; over the strip's own

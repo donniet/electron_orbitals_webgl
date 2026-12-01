@@ -21,8 +21,6 @@
 //   ?gamma=0.5    tone gamma
 //   ?record=1     open the video recording controls
 //   ?hide=3,4     orbital indices hidden (as on the print page)
-//   ?orbs=shape   orbital controls on the view: config (default) | shape
-//                 (prototype layouts; see js/orbitalpick.js)
 //   ?pick=3d      pick on the view at start (keys, comma-separated: the first
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
@@ -37,7 +35,7 @@ import { loadTables } from './tables.js';
 import { attachControls } from './controls.js';
 import { buildUI, syncControls, updateElement, updateTable, updatePerf, drawOverlay } from './ui.js';
 import { atomsOf, paneViews, defaultExpandedShells } from './selection.js';
-import { PICK_MODELS } from './orbitalpick.js';
+import { configModel } from './orbitalpick.js';
 import { createRadialPlot, radialMode } from './radial.js';
 import { createRecorderUI } from './recordui.js';
 
@@ -86,7 +84,7 @@ const state = {
 // resolution for the new workload, refresh the panel and redraw.
 function selectionChanged() {
   app.expandedShells = defaultExpandedShells(atomsOf(state));
-  if (app.orbPick) state.visible = app.orbModel.mask(app.orbPick, atomsOf(state));   // e.g. a new common core
+  if (app.orbPick) state.visible = configModel.mask(app.orbPick, atomsOf(state));   // e.g. a new common core
   if (state.resMode === 'auto') { renderK = 1; slowSince = null; }
   updateElement(app);
   dirty = true;
@@ -221,24 +219,23 @@ const app = {
   setVisible(i, b) { state.visible[i] = b; app.orbPick = null; updateElement(app); dirty = true; },
   setVisibleMany(idx, b) { for (const i of idx) state.visible[i] = b; app.orbPick = null; updateElement(app); dirty = true; },
   showAll() { app.setOrbPick(null); },
-  showValence() { app.setOrbPick(app.orbModel.valence(null)); },
+  showValence() { app.setOrbPick(configModel.valence()); },
   // Orbital controls on the view (js/orbitalpick.js, js/orbitalui.js): the
   // pick says what was chosen; state.visible is written from it.
-  orbModel: PICK_MODELS[params.get('orbs')] || PICK_MODELS.config,
   orbPick: null,
   setOrbPick(pick) {
     app.orbPick = pick;
-    state.visible = app.orbModel.mask(pick, atomsOf(state));
+    state.visible = configModel.mask(pick, atomsOf(state));
     state.preview = null;
     updateElement(app);
     dirty = true;
   },
   // Tap (show only key; again: one level up) or, with add, add / remove it.
   tapOrb(key, add = false) {
-    const m = app.orbModel;
+    const m = configModel;
     app.setOrbPick(add ? m.toggle(app.orbPick, key) : m.tap(app.orbPick, key, atomsOf(state)));
   },
-  orbValence() { app.setOrbPick(app.orbModel.valence(app.orbPick)); },
+  orbValence() { app.setOrbPick(configModel.valence()); },
   previewOrbitals(mask) { state.preview = mask; dirty = true; },
   // Palette picker hover: draw with this palette (and nearest color if it
   // needs it) without changing either.

@@ -4,7 +4,7 @@
 // "PASS n/n" or "FAIL k/n" so headless runs can read it.
 
 import { ELEMENTS, ORBITALS, aufbau, hundFill, stepElement, nobleCore } from '../js/elements.js';
-import { commonCore, configChips, configModel, shapeModel, shownState } from '../js/orbitalpick.js';
+import { commonCore, configChips, configModel, shownState } from '../js/orbitalpick.js';
 import { paletteIcon } from '../js/paletteicons.js';
 import { lobeLoops } from '../js/orbicons.js';
 import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalChroma, orbitalColor, COLOR_SCHEMES, SHELL_COLORS, L_HUE, PALETTE_COLORS } from '../js/orbitals.js';
@@ -757,28 +757,6 @@ test('orbital pick (config): solo, one level up, add, valence, core', () => {
   assert([...p.keys].join() === 'core:Ar', 'up from [Ne]: [Ar]');
   assert(m.tap(p, 'core:Ar', fe) === null, 'up from the outer core: everything');
   assert(m.tap(m.tap(null, '4s', fe), '4s', fe) === null, 's subshell: up to everything');
-});
-
-test('orbital pick (shape x shell): product of the two selectors', () => {
-  const m = shapeModel, fe = [EL('Fe')];
-  let p = m.tap(null, 'p', fe);
-  assert(ids(m.mask(p, fe)) === '2px 2py 2pz 3px 3py 3pz 4px 4py 4pz 5px 5py 5pz 6px 6py 6pz', 'every p slot');
-  p = m.tap(p, 'n2', fe);
-  assert(ids(m.mask(p, fe)) === '2px 2py 2pz', 'p x shell 2');
-  p = m.tap(p, 'p:x', fe);
-  assert(ids(m.mask(p, fe)) === '2px' && m.opens(p).fans.has('p'), 'p_x of shell 2, fan open');
-  p = m.tap(p, 'p:x', fe);
-  assert(ids(m.mask(p, fe)) === '2px 2py 2pz', 'again: up to p');
-  p = m.tap(p, 'p', fe);
-  assert(ids(m.mask(p, fe)) === '2s 2px 2py 2pz', 'again: all shapes of shell 2');
-  assert(m.tap(p, 'n2', fe) === null, 'and shell 2 again: everything');
-  p = m.toggle(m.tap(null, 'n1', fe), 'n2');
-  assert(ids(m.mask(p, fe)) === '1s 2s 2px 2py 2pz', 'shift adds a shell');
-  p = m.tap(m.valence(null), 'd', fe);
-  assert(shownState(onIdx(m.mask(null, fe)), m.mask(p, fe), fe) === 'some', 'partly shown');
-  assert(onIdx(m.mask(p, fe)).filter(i => EL('Fe').occupancy[i] > 0).map(i => ORBITALS[i].id).join(' ') ===
-    '3dxy 3dyz 3dxz 3dx2-y2 3dz2', 'valence x d = Fe 3d');
-  assert(shownState([orbitalIndex('4f' + 'z3')], m.mask(null, fe), fe) === 'empty', 'no 4f in Fe');
 });
 
 test('palette icons: one per palette, in the renderer\'s inks for both themes', () => {
@@ -1558,19 +1536,6 @@ await testAsync('app: compare shows the union of chips with counts for both atom
   q('#vorbs [data-key="3d"]').click();
   const pips = q('#vorbs [data-key="3dz2"] .vo-pips').innerHTML;
   assert(pips === '↑<br>↑↓', `z2 pips Fe / Kr: ${pips}`);
-  f.remove();
-});
-
-await testAsync('app: shape layout: shells and shapes, empty ones disabled', async () => {
-  const f = await loadApp('z=46&paused=1&spin=0&orbs=shape');
-  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
-  assert(q('#vorbs [data-key=n5]').disabled && q('#vorbs [data-key=f]').disabled, 'Pd: shell 5 and f empty');
-  q('#vorbs [data-key=d]').click();
-  q('#vorbs [data-key=n4]').click();
-  const on = app.state.visible.flatMap((v, i) => (v ? [ORBITALS[i].id] : [])).join(' ');
-  assert(on === '4dxy 4dyz 4dxz 4dx2-y2 4dz2', on);
-  f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { code: 'Digit4', key: '4' }));
-  assert(app.orbPick.shells === null, '4 again: all shells');
   f.remove();
 });
 

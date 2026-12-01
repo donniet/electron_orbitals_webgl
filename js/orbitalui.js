@@ -1,13 +1,12 @@
 // Orbital controls on the view (#vorbs; STYLE.md): the bottom-right corner
-// on wide stages, a strip below the view on narrow ones. Two layouts, picked
-// with ?orbs=config (default) or ?orbs=shape; the logic is in
+// on wide stages, a strip below the view on narrow ones. The logic is in
 // js/orbitalpick.js.
 //
-// Interaction (both layouts):
+// Interaction:
 //   tap / click          show only this; tap the selection again: one level up
 //   shift-click / long-press   add it to, or remove it from, what is shown
 //   hover (mouse)        preview what a click would show, on the view
-//   hold the hover       open a core's menu or a subshell's (shape's) axes
+//   hold the hover       open a core's menu or a subshell's axes
 // A tap opens them too, so touch reaches everything without hover.
 //
 // Menus and axis fans open in a stack above the chips (.vo-pop), each new
@@ -19,14 +18,12 @@
 
 import { ORBITALS, SUBSHELL, orbitalsOf } from './orbitals.js';
 import { atomsOf } from './selection.js';
-import { configChips, shownState, L_LETTER } from './orbitalpick.js';
+import { configChips, configModel, shownState } from './orbitalpick.js';
 import { NOBLE_CORES } from './elements.js';
 import { lobeIcon, axisLabel, FAMILY_SHAPE } from './orbicons.js';
 import { onLongPress } from './press.js';
 
 const PREVIEW_MS = 150, UNPREVIEW_MS = 120, UNFOLD_MS = 600, FOLD_MS = 400;
-const SHELL_LETTER = { 1: 'K', 2: 'L', 3: 'M', 4: 'N', 5: 'O', 6: 'P' };
-const FAN_SUBSHELL = { 1: '2p', 2: '3d', 3: '4f' };       // one subshell per l, for its m list
 const HUND = { 1: 'x, y, z', 2: 'xy, yz, xz, x²−y², z²', 3: 'z³, xz², yz², xyz, z(x²−y²), x(x²−3y²), y(3x²−y²)' };
 
 const $ = sel => document.querySelector(sel);
@@ -43,12 +40,11 @@ function h(tag, attrs = {}, ...children) {
 }
 const plain = html => html.replace(/<sup>(.*?)<\/sup>/g, '$1').replace(/<sub>(.*?)<\/sub>/g, '_$1');
 
-let built = '';             // what the DOM was built for (layout and atoms)
+let built = '';             // what the DOM was built for (the atoms)
 let hoverOpen = null;       // the key whose menu or fan the hover opened (not a pick)
 
 export function buildOrbitalControls(app) {
   const root = $('#vorbs');
-  root.classList.add(`layout-${app.orbModel.name}`);
   hoverOpen = new URLSearchParams(location.search).get('unfold');
   new ResizeObserver(() => placeOrbitalControls()).observe($('#view'));
 
@@ -57,7 +53,7 @@ export function buildOrbitalControls(app) {
   const atoms = () => atomsOf(app.state);
   // What a click on this button would show.
   const previewMask = btn => {
-    const m = app.orbModel;
+    const m = configModel;
     if (btn.dataset.act === 'all') return m.mask(null, atoms());
     return m.mask(m.tap(app.orbPick, btn.dataset.key, atoms()), atoms());
   };
@@ -108,15 +104,15 @@ export function buildOrbitalControls(app) {
   });
 }
 
-/** Rebuild for new atoms or layout, then show the current state. */
+/** Rebuild for new atoms, then show the current state. */
 export function syncOrbitalControls(app) {
   const root = $('#vorbs');
   if (!root) return;
   const atoms = atomsOf(app.state);
-  const key = `${app.orbModel.name}|${atoms.map(el => el.z).join(',')}`;
+  const key = atoms.map(el => el.z).join(',');
   if (key !== built) {
     built = key;
-    root.replaceChildren(...(app.orbModel.name === 'shape' ? buildShape(app, atoms) : buildConfig(app, atoms)));
+    root.replaceChildren(...buildChips(atoms));
     if (hoverOpen && !root.querySelector(`[data-unfold="${hoverOpen}"]`)) hoverOpen = null;
     for (const btn of root.querySelectorAll('button[data-key]')) {
       onLongPress(btn, () => { if (!btn.disabled) app.tapOrb(btn.dataset.key, true); });
@@ -146,8 +142,7 @@ const chip = (key, label, shape, { unfold = null, count = null, core = 0 } = {})
 const textButton = (attrs, label) =>
   h('button', { class: 'vo-txt', 'aria-pressed': 'false', ...attrs }, label);
 
-// Axis fan for a subshell (config) or a shape family (shape): one button per
-// angular shape.
+// Axis fan for a subshell: one button per angular shape.
 function fan(fanKey, items) {
   return h('div', { class: 'vo-fan', 'data-fan': fanKey, hidden: '' }, ...items.map(({ key, shape, pips }) =>
     h('button', { class: 'vaxis', 'data-key': key, 'aria-pressed': 'false' },
@@ -161,7 +156,7 @@ function fan(fanKey, items) {
 const pip = n => (n === 2 ? '↑↓' : n === 1 ? '↑' : '·');
 const shellsIn = symbol => new Set(Object.keys(NOBLE_CORES.find(([s]) => s === symbol)[2]).map(id => id[0])).size;
 
-function buildConfig(app, atoms) {
+function buildChips(atoms) {
   const { cores, subs } = configChips(atoms);
   const cmp = atoms.length > 1;
   const count = counts => (cmp ? counts.map(c => c || '–').join('|') : String(counts[0]));
@@ -184,26 +179,11 @@ function buildConfig(app, atoms) {
     h('div', { class: 'vo-list' }, ...(cores.length ? [coreChip(cores[0].symbol)] : []), ...subs.map(subChip))];
 }
 
-function buildShape(app, atoms) {
-  const pop = h('div', { class: 'vo-pop' }, ...L_LETTER.slice(1).map((letter, k) =>
-    fan(letter, orbitalsOf(FAN_SUBSHELL[k + 1]).map(i => ({
-      key: `${letter}:${ORBITALS[i].m}`, shape: `${k + 1}:${ORBITALS[i].m}`,
-    })))));
-  const shapes = h('div', { class: 'vo-shapes' }, ...L_LETTER.map((letter, l) =>
-    chip(letter, letter, FAMILY_SHAPE[l], { unfold: l > 0 ? letter : null })));
-  const maxP = Math.max(...atoms.map(el => el.period));
-  const shells = h('div', { class: 'vo-shells' },
-    textButton({ 'data-act': 'all' }, 'All'),
-    textButton({ 'data-key': 'val' }, 'Val'),
-    ...Array.from({ length: maxP }, (_, k) => textButton({ 'data-key': `n${k + 1}` }, String(k + 1))));
-  return [pop, h('div', { class: 'vo-cols' }, shapes, shells)];
-}
-
 // ------------------------------------------------------------ state
 
 function syncState(app, root, atoms) {
   const { state } = app;
-  const m = app.orbModel, pick = app.orbPick;
+  const m = configModel, pick = app.orbPick;
   const names = atoms.map(el => el.symbol).join(' or ');
   for (const btn of root.querySelectorAll('button[data-key]')) {
     const key = btn.dataset.key;
@@ -212,7 +192,7 @@ function syncState(app, root, atoms) {
     btn.disabled = st === 'empty';
     const pressed = m.pressed(pick, key);
     btn.setAttribute('aria-pressed', String(pressed));
-    btn.title = tooltip(m.name, key, st, pressed, atoms, names);
+    btn.title = tooltip(key, st, pressed, atoms, names);
     btn.setAttribute('aria-label', plain(btn.title.split(':')[0]));
   }
   const all = root.querySelector('[data-act=all]');
@@ -223,7 +203,7 @@ function syncState(app, root, atoms) {
   // Open: what the pick opens, plus what the hover opened.
   const open = m.opens(pick, atoms);
   if (hoverOpen) {
-    const more = m.opens(m.name === 'shape' ? { shapes: new Set([hoverOpen]) } : { keys: new Set([hoverOpen]) }, atoms);
+    const more = m.opens({ keys: new Set([hoverOpen]) }, atoms);
     for (const k of more.menus) open.menus.add(k);
     for (const k of more.fans) open.fans.add(k);
   }
@@ -234,9 +214,9 @@ function syncState(app, root, atoms) {
 const SHOWN = { all: 'shown', some: 'partly shown', none: 'hidden' };
 const HOW = 'Shift-click or long-press: add or remove. Hover to preview it on the view.';
 
-function tooltip(layout, key, st, pressed, atoms, names) {
+function tooltip(key, st, pressed, atoms, names) {
   const again = pressed ? ' Click again to go one level up.' : '';
-  if (key === 'valence' || key === 'val') {
+  if (key === 'valence') {
     return `Valence: ${SHOWN[st]}. The outer shell, plus an open d or f subshell: the electrons chemistry is about. ` +
       `Click to show only them.${again} ${HOW} (v)`;
   }
@@ -246,22 +226,7 @@ function tooltip(layout, key, st, pressed, atoms, names) {
       `together they are spherical. Click to show only them and open the menu of what is inside.${again} ${HOW} ` +
       'Hold the hover to open the menu.';
   }
-  if (layout === 'shape' && /^n\d$/.test(key)) {
-    const n = +key[1];
-    if (st === 'empty') return `Shell n = ${n}: empty in ${names}.`;
-    return `Shell n = ${n} (${SHELL_LETTER[n]}): ${SHOWN[st]}. Its size and number of radial nodes; ` +
-      `the shape buttons pick the angular shape. Click to show only this shell.${again} ${HOW} (${n})`;
-  }
-  if (layout === 'shape') {
-    const [letter, mm] = key.split(':');
-    const l = L_LETTER.indexOf(letter);
-    const what = mm ? `${letter}_${plain(axisLabel(`${l}:${mm}`))}` : `${letter} orbitals`;
-    if (st === 'empty') return `${what}: none occupied in ${names}.`;
-    return `${what}: ${SHOWN[st]}. The angular shape, in every shell picked on the right. ` +
-      `Click to show only ${what}${mm ? '' : ' (and unfold their axes)'}.${again} ${HOW}` +
-      (mm ? '' : ' Hold the hover to unfold.');
-  }
-  // config: a subshell or one orbital
+  // a subshell or one orbital
   const sub = SUBSHELL[key];
   const o = sub ? null : ORBITALS.find(x => x.id === key);
   const l = sub ? sub.l : o.l;

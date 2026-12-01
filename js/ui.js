@@ -161,9 +161,6 @@ export function buildUI(app) {
     }
     else if (e.key === 'v') app.orbValence();
     else if (e.key === 'a') app.setOrbPick(null);
-    else if (/^Digit[1-6]$/.test(e.code) && $(`#vorbs [data-key=n${e.code[5]}]`)?.disabled === false) {
-      app.tapOrb(`n${e.code[5]}`, e.shiftKey);       // shape layout: shells (shift adds)
-    }
     else if (e.key === 'Escape') { if (app.pickingSecond) app.togglePicking(); else app.clearSecond(); }
   });
 }

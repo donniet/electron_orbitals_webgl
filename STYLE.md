@@ -177,9 +177,10 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
   filled subshell, the Hund order it fills in).
 - A pane whose atom has no electrons in the orbitals shown says so on the
   view, rather than going black.
-- `?orbs=shape` gives the other prototype layout, shape × shell (shapes
-  s p d f and shells 1–6 or valence as two selectors; `1`–`6` pick shells).
-  It is kept for comparison and follows the same rules.
+- A second layout, shape × shell (shapes s p d f against shells 1–6 or
+  valence), was prototyped alongside and dropped in favour of the chips,
+  which read as the configuration and handle pairs well. It is kept in the
+  git tag `orbs-shape-layout`.
 
 ### Dependent and disabled controls
 - A control that cannot apply is disabled (opacity 0.35, `not-allowed`)
