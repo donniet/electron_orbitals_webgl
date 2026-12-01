@@ -1581,6 +1581,44 @@ await testAsync('app: Exposure and Tone open their sliders above them (hover, cl
   f.remove();
 });
 
+await testAsync('app: depth fog is a value button whose slider starts at Off; disabled under X-ray', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const W = f.contentWindow, st = app.state;
+  const slide = n => { q('#v-fog').value = String(n); q('#v-fog').dispatchEvent(new W.Event('input', { bubbles: true })); };
+  assert(!st.fogOn && q('#v-fog-cap').textContent === 'off' && q('#v-fog').value === '0', 'off by default');
+  q('#v-fog-btn').click();
+  slide(11);
+  assert(st.fogOn && Math.abs(st.fogStrength - 0.6) < 1e-9 && q('#v-fog-cap').textContent === '0.60', `fog ${st.fogStrength}`);
+  assert(q('#fog').checked && q('#fog-strength').value === '0.6', 'panel follows');
+  slide(19);
+  assert(Math.abs(st.fogStrength - 1) < 1e-9, 'right end: 1.00');
+  slide(0);
+  assert(!st.fogOn && Math.abs(st.fogStrength - 1) < 1e-9 && q('#v-fog-cap').textContent === 'off', 'left end: off, strength kept');
+  q('#fog').click();
+  assert(st.fogOn && q('#v-fog').value === '19' && q('#v-fog-cap').textContent === '1.00', 'the panel checkbox brings it back');
+  // The icon draws the curve: flat when off, falling when on.
+  const yEnd = () => +q('#v-fog-curve').getAttribute('d').split(' ').pop();
+  assert(yEnd() > 14, `strong fog falls to the bottom (${yEnd()})`);
+  app.setFog(false);
+  assert(Math.abs(yEnd() - 3) < 1e-6, 'off is flat at full brightness');
+  // X-ray: disabled, closed, says why.
+  app.setFog(true);
+  assert(!q('#v-fog-pop').hidden, 'still open');
+  app.setColor('blend');
+  assert(q('#v-fog-btn').disabled && q('#v-fog-pop').hidden && q('#v-fog-btn').title.startsWith('Depth fog needs X-ray off'), 'disabled under X-ray');
+  app.setColor('nearest');
+  assert(!q('#v-fog-btn').disabled, 'enabled again');
+  // Double-click the name turns it off; reset too.
+  q('#v-fog-btn').click();
+  q('#v-fog-slider [data-reset]').dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
+  assert(!st.fogOn, 'double-click the name: off');
+  app.setFog(true);
+  q('#v-reset').click();
+  assert(!st.fogOn && st.fogStrength === 0.6, 'reset: off, default strength');
+  f.remove();
+});
+
 await testAsync('app: palette picker opens, previews on hover, picks, closes', async () => {
   const f = await loadApp('z=26&paused=1&spin=0&color=blend');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);

@@ -62,6 +62,18 @@
             <span class="v-cap" id="v-gamma-cap"></span>
           </button>
         </div>
+        <div class="vpop-wrap" id="v-fog-wrap">
+          <div id="v-fog-pop" class="vpop" hidden>
+            <label class="vslider" id="v-fog-slider">
+              <span class="v-lbl" data-reset="fog"><span>Depth fog</span><output id="v-fog-val"></output></span>
+              <input id="v-fog" type="range" min="0" max="19" step="1">
+            </label>
+          </div>
+          <button id="v-fog-btn" class="vtog vadj" aria-label="Depth fog" aria-expanded="false">
+            <svg class="v-ico" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2" y="2" width="14" height="14" rx="2.5" stroke-width="1" opacity="0.5"/><path id="v-fog-fill" fill="currentColor" fill-opacity="0.35" stroke="none"/><path id="v-fog-curve" stroke-width="1.7"/></svg>
+            <span class="v-cap" id="v-fog-cap"></span>
+          </button>
+        </div>
       </div>
       <div class="vtoggles">
         <button id="v-cut" class="vtog" aria-label="Cut away front half" aria-pressed="false">

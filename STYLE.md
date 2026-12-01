@@ -49,10 +49,10 @@ popover rows in `js/popover.js`.
 │  ├─1 Å─┤                                                     │  scale bar
 │                                                 Valence  All │
 │  y                                                           │
-│  └x   ◰    ◿     ◐  ◎  ⁙  ◑  ▦  ◕             [Ar] 3d⁶ 4s² │
-│      1.00 γ0.50                                              │
+│  └x   ◰    ◿    ◺     ◐  ◎  ⁙  ◑  ▦  ◕        [Ar] 3d⁶ 4s² │
+│      1.00 γ0.50 off                                          │
 └──────────────────────────────────────────────────────────────┘
-   gizmo  Exp. Tone   toggles     palette          orbital chips
+   gizmo Exp. Tone Fog   toggles      palette      orbital chips
 ```
 
 - **Top-left:** element tile and labels (canvas). Nothing else goes here.
@@ -70,13 +70,14 @@ popover rows in `js/popover.js`.
   bar become strips directly below the view, on the view's background
   color, left-aligned and wrapping. They never cover the image there; the
   scale bar goes back to the bottom-right of the view. The bar's buttons
-  sit edge to edge so they fit one line on a phone. Menus, fans and
+  sit edge to edge, 40 px wide, so they fit one line on a 390 px phone
+  (narrower phones wrap them). Menus, fans and
   popover rows open upward over the bottom of the view (the view never
   resizes); popover rows, which cover the strips' own controls, take the
   strip's background.
 - While a video renders (`#view.rendering`), the bar, transport and orbital
   controls hide, as the record dot does.
-- Order in the bar: Exposure and Tone first, then toggles, then
+- Order in the bar: Exposure, Tone and Depth fog first, then toggles, then
   Resolution and the palette picker. Toggles that interact sit together (X-ray, then Momentum,
   which needs X-ray off).
 
@@ -103,13 +104,14 @@ Do not use the panel's accent blue on the view.
 ## Components
 
 ### Value button and slider (`.vadj`, `.vslider`)
-A continuous setting (Exposure, Tone) is a button in the bar that shows
-its value, with its slider in a popover row above it.
+A continuous setting (Exposure, Tone, Depth fog) is a button in the bar
+that shows its value, with its slider in a popover row above it.
 
 - **Button:** toggle-sized (44 px round target) with a 17 px icon and the
   value under it, both inside the circle: 10 px tabular figures with the
   text halo (Exposure `1.00`, 3 decimals below 0.1; Tone `γ 0.50` with a
-  thin space, so it fits inside the open ring). The value is always
+  thin space, so it fits inside the open ring; Depth fog `off` or
+  `0.60`). The value is always
   visible, so nothing needs the slider open to be read. The icon may draw
   the value too (the Tone icon is the actual curve t^γ).
 - **Opens:** with a mouse, resting on the button (150 ms) opens the
@@ -123,9 +125,16 @@ its value, with its slider in a popover row above it.
   target. The row starts at the button's left edge and runs right, clear
   of the axes gizmo.
 - Steps are perceptual: Exposure moves in third-stops (density
-  2^(n/3), clamped to the model's 0.01–3); Tone in 0.05.
-- **Double-click the slider's name to reset** to the default; say so in
-  its tooltip.
+  2^(n/3), clamped to the model's 0.01–3); Tone in 0.05; Depth fog in
+  0.05 from 0.10 to 1.00.
+- **Off is the slider's left end** for a setting that can be off (Depth
+  fog): one control, no separate switch. Moving it back on restores the
+  last strength (as does the panel checkbox or `f`).
+- **Double-click the slider's name to reset** to the default (off, for
+  Depth fog); say so in its tooltip.
+- A value button that cannot apply is disabled like a toggle, and its row
+  closes: Depth fog needs X-ray off (a blended pixel has no single
+  depth).
 
 ### Toggle (`.vtog`)
 - 44 px round hit target, 22 px icon. Hover: a 16% foreground wash.
@@ -230,6 +239,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 |---|---|---|
 | Exposure | square split by a diagonal, + and −; value under it | exposure |
 | Tone | the live curve t^γ in a faint box; γ under it | tone curve |
+| Depth fog | the live curve exp(−(3sd)²), brightness against depth, filled under, in a faint box; flat when off | farther is dimmer |
 | Cut away | back half shaded, front half dashed, cut-plane bar | half removed |
 | X-ray | two overlapping circles, shaded overlap | see-through, mixing |
 | Momentum | six dots → the same dots with short lines | detections → lines |
@@ -305,7 +315,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 - For the orbital controls, include a long configuration and a pair
   (`?z=86`, `?z=26&z2=86`). Open things that hover would open:
   `&pick=3d`, `&unfold=3d` or `&unfold=core:Ar`, `&palettes=open`,
-  `&open=exposure` or `&open=tone`.
+  `&open=exposure`, `&open=tone` or `&open=fog`.
 - Headless Chrome lays the page out at about 500 px wide before resizing to
   a phone width; anything placed by measuring must re-measure on resize.
 - Over a busy frame (`&density=3`) and a sparse one (`&density=0.02`).

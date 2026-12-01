@@ -176,6 +176,10 @@ export function buildUI(app) {
 const EXPOSURE_MIN = 0.01, EXPOSURE_MAX = 3;
 const exposureToDensity = n => Math.min(EXPOSURE_MAX, Math.max(EXPOSURE_MIN, 2 ** (n / 3)));
 const densityToExposure = d => Math.round(3 * Math.log2(d));
+// Depth fog's slider: 0 is off, n = 1..19 is strength 0.05 (n + 1), so
+// 0.10 to 1.00 in steps of 0.05 (the shader's uFog; 0.6 by default).
+const fogToStrength = n => 0.05 * (n + 1);
+const strengthToFog = s => Math.min(19, Math.max(1, Math.round(s / 0.05) - 1));
 const RES_NEXT = { auto: 'full', full: 'half', half: 'auto' };
 const RES_TEXT = {
   auto: 'Auto: full resolution, dropping to half only if frames are slow',
@@ -189,16 +193,23 @@ function buildViewControls(app) {
   exposure.addEventListener('input', () => app.setDensity(exposureToDensity(+exposure.value)));
   gamma.addEventListener('input', () => app.setGamma(+gamma.value));
   // Double-click a slider's name to reset it.
-  const defaults = { exposure: () => app.setDensity(1), gamma: () => app.setGamma(0.5) };
+  const defaults = { exposure: () => app.setDensity(1), gamma: () => app.setGamma(0.5), fog: () => app.setFog(false) };
+  const fog = $('#v-fog');
+  fog.addEventListener('input', () => {
+    const n = +fog.value;
+    if (n > 0) app.setFogStrength(fogToStrength(n));
+    app.setFog(n > 0);
+  });
   for (const lbl of document.querySelectorAll('#vbar [data-reset]')) {
     lbl.addEventListener('dblclick', e => { e.preventDefault(); defaults[lbl.dataset.reset](); });
   }
   // Each slider opens above its button: on hover, or pinned by a click / tap.
   const openParam = new URLSearchParams(location.search).get('open');     // for screenshots
-  for (const [name, id] of [['exposure', 'exposure'], ['tone', 'gamma']]) {
+  for (const [name, id] of [['exposure', 'exposure'], ['tone', 'gamma'], ['fog', 'fog']]) {
     const popover = createPopover({
       wrap: $(`#v-${id}-wrap`), btn: $(`#v-${id}-btn`), pop: $(`#v-${id}-pop`), hover: true,
     });
+    popovers[id] = popover;
     if (openParam === name) requestAnimationFrame(() => popover.open(true));
   }
   const s = () => app.state;
@@ -212,6 +223,8 @@ function buildViewControls(app) {
   $('#v-step').addEventListener('click', () => app.step());
 }
 
+const popovers = {};      // the value buttons' slider rows, by id
+
 // Tone icon: the curve brightness = t^gamma in the icon's 18-unit box.
 function toneCurve(gamma) {
   let d = '';
@@ -220,6 +233,18 @@ function toneCurve(gamma) {
     d += `${i ? 'L' : 'M'}${(3 + 12 * t).toFixed(2)} ${(15 - 12 * t ** gamma).toFixed(2)}`;
   }
   return d;
+}
+
+// Depth fog icon: brightness exp(-(3 s d)^2) against depth d (front at
+// the left), as the shader dims detections; s = 0 (off) is flat. Returns
+// the curve and the region under it.
+function fogCurve(s) {
+  let d = '';
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    d += `${i ? 'L' : 'M'}${(3 + 12 * t).toFixed(2)} ${(15 - 12 * Math.exp(-((3 * s * t) ** 2))).toFixed(2)}`;
+  }
+  return { curve: d, fill: `${d}L15 15L3 15Z` };
 }
 
 function syncViewControls(state) {
@@ -248,6 +273,7 @@ function syncViewControls(state) {
   $('#v-gamma-slider').title = `Tone: ${toneWhat} Double-click the name to reset.`;
   $('#v-gamma-btn').title = `Tone γ ${g}: ${toneWhat} Hover or click to adjust.`;
   $('#v-gamma-btn').setAttribute('aria-label', `Tone γ ${g}`);
+  syncFogControl(state);
 
   set($('#v-cut'), state.cut, state.cut
     ? 'Cut away front half: on. Showing only the cloud behind a plane through the nucleus, parallel to the screen, at double brightness. Click to show the whole atom. (c)'
@@ -785,4 +811,28 @@ function drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, c
     ctx.textAlign = 'right';
     haloText(ctx, `Rahm atomic radius = ${pm} pm (${a0} a₀)`, box.left + box.w - 12 * dpr, box.top + 10 * dpr, halo, hw);
   }
+}
+
+// Depth fog on the view: a value button whose slider starts at Off. It needs
+// nearest color (a blended pixel has no single depth), so under X-ray it is
+// disabled and says why.
+function syncFogControl(state) {
+  const on = state.fogOn, s = state.fogStrength, nearest = state.color === 'nearest';
+  const text = on ? s.toFixed(2) : 'off';
+  $('#v-fog').value = on ? strengthToFog(s) : 0;
+  $('#v-fog-val').textContent = text;
+  $('#v-fog-cap').textContent = text;
+  const { curve, fill } = fogCurve(on ? s : 0);
+  $('#v-fog-curve').setAttribute('d', curve);
+  $('#v-fog-fill').setAttribute('d', fill);
+  const what = 'dims each detection by how far it lies behind the front of the atom (or the cut plane), ' +
+    'falling off with depth squared: a depth cue, not physics.';
+  const btn = $('#v-fog-btn');
+  btn.disabled = !nearest;
+  if (!nearest) popovers.fog?.close();
+  btn.title = nearest
+    ? `Depth fog ${text}: ${what} Hover or click to adjust; the far left is off. (f)`
+    : `Depth fog needs X-ray off: a blended pixel has no single depth. It ${what} (f turns X-ray off and fog on.)`;
+  btn.setAttribute('aria-label', `Depth fog ${text}`);
+  $('#v-fog-slider').title = `Depth fog: ${what} The far left is off. Double-click the name to turn it off.`;
 }

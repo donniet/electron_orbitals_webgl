@@ -25,7 +25,7 @@
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
 //   ?palettes=open  open the palette picker's row (for screenshots)
-//   ?open=exposure  open the Exposure (or ?open=tone, Tone) slider (for screenshots)
+//   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider (for screenshots)
 
 import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';

@@ -51,9 +51,12 @@ The server lets the browser cache files. If you edit the code, hard-reload
   wavefunction, red + and blue −) and *Momentum* (slow blue to fast amber).
   Each icon is drawn in the palette's own colors; hover one to preview it.
   Phase and Momentum color the nearest detection, so they turn X-ray off.
-- **Exposure and Tone** (the first two buttons in the bar at the bottom
-  left) show their values; hover or click one to open its slider, and
-  double-click the slider's name to reset it.
+- **Exposure, Tone and Depth fog** (the first three buttons in the bar at
+  the bottom left) show their values; hover or click one to open its
+  slider, and double-click the slider's name to reset it. *Depth fog*
+  dims each detection by how far behind the front of the atom it is, as a
+  depth cue (not physics); the slider's left end is off. It needs X-ray
+  off.
 - **↻ Reset**, at the top right of the view next to pause, step and the
   red render dot, starts over with the same atoms: the start orientation,
   zoom and spin, every setting at its default and every orbital shown. The
@@ -129,6 +132,7 @@ for reproducible screenshots:
 | `pick=3d` | Show only these orbitals, as if clicked on the view (`valence`, `core:Ar`, `3d`, `3dz2`; more keys after a comma are added). |
 | `density=0.5` | Exposure. |
 | `kmax=4`, `gamma=0.5` | Tone curve: counts for full brightness, and gamma. |
+| `fog=0.6` | Depth fog on, at this strength (0.1–1). |
 | `res=full` | Noise resolution: `auto` (default), `full` or `half`. |
 | `record=1` | Open the video render controls. |
 | `paused=1` | Start paused. |

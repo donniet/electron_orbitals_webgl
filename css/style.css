@@ -341,6 +341,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
     flex-wrap: wrap; gap: 2px 8px;
   }
   .vadjust, .vtoggles { gap: 0; }
+  .vbar .vtog { width: 40px; }       /* nine buttons on one line at 390 px */
   /* Orbital controls: a strip below the view; the stack of menus and fans
      opens over the bottom of the view (so the view never resizes). */
   .vorbs {
