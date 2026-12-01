@@ -147,7 +147,9 @@ body.mode-white {
    (placed from JS), ⇆ after A's while comparing; drawn like the transport. */
 .vnav { position: absolute; z-index: 1; display: flex; justify-content: center; gap: 2px; }
 .vnav[hidden], .vnav.off, .vnav .vt[hidden], #view.rendering .vnav { display: none; }
-.vnav-swap { margin-left: 4px; }
+.vnav-swap, .vnav-compare { margin-left: 4px; }
+/* Compare, while waiting for the tap in the table: a ring, as open rows are. */
+.vnav-compare.on { box-shadow: inset 0 0 0 1.5px var(--ov-fg), 0 0 0 1px var(--ov-halo); }
 /* Reset view is about the view, not time: a little apart from play / step. */
 #v-reset { margin-right: 6px; }
 /* Save PNG and Print make a file, like the record dot beside them: apart from play / step. */

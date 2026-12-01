@@ -1678,6 +1678,18 @@ await testAsync('app: the eye hides everything over the view for a clean picture
   g.remove();
 });
 
+await testAsync('app: Equalize and Fixed scale toggles on the view', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  q('#v-equalize').click();
+  q('#v-fixed').click();
+  assert(app.state.equalize && app.state.fixedScale, 'both on');
+  assert(q('#v-equalize').getAttribute('aria-pressed') === 'true' && q('#v-fixed').getAttribute('aria-pressed') === 'true', 'pressed');
+  q('#v-reset').click();
+  assert(!app.state.equalize && !app.state.fixedScale && q('#v-fixed').getAttribute('aria-pressed') === 'false', 'reset turns them off');
+  f.remove();
+});
+
 await testAsync('app: palette picker opens, previews on hover, picks, closes', async () => {
   const f = await loadApp('z=26&paused=1&spin=0&color=blend');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
@@ -1784,6 +1796,14 @@ await testAsync('app: element steppers under each tile step A and B on their own
   assert(st.element.symbol === 'Ni' && st.second, 'the arrow keys step A and keep the pair');
   q('#vnav-a .vnav-swap').click();
   assert(st.element.symbol === 'Ga' && st.second.symbol === 'Ni', 'swap');
+  assert(q('#vnav-a .vnav-compare').hidden && !q('#vnav-a .vnav-close').hidden, 'comparing: × instead of Compare');
+  q('#vnav-a .vnav-close').click();
+  assert(!st.second && !q('#vnav-a .vnav-compare').hidden && q('#vnav-a .vnav-close').hidden, '× goes back to one atom');
+  q('#vnav-a .vnav-compare').click();
+  assert(app.pickingSecond && q('#vnav-a .vnav-compare').getAttribute('aria-pressed') === 'true', 'Compare waits for a tap');
+  q('#ptable .pt-cell[data-z="8"]').click();
+  assert(st.second?.symbol === 'O' && !app.pickingSecond, `the tapped element is B: ${st.second?.symbol}`);
+  app.clearSecond();
   app.setElement(1);
   app.clearSecond();
   assert(q('#vnav-a .vnav-prev').disabled && !q('#vnav-a .vnav-next').disabled, 'H: nothing before it');

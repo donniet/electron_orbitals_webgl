@@ -96,7 +96,8 @@ popover rows in `js/popover.js`.
   controls. Strips below a narrow view stay, as they cover nothing. Saved
   PNGs and videos follow it (labels in or out). A new control over the
   view must hide with it (`#viewport.labels-off`).
-- Order in the bar: Exposure, Tone and Depth fog first, then toggles, then
+- Order in the bar: Exposure, Tone and Depth fog first, then toggles
+  (Equalize, Fixed scale, Cut away, X-ray, Momentum, Background), then
   Resolution and the palette picker. Toggles that interact sit together (X-ray, then Momentum,
   which needs X-ray off).
 
@@ -200,8 +201,10 @@ that shows its value, with its slider in a popover row above it.
   follow the canvas tile even when the browser scales the canvas before
   the next redraw.
 - With two atoms each pane steps its own atom, and stepping passes over the
-  other atom, so a pair stays a pair. ⇆ (swap A and B) appears after A's
-  steppers only while comparing.
+  other atom, so a pair stays a pair. After A's steppers: with one atom,
+  Compare (a tile and a dashed one, as the table marks B; it rings while
+  waiting for the tap in the table); with two, ⇆ (swap) and × (back to
+  one atom, as Esc).
 - What is shown carries over: an orbital pick is re-applied to the new
   atom, so one subshell can be followed along a period.
 - At the ends of the table a stepper is disabled and says so. Tooltips
@@ -296,6 +299,9 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Save PNG | arrow down into a tray | download this frame |
 | Print | a printer: paper in, body, sheet out | the print page |
 | Steppers / Swap | chevrons ‹ › / two opposed arrows ⇆ | previous, next element / swap A and B |
+| Compare / × | a tile and a dashed tile / a cross | pick atom B / back to one atom |
+| Equalize | three bars of equal height | every orbital at the same peak |
+| Fixed scale | a padlock on a scale bar | one scale for every element |
 
 - New icons: sketch two or three candidates, compare them at 22 px in
   both themes, off and pressed, before choosing. (Reset was compared

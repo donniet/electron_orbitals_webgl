@@ -215,6 +215,8 @@ function buildViewControls(app) {
     if (openParam === name) requestAnimationFrame(() => popover.open(true));
   }
   const s = () => app.state;
+  $('#v-equalize').addEventListener('click', () => app.setEqualize(!s().equalize));
+  $('#v-fixed').addEventListener('click', () => app.setFixedScale(!s().fixedScale));
   $('#v-cut').addEventListener('click', () => app.setCut(!s().cut));
   $('#v-xray').addEventListener('click', () => app.setColor(s().color === 'blend' ? 'nearest' : 'blend'));
   $('#v-momentum').addEventListener('click', () => app.setStreaks(s().streaks ? false : 'local'));
@@ -286,6 +288,12 @@ function syncViewControls(state) {
     : 'Labels and controls on the view: hidden. Click to show them again. (o)');
   $('#viewport').classList.toggle('labels-off', !state.overlay);
 
+  set($('#v-equalize'), state.equalize, state.equalize
+    ? 'Equalize orbitals: on. Each orbital is scaled so its peak expected count is the same, which brings out the faint outer orbitals; brightness is no longer to scale. Click for true relative densities.'
+    : 'Equalize orbitals: scale each orbital so its peak expected count is the same, bringing out the faint outer orbitals next to the dense core (brightness is then no longer to scale).');
+  set($('#v-fixed'), state.fixedScale, state.fixedScale
+    ? 'Fixed scale: on. Every element is drawn at the same scale (sized for the largest atom), so sizes compare. Click to fit each element to the view.'
+    : 'Fixed scale: draw every element at the same scale (sized for the largest atom), so atom sizes can be compared. Off fits each element to the view.');
   set($('#v-cut'), state.cut, state.cut
     ? 'Cut away front half: on. Showing only the cloud behind a plane through the nucleus, parallel to the screen, at double brightness. Click to show the whole atom. (c)'
     : 'Cut away front half: show only the cloud behind a plane through the nucleus, parallel to the screen (at double brightness). Rotate to see the depth structure. (c)');
@@ -409,7 +417,7 @@ export function updateElement(app) {
   renderLegend(app, atoms);
   renderNotes(atoms);
   syncOrbitalControls(app);
-  syncAtomNav(app.state);
+  syncAtomNav(app);
 }
 
 // ------------------------------------------------------------ element card
