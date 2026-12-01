@@ -9,6 +9,7 @@ import { categoryClass, drawElementTile, renderTileCanvas, TILE_W } from './tile
 import { onLongPress } from './press.js';
 import { createPopover } from './popover.js';
 import { buildAtomNav, syncAtomNav } from './atomnav.js';
+import { buildInfo, syncInfo } from './infoui.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
 
@@ -127,6 +128,7 @@ export function buildUI(app) {
   buildOrbitalControls(app);
   buildPaletteControl(app);
   buildAtomNav(app);
+  buildInfo();
   $('#pause').addEventListener('click', () => app.setPaused(!app.state.paused));
   $('#step').addEventListener('click', () => app.step());
   $('#debug-seed').addEventListener('change', e => app.setDebugSeed(e.target.checked));
@@ -587,6 +589,7 @@ export function rmsPm(el, sh) {
 
 function renderNotes(atoms) {
   const notes = modelNotes(atoms);
+  syncInfo(notes);
   const note = $('#fill-note');
   note.hidden = notes.length === 0;
   note.textContent = notes.join(' ');

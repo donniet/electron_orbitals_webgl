@@ -66,7 +66,7 @@ popover rows in `js/popover.js`.
 - **Below the view, the dock** (`#dock`): the periodic table (or, while a
   video is set up, the render bar in its place) and, at its top-right,
   the tools (`#vtools`): reset, play/pause, step, save PNG, print, the
-  record dot, the eye (labels on/off) and the table's ▴/▾. They act on the
+  record dot, the eye (labels on/off), ⓘ and the table's ▴/▾. They act on the
   app, not the picture, so they sit outside it and stay whatever the eye
   hides. On the panel's background, in the panel's colors (no halo). On a
   narrow stage the tools take their own right-aligned row above the table
@@ -212,6 +212,14 @@ that shows its value, with its slider in a popover row above it.
   comparing). ← → step A, as A's steppers do.
 - Hidden with the eye (labels off) and while a video renders.
 
+### ⓘ sheet (`#v-info`, `js/infoui.js`)
+- Opens above the dock (a popover, click only): the model notes for the
+  atoms shown, a line on what the picture is, the keys, and the About and
+  Source code (AGPL-3.0) links. In the panel's colors.
+- Model limits must stay visible (AGENTS.md): while a note applies (a
+  partly filled subshell, Z ≥ 55) the ⓘ carries an amber dot and its
+  tooltip counts the notes.
+
 ### Popover row (`.vpop`, `js/popover.js`)
 - A bar button can open a row above it: the palette picker (every option)
   and the value buttons (their slider). One row is open at a time; opening
@@ -295,6 +303,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Palette | the current palette's icon (below) | what hue encodes |
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
+| ⓘ | i in a circle; an amber dot while a model note applies | about, keys, model notes |
 | Labels (the eye) | open eye / faded eye with a slash | labels and controls on the view, shown / hidden |
 | Save PNG | arrow down into a tray | download this frame |
 | Print | a printer: paper in, body, sheet out | the print page |

@@ -27,7 +27,8 @@
 //   ?palettes=open  open the palette picker's row (for screenshots)
 //   ?panel=1      show the side panel (hidden by default)
 //   ?overlay=0    start with the labels and controls on the view hidden (the eye)
-//   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider (for screenshots)
+//   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider, or ?open=info the ⓘ sheet
+//                 (for screenshots)
 
 import { elementByZ, ELEMENTS, ORBITALS, stepElement } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';

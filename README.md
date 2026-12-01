@@ -64,6 +64,9 @@ The server lets the browser cache files. If you edit the code, hard-reload
 - **The tools** sit beside the periodic table, below the view (on a phone,
   in a row just above it): ↻ reset, pause and step, ⤓ save PNG, print, the
   red render dot, the eye and the table's ▴/▾.
+- **ⓘ** opens the model notes for the atoms shown (an amber dot marks
+  when there are any), the keys, and the links to this page and the
+  source code.
 - **The eye** hides the labels and every control over the picture, for a
   clean view to project or capture (saved pictures and videos then leave
   the labels out too); click it again, or press `o`, to bring them back.

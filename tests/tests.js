@@ -1690,6 +1690,22 @@ await testAsync('app: Equalize and Fixed scale toggles on the view', async () =>
   f.remove();
 });
 
+await testAsync('app: ⓘ in the dock: model notes (with a dot), keys and the About / Source links', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  assert(q('#vtools #v-info') && q('#v-info-pop').hidden, 'in the dock, closed');
+  q('#v-info').click();
+  assert(!q('#v-info-pop').hidden, 'opens');
+  assert(q('#v-info').classList.contains('noted') && /Partly filled 3d/.test(q('#v-info-notes').textContent), 'Fe: the Hund note');
+  const links = [...q('#v-info-pop').querySelectorAll('a')].map(a => a.textContent).join(' | ');
+  assert(/Source code/.test(links) && /About/.test(links) && /AGPL/.test(q('#v-info-pop').textContent), links);
+  app.setElement(10);
+  assert(!q('#v-info').classList.contains('noted') && q('#v-info-notes').textContent === '', 'Ne: no notes, no dot');
+  app.setElement(86);
+  assert(/relativistic/.test(q('#v-info-notes').textContent), 'Rn: the relativistic note');
+  f.remove();
+});
+
 await testAsync('app: palette picker opens, previews on hover, picks, closes', async () => {
   const f = await loadApp('z=26&paused=1&spin=0&color=blend');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
