@@ -16,26 +16,30 @@
       <canvas id="gl"></canvas>
       <canvas id="overlay"></canvas>
       <button id="rec-dot" class="rec-dot" title="Render a video" aria-label="Render a video" aria-pressed="false"></button>
-      <!-- Transport, left of the record dot and drawn like it (STYLE.md). -->
-      <div class="vtransport">
-        <button id="v-reset" class="vt" aria-label="Reset" title="Reset: back to the start view, with every setting at its default and every orbital shown (orientation, zoom, spin, exposure, tone, cut away, X-ray, momentum lines, palette, resolution, Equalize, Fixed scale, fog). Keeps the atoms, the background and play/pause. (r)">
-          <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M11.91 4.72A5.1 5.1 0 1 1 5.84 3.38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8.56 2.11L4.69 1.6L6.46 5.41Z" fill="currentColor" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round"/></svg>
-        </button>
-        <button id="v-play" class="vt" aria-label="Pause" title="Pause (space)">
-          <svg class="v-ico v-when-off" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/><rect x="9.4" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/></svg>
-          <svg class="v-ico v-when-on" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 1.5v13l11-6.5Z" fill="currentColor"/></svg>
-        </button>
-        <button id="v-step" class="vt" aria-label="Step one frame" title="Step: draw one new frame (pause first)">
-          <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 1.5v13l9-6.5Z" fill="currentColor"/><rect x="11.4" y="1.5" width="3.1" height="13" rx="0.8" fill="currentColor"/></svg>
-        </button>
-        <button id="v-save" class="vt" aria-label="Save PNG" title="Save PNG: download this frame as a picture, with the labels if they are shown. (s)">
-          <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.6v8.6M4.3 6.6 8 10.3l3.7-3.7M2 11v3h12v-3"/></svg>
-        </button>
-      </div>
       <!-- Element steppers under each pane's tile (js/atomnav.js; STYLE.md). -->
       <div id="vnav-a" class="vnav" role="group" aria-label="Atom A"></div>
       <div id="vnav-b" class="vnav" role="group" aria-label="Atom B" hidden></div>
       <div id="error" hidden></div>
+    </div>
+    <!-- Transport, left of the record dot and drawn like it (STYLE.md): over
+         the view's top-right, or (narrow stage, two atoms) a strip below it. -->
+    <div class="vtransport">
+      <button id="v-reset" class="vt" aria-label="Reset" title="Reset: back to the start view, with every setting at its default and every orbital shown (orientation, zoom, spin, exposure, tone, cut away, X-ray, momentum lines, palette, resolution, Equalize, Fixed scale, fog). Keeps the atoms, the background and play/pause. (r)">
+        <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M11.91 4.72A5.1 5.1 0 1 1 5.84 3.38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8.56 2.11L4.69 1.6L6.46 5.41Z" fill="currentColor" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="v-play" class="vt" aria-label="Pause" title="Pause (space)">
+        <svg class="v-ico v-when-off" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/><rect x="9.4" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/></svg>
+        <svg class="v-ico v-when-on" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 1.5v13l11-6.5Z" fill="currentColor"/></svg>
+      </button>
+      <button id="v-step" class="vt" aria-label="Step one frame" title="Step: draw one new frame (pause first)">
+        <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 1.5v13l9-6.5Z" fill="currentColor"/><rect x="11.4" y="1.5" width="3.1" height="13" rx="0.8" fill="currentColor"/></svg>
+      </button>
+      <button id="v-save" class="vt" aria-label="Save PNG" title="Save PNG: download this frame as a picture, with the labels if they are shown. (s)">
+        <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.6v8.6M4.3 6.6 8 10.3l3.7-3.7M2 11v3h12v-3"/></svg>
+      </button>
+      <button id="v-print" class="vt" aria-label="Print" title="Print: open a printable page of this view, on white and boxed, with space for notes and the element's details. (p)">
+        <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4.3 5.2V1.6h7.4v3.6"/><path d="M4.3 11.6H2.2a.8.8 0 0 1-.8-.8V6a.8.8 0 0 1 .8-.8h11.6a.8.8 0 0 1 .8.8v4.8a.8.8 0 0 1-.8.8h-2.1"/><path d="M4.3 9.2h7.4v5.2H4.3Z"/></svg>
+      </button>
     </div>
     <!-- Orbital controls: the view's right edge, centred (js/orbitalui.js). -->
     <div id="vorbs" class="vorbs" role="toolbar" aria-label="Orbitals" aria-orientation="vertical"></div>

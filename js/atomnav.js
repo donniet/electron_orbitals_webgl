@@ -60,37 +60,41 @@ export function syncAtomNav(state) {
 }
 
 /**
- * Where each pane's steppers go, in CSS pixels: under its tile, as
- * drawOverlay / drawPaneLabel draw the tile. rects: the panes (canvas
- * pixels, y up); canvas: { width, height } in pixels and { clientWidth,
- * clientHeight } in CSS pixels. The tile is laid out in canvas pixels
- * (scale dpr, from the width) and mapped back per axis, so the buttons stay
- * under it even while the canvas is being resized.
+ * Where each pane's steppers go: under its tile, as drawOverlay /
+ * drawPaneLabel draw it, as fractions of the canvas ({ x, y, w }: left,
+ * top of the gap below the tile, width). rects: the panes (canvas pixels,
+ * y up); canvas: { width, height } in pixels, { clientWidth } in CSS
+ * pixels (the overlay's scale, as drawn). Placed in % of the view, the
+ * buttons follow the canvas even when the browser scales it before the
+ * next redraw (a resize while paused).
  */
 export function navSpots(rects, canvas) {
   const dpr = canvas.width / canvas.clientWidth || 1;
-  const sy = canvas.height / canvas.clientHeight || dpr;
   return rects.map(r => {
     const k = r.w / dpr < 520 ? 0.7 : 1;    // drawPane's compact overlay
-    const below = canvas.height - r.y - r.h + (16 + TILE_H) * k * dpr;
-    return { left: (r.x + 16 * k * dpr) / dpr, top: below / sy + 4, width: TILE_W * k };
+    return {
+      x: (r.x + 16 * k * dpr) / canvas.width,
+      y: (canvas.height - r.y - r.h + (16 + TILE_H) * k * dpr) / canvas.height,
+      w: (TILE_W * k * dpr) / canvas.width,
+    };
   });
 }
 
 let placed = '';
 /** Put the steppers under the tiles (views: the overlay's panes). Hidden with the overlay. */
 export function placeAtomNav(views, canvas, shown) {
-  if (!canvas.clientWidth || !canvas.clientHeight) return;
+  if (!canvas.clientWidth) return;
   const spots = navSpots(views.map(v => v.geo.rect), canvas);
   const key = `${shown}|${JSON.stringify(spots)}`;
   if (key === placed) return;
   placed = key;
+  const pc = f => `${(100 * f).toFixed(4)}%`;
   NAVS.forEach((sel, i) => {
     const nav = $(sel), s = spots[i];
     nav.classList.toggle('off', !shown || !s);
     if (!s) return;
-    nav.style.left = `${s.left}px`;
-    nav.style.top = `${s.top}px`;
-    nav.style.width = `${s.width}px`;
+    nav.style.left = pc(s.x);
+    nav.style.top = `calc(${pc(s.y)} + 4px)`;
+    nav.style.width = pc(s.w);
   });
 }

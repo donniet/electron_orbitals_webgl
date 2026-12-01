@@ -142,6 +142,7 @@ body.mode-white {
 
 /* Transport: 16 px glyphs left of the record dot, drawn like it. */
 .vtransport { position: absolute; top: 30px; right: 34px; z-index: 1; display: flex; gap: 2px; }
+#view.rendering ~ .vtransport { display: none; }
 /* Element steppers (js/atomnav.js): ‹ › centred under each pane's tile
    (placed from JS), ⇆ after A's while comparing; drawn like the transport. */
 .vnav { position: absolute; z-index: 1; display: flex; justify-content: center; gap: 2px; }
@@ -149,7 +150,7 @@ body.mode-white {
 .vnav-swap { margin-left: 4px; }
 /* Reset view is about the view, not time: a little apart from play / step. */
 #v-reset { margin-right: 6px; }
-/* Save PNG makes a file, like the record dot beside it: apart from play / step. */
+/* Save PNG and Print make a file, like the record dot beside them: apart from play / step. */
 #v-save { margin-left: 6px; }
 .vt {
   width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px;
@@ -168,7 +169,7 @@ body.mode-white {
   color: var(--ov-fg); font-size: 13px;
 }
 .vbar > * { pointer-events: auto; }
-#view.rendering .vtransport, #view.rendering ~ .vbar { display: none; }   /* a video is rendering */
+#view.rendering ~ .vbar { display: none; }   /* a video is rendering */
 
 /* Exposure and Tone (.vadj): a toggle-sized button with the icon and the
    value under it; the slider (name and value above a thin track) opens in
@@ -365,6 +366,12 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
     background: var(--ov-bg); flex-direction: row; flex-wrap: wrap; align-items: center;
   }
   .vorbs ~ .vbar { right: auto; }
+  /* Two atoms side by side: the transport would cover B's tile and labels,
+     so it becomes a right-aligned strip under the view (the record dot
+     stays on the view). */
+  #viewport.comparing .vtransport {
+    position: static; justify-content: flex-end; padding: 4px 10px 0; background: var(--ov-bg);
+  }
   .vo-list { justify-content: flex-start; }
   .vo-pop { left: 10px; right: auto; max-width: calc(100% - 20px); align-items: flex-start; }
   .vo-menu, .vo-fan { justify-content: flex-start; }

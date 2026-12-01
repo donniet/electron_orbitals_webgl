@@ -43,7 +43,7 @@ popover rows in `js/popover.js`.
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ [tile] Name                     Rahm atomic radius = … (a₀)  │
-│        category                      ↻   ▶/❚❚  ▶|   ⤓  ●     │  transport + record
+│        category                   ↻   ▶/❚❚  ▶|   ⤓  ⎙  ●     │  transport + record
 │        configuration                                         │
 │  ‹ › ⇆                                                       │  steppers (⇆ when comparing)
 │                       (electron cloud)                       │
@@ -60,8 +60,10 @@ popover rows in `js/popover.js`.
   element steppers ‹ › (⇆ after A's while comparing). Each pane of a pair
   has its own. Nothing else goes here.
 - **Top-right:** radius label, then the transport row (reset,
-  play/pause, step, save PNG) to the left of the record dot, on the dot's
-  line.
+  play/pause, step, save PNG, print) to the left of the record dot, on the
+  dot's line. On a narrow stage with two atoms (side by side, the row
+  would cover B's tile and labels) the row becomes a right-aligned strip
+  directly below the view; the record dot stays on the view.
 - **Bottom-left:** the axes gizmo (canvas), with the scale bar (canvas)
   above it, then the control bar starting 100 px in. The bar stops short of
   the orbital controls (32% of the view + margin) and wraps upward
@@ -157,11 +159,12 @@ that shows its value, with its slider in a popover row above it.
 ### Transport (`.vt`)
 - Bare 16 px glyphs, 24 px target, like the record dot; grow 15% on
   hover. Play shows ❚❚ while playing and ▶ while paused.
-- Order: reset ↻, then play/pause and step, then save PNG ⤓ and the
-  record dot. Reset is about the picture, not time, and save and record
-  both make a file, so each end stands 6 px apart from play/pause and
-  step. Save PNG is the same action as the panel button and `s`: this
-  frame, with the overlay if it is shown.
+- Order: reset ↻, then play/pause and step, then save PNG ⤓, print and
+  the record dot. Reset is about the picture, not time, and save, print
+  and record all make a file, so each end stands 6 px apart from
+  play/pause and step. Save PNG and Print are the same actions as the
+  panel's buttons and `s` / `p`: this frame, with the overlay if it is
+  shown; the print page of this view.
 - **Reset** (↻, `r` and the panel's Reset button: one action, `app.reset`)
   returns the view (orientation, zoom, spin), every rendering setting
   (Exposure, Tone and its kmax, Cut away, X-ray, Momentum, Palette,
@@ -176,8 +179,9 @@ that shows its value, with its slider in a popover row above it.
   selectable element, drawn like the transport (bare 16 px glyphs, 24 px
   targets), centred under the tile. They are DOM buttons placed from the
   overlay's own layout each time it is drawn (`navSpots` mirrors
-  `drawPaneLabel`, compact panes included), so they never drift from the
-  canvas tile.
+  `drawPaneLabel`, compact panes included), in % of the view, so they
+  follow the canvas tile even when the browser scales the canvas before
+  the next redraw.
 - With two atoms each pane steps its own atom, and stepping passes over the
   other atom, so a pair stays a pair. ⇆ (swap A and B) appears after A's
   steppers only while comparing.
@@ -272,6 +276,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
 | Save PNG | arrow down into a tray | download this frame |
+| Print | a printer: paper in, body, sheet out | the print page |
 | Steppers / Swap | chevrons ‹ › / two opposed arrows ⇆ | previous, next element / swap A and B |
 
 - New icons: sketch two or three candidates, compare them at 22 px in

@@ -222,6 +222,7 @@ function buildViewControls(app) {
   $('#v-res').addEventListener('click', () => app.setResMode(RES_NEXT[s().resMode]));
   $('#v-reset').addEventListener('click', () => app.reset());
   $('#v-save').addEventListener('click', () => app.savePng());
+  $('#v-print').addEventListener('click', () => app.openPrintPage());
   $('#v-play').addEventListener('click', () => app.setPaused(!s().paused));
   $('#v-step').addEventListener('click', () => app.step());
 }
@@ -402,6 +403,7 @@ export function updateElement(app) {
   renderNotes(atoms);
   syncOrbitalControls(app);
   syncAtomNav(app.state);
+  $('#viewport').classList.toggle('comparing', !!B);     // narrow stages move the transport off the view
 }
 
 // ------------------------------------------------------------ element card

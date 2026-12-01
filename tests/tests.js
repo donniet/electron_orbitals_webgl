@@ -220,17 +220,16 @@ test('stepping skips unsupported elements', () => {
 });
 
 test('element steppers go under each pane\'s tile, as the overlay draws it', () => {
-  // One pane, 1060 x 704 CSS px at 2x: the tile at 16 px, 84 x 96; steppers 4 px below.
-  let [a] = navSpots([{ x: 0, y: 0, w: 2120, h: 1408 }], { width: 2120, height: 1408, clientWidth: 1060, clientHeight: 704 });
-  assert(a.left === 16 && a.top === 116 && a.width === 84, JSON.stringify(a));
-  // A phone pair, stacked (y up: B is the bottom pane), compact (0.7) panes.
-  const c = { width: 390, height: 600, clientWidth: 390, clientHeight: 600 };
+  const near = (u, v) => Math.abs(u - v) < 1e-9;
+  // One pane, 1060 x 704 CSS px at 2x: the tile at 16 px, 84 x 96.
+  const [a] = navSpots([{ x: 0, y: 0, w: 2120, h: 1408 }], { width: 2120, height: 1408, clientWidth: 1060 });
+  assert(near(a.x * 1060, 16) && near(a.y * 704, 112) && near(a.w * 1060, 84), JSON.stringify(a));
+  // A phone pair side by side (compact panes, 0.7), and stacked (y up: B is the bottom pane).
+  const c = { width: 390, height: 600, clientWidth: 390 };
+  const [l, r] = navSpots([{ x: 0, y: 0, w: 195, h: 600 }, { x: 195, y: 0, w: 195, h: 600 }], c);
+  assert(near(r.x * 390, 195 + 16 * 0.7) && near(r.y, l.y) && near(l.w * 390, 84 * 0.7), JSON.stringify(r));
   const [t, b] = navSpots([{ x: 0, y: 300, w: 390, h: 300 }, { x: 0, y: 0, w: 390, h: 300 }], c);
-  assert(Math.abs(t.top - ((16 + 96) * 0.7 + 4)) < 1e-9 && Math.abs(b.top - (300 + (16 + 96) * 0.7 + 4)) < 1e-9, `${t.top} ${b.top}`);
-  assert(Math.abs(t.left - 11.2) < 1e-9 && Math.abs(t.width - 84 * 0.7) < 1e-9, JSON.stringify(t));
-  // Mid-resize, the canvas stretched vertically: follow the drawn tile.
-  [a] = navSpots([{ x: 0, y: 0, w: 1000, h: 1000 }], { width: 1000, height: 1000, clientWidth: 1000, clientHeight: 800 });
-  assert(Math.abs(a.top - (112 * 0.8 + 4)) < 1e-9, `${a.top}`);
+  assert(near(t.y * 600, 112 * 0.7) && near(b.y * 600, 300 + 112 * 0.7), `${t.y} ${b.y}`);
 });
 
 test('stepping passes over the other atom of a pair', () => {
@@ -1639,18 +1638,31 @@ await testAsync('app: depth fog is a value button whose slider starts at Off; di
   f.remove();
 });
 
-await testAsync('app: the download button in the transport row saves a PNG, as s does', async () => {
+await testAsync('app: download and print in the transport row, as s and p; the row leaves a narrow view when comparing', async () => {
   const f = await loadApp('z=26&paused=1&spin=0');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
-  let saved = 0;
+  let saved = 0, printed = 0;
   app.savePng = () => { saved++; };
+  app.openPrintPage = () => { printed++; };
   q('#v-save').click();
-  f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 's' }));
-  assert(saved === 2, `saved ${saved}`);
+  q('#v-print').click();
+  for (const key of ['s', 'p']) f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key }));
+  assert(saved === 2 && printed === 2, `saved ${saved}, printed ${printed}`);
+  assert(q('#v-print').title.includes('(p)'), 'print tooltip names p');
   assert(q('#v-save').title.includes('(s)') && q('#v-save').getAttribute('aria-label') === 'Save PNG', 'tooltip and label');
   const row = [...q('.vtransport').children].map(b => b.id).join(' ');
-  assert(row === 'v-reset v-play v-step v-save', row);
+  assert(row === 'v-reset v-play v-step v-save v-print', row);
+  const pos = () => getComputedStyle(q('.vtransport')).position;
+  assert(pos() === 'absolute', 'on the view');
+  app.toggleSecond(36);
+  assert(pos() === 'absolute', 'a wide view keeps it on the view when comparing');
   f.remove();
+  const g = await loadApp('z=26&z2=36&paused=1&spin=0', 'width:390px;height:844px');
+  const qg = sel => g.contentDocument.querySelector(sel);
+  assert(getComputedStyle(qg('.vtransport')).position === 'static', 'narrow and comparing: a strip below the view');
+  g.contentWindow.orbitalsApp.clearSecond();
+  assert(getComputedStyle(qg('.vtransport')).position === 'absolute', 'narrow, one atom: on the view');
+  g.remove();
 });
 
 await testAsync('app: palette picker opens, previews on hover, picks, closes', async () => {
