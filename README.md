@@ -35,6 +35,24 @@ The server lets the browser cache files. If you edit the code, hard-reload
 - **Compare two atoms** side by side: press ⇄ on the element card and pick a
   second element, or shift-click (long-press on touch) an element in the
   table. ⇆ swaps them; × or Esc goes back to one atom.
+- **Orbitals on the view** (bottom right; below the view on a phone): the
+  configuration as buttons, e.g. `[Ar] 3d⁶ 4s²`, each with the orbital's
+  shape and its electron count. Click one to show only it; click it again
+  to step back out (orbital → subshell → core → everything). Shift-click
+  (long-press on touch) adds or removes one. A p, d or f subshell opens its
+  separate orbitals (x, y, z, xy, …); a noble-gas core such as `[Ar]` opens
+  what it is made of (`[Ne] 3s 3p`). *Valence* and *All* are above. With a
+  mouse, hovering previews what a click would show, and holding the hover
+  opens a core or subshell without changing anything. When two atoms are
+  compared, the buttons cover both, with one electron count per atom.
+- **Palette** (the colored button in the bar at the bottom left): what hue
+  shows. *Shape* (the default), *Gray*, *Subshell*, *Shell*, *Valence*
+  (core electrons blue, valence amber), *Phase* (the sign of the
+  wavefunction, red + and blue −) and *Momentum* (slow blue to fast amber).
+  Each icon is drawn in the palette's own colors; hover one to preview it.
+  Phase and Momentum color the nearest detection, so they turn X-ray off.
+- **↻** at the top right of the view resets the view (start orientation,
+  zoom and spin), next to pause, step and the red render dot.
 - **Orbitals table:** show or hide whole shells, subshells, or single orbitals.
   Click ▸ to expand a row. *Valence* shows only the outer shell (plus an open
   d subshell). The table also lists each subshell's electron count,
@@ -71,6 +89,7 @@ The server lets the browser cache files. If you edit the code, hard-reload
   it is shown. Per-pixel noise is hard to compress, so files are large (High
   at 1080p60 is about 100 Mbit/s). Needs a browser with WebCodecs.
 - **Keys:** space pause · r reset view · s save PNG · c cut away ·
+  v valence orbitals · a all orbitals ·
   n blend / nearest color · ←/→ element · Esc stop comparing.
 
 ### Reading the picture
@@ -99,6 +118,9 @@ for reproducible screenshots:
 | `scale=fixed` | Same view scale for every element. |
 | `cut=1` | Cut away the front half of the cloud. |
 | `color=blend` | Mix every orbital's colors (default `nearest`: color by the nearest detection). |
+| `scheme=shell` | Palette: `shape` (default), `gray`, `subshell`, `shell`, `valence`, `phase`, `momentum`. |
+| `hide=3,4` | Hide orbitals, by index (as the print page does). |
+| `pick=3d` | Show only these orbitals, as if clicked on the view (`valence`, `core:Ar`, `3d`, `3dz2`; more keys after a comma are added). |
 | `density=0.5` | Exposure. |
 | `kmax=4`, `gamma=0.5` | Tone curve: counts for full brightness, and gamma. |
 | `res=full` | Noise resolution: `auto` (default), `full` or `half`. |

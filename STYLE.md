@@ -3,8 +3,11 @@
 How controls that sit on the electron-cloud view look and behave. The side
 panel is being emptied into the view one control at a time; everything that
 moves follows these rules so the view stays one coherent instrument.
-Code: `#vbar` and `.vtransport` in `index.html`, the "view controls" section
-of `css/style.css`, `buildViewControls` / `syncViewControls` in `js/ui.js`.
+Code: `#vbar`, `.vtransport` and `#vorbs` in `index.html`, the "view
+controls" section of `css/style.css`, `buildViewControls` /
+`syncViewControls` in `js/ui.js`. The orbital controls are in
+`js/orbitalui.js` (logic `js/orbitalpick.js`, icons `js/orbicons.js`), the
+palette picker in `js/paletteui.js` (icons `js/paletteicons.js`).
 
 ## Principles
 
@@ -25,40 +28,55 @@ of `css/style.css`, `buildViewControls` / `syncViewControls` in `js/ui.js`.
    detections per pixel), *Tone* (γ), never ISO or f-stops.
 6. **One state, many views.** A control on the view calls the same `app`
    setter as its panel twin; `syncControls()` updates both. Never keep state
-   in a control.
+   in a control. A hover preview is not state either: it goes to
+   `state.preview` (orbitals) or `state.schemePreview` (palette), which only
+   the renderer reads, ahead of the real value. The one thing a control may
+   remember is what a hover opened (a menu, a fan, the palette row).
+7. **The common task is one tap.** A tap shows only that thing; tapping it
+   again steps back out. Combining things (shift-click, long-press) is the
+   rarer path. With a mouse, hovering previews and holding the hover opens;
+   on touch a tap does both, so nothing depends on hover.
 
 ## Layout
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ [tile] Name                     Rahm atomic radius = … (a₀)  │
-│        category                              ▶/❚❚  ▶|  ●     │  transport + record
+│        category                          ↻   ▶/❚❚  ▶|  ●     │  transport + record
 │        configuration                                         │
-│                                                              │
 │                       (electron cloud)                       │
-│                                                              │
+│  ├─1 Å─┤                                                     │  scale bar
+│                                                 Valence  All │
 │  y                                                           │
-│  └x  ◰ Exposure 1.00  ◿ Tone γ0.50  ◐ ◎ ⁙ ◑ ▦     ├─1 Å─┤    │
+│  └x  ◰ Exposure 1.00  ◿ Tone γ0.50  ◐ ◎ ⁙ ◑ ▦ ◕  [Ar] 3d⁶ 4s² │
 └──────────────────────────────────────────────────────────────┘
-   gizmo   sliders                    toggles        scale bar
+   gizmo   sliders                toggles  palette  orbital chips
 ```
 
 - **Top-left:** element tile and labels (canvas). Nothing else goes here.
-- **Top-right:** radius label, then the transport row (play/pause, step) to
-  the left of the record dot, on the dot's line.
-- **Bottom-left:** the axes gizmo (canvas), then the control bar starting
-  100 px in. The bar stops short of the scale bar's worst case
-  (30% of the pane + margin) and wraps upward (`wrap-reverse`) rather than
-  run into it. Mid-width stages (< 1160 px) shorten the sliders to stay on
-  one line.
-- **Narrow stage (< 620 px, phones):** the bar becomes a strip directly
-  below the view, on the view's background color, wrapping onto a second
-  line. It never covers the image there.
-- **Bottom-right:** the scale bar (canvas). Nothing else goes here.
-- While a video renders (`#view.rendering`), the bar and transport hide,
-  as the record dot does.
-- Order in the bar: sliders first, then toggles. Toggles that interact sit
-  together (X-ray, then Momentum, which needs X-ray off).
+- **Top-right:** radius label, then the transport row (reset view,
+  play/pause, step) to the left of the record dot, on the dot's line.
+- **Bottom-left:** the axes gizmo (canvas), with the scale bar (canvas)
+  above it, then the control bar starting 100 px in. The bar stops short of
+  the orbital controls (32% of the view + margin) and wraps upward
+  (`wrap-reverse`) rather than run into them. Mid-width stages (< 1160 px)
+  shorten the sliders to stay on one line.
+- **Bottom-right:** the orbital controls (`#vorbs`), on the bar's baseline,
+  right-aligned and at most 32% of the view wide. The configuration chips
+  sit on the bottom line (a long one wraps, and the block grows upward);
+  *Valence* and *All* sit above them. Menus and axis fans open in a stack above all of it.
+- **Narrow stage (< 620 px, phones):** the orbital controls and then the
+  bar become strips directly below the view, on the view's background
+  color, left-aligned and wrapping. They never cover the image there; the
+  scale bar goes back to the bottom-right of the view. Menus, fans and the
+  palette row open upward over the bottom of the view (the view never
+  resizes); the palette row, which covers the strip's own controls, takes
+  the strip's background.
+- While a video renders (`#view.rendering`), the bar, transport and orbital
+  controls hide, as the record dot does.
+- Order in the bar: sliders first, then toggles, then Resolution and the
+  palette picker. Toggles that interact sit together (X-ray, then Momentum,
+  which needs X-ray off).
 
 ## Color tokens
 
@@ -107,8 +125,61 @@ Do not use the panel's accent blue on the view.
 - Prefer two states. Add a third only when users truly need it.
 
 ### Transport (`.vt`)
-- Bare 16 px solid glyphs, 24 px target, like the record dot; grow 15% on
+- Bare 16 px glyphs, 24 px target, like the record dot; grow 15% on
   hover. Play shows ❚❚ while playing and ▶ while paused.
+- Order: reset view ↻, then play/pause and step, then the record dot.
+  Reset is about the view, not time, so it stands 6 px apart from the
+  others. It is the same action as the panel button and `r`: start
+  orientation, zoom and spin.
+
+### Popover row (`.vpal-pop`)
+- A bar button that stands for a choice among several (the palette) shows
+  the current one; clicking it opens every option in a row above it,
+  centred on the button and kept inside the view. The button is outlined
+  while the row is open (`aria-expanded`).
+- Each option is an icon over its name (11 px). The current one is ringed
+  (an inset 2 px `--ov-fg` ring), not filled, because its colors are the
+  point.
+- Hovering an option previews it on the view; clicking picks it and
+  closes the row. Esc, a click elsewhere or clicking the button again close
+  it unchanged.
+- An option that changes another setting says so in its tooltip (Phase and
+  Momentum color the nearest detection, so picking them turns X-ray off).
+
+### Orbital chips (`#vorbs`)
+What is shown is `state.visible` (shared with the panel table, the print
+page and the URL); what was picked is `app.orbPick`, kept only to know what
+"tap again" steps out to and which menus and fans stay open.
+
+- **Chips** read as the written configuration: `[Ar] 3d⁶ 4s²`. Each is a
+  34 px lobe icon with the name inside and the electron count as a
+  superscript. Comparing two atoms, the chips are the union outside the
+  noble-gas core both atoms share, with one count per atom in pane order
+  (`3d⁶|¹⁰`, `–` where an atom has none). Periods 1–2 have no core chip.
+- **A core** (`[Ar]`) is a menu: it opens above the chips with the next
+  core and its own subshells (`[Ne] 3s 3p`), and that core opens the next.
+  A core stays where it is when opened, so nothing under the pointer moves.
+- **A p, d or f subshell** fans out its orbitals above the chips: one
+  icon per orientation, named by its axes (x, xy, z², …), with occupancy
+  pips (↑↓, ↑, · for empty; one row per atom when comparing).
+- **Valence** and **All** are text buttons above the chips (`v`, `a`).
+- **Tap** shows only that item and opens its menu or fan. **Tap the
+  selection again** to go one level up: orbital → subshell → the core whose
+  menu holds it → the core around that → everything.
+  **Shift-click / long-press** adds or removes it.
+- **Hover** (150 ms) previews what a click would show; **holding the
+  hover** (600 ms) opens a menu or fan without picking. What a hover opened
+  folds 400 ms after the pointer leaves the controls.
+- **States:** shown is plain; pressed (the current pick) is a solid disc,
+  as for toggles; hidden is the dashed outline with no fill; partly shown
+  carries a small half-filled dot at the bottom right; empty in every atom
+  is disabled, and the tooltip says why (for an empty orbital of a partly
+  filled subshell, the Hund order it fills in).
+- A pane whose atom has no electrons in the orbitals shown says so on the
+  view, rather than going black.
+- `?orbs=shape` gives the other prototype layout, shape × shell (shapes
+  s p d f and shells 1–6 or valence as two selectors; `1`–`6` pick shells).
+  It is kept for comparison and follows the same rules.
 
 ### Dependent and disabled controls
 - A control that cannot apply is disabled (opacity 0.35, `not-allowed`)
@@ -132,10 +203,39 @@ Do not use the panel's accent blue on the view.
 | Momentum | six dots → the same dots with short lines | detections → lines |
 | Background | half-filled circle ◐ | invert (white is the negative) |
 | Resolution | fine / coarse checkerboard, **A** badge | pixels drawn; Auto |
+| Palette | the current palette's icon (below) | what hue encodes |
+| Reset view | clockwise circular arrow ↻ | back to the start view |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
 
 - New icons: sketch two or three candidates, compare them at 22 px in
-  both themes, off and pressed, before choosing.
+  both themes, off and pressed, before choosing. (Reset view was compared
+  with a counter-clockwise arrow round a dot, a house, a crosshair and a
+  frame; the plain ↻ was kept.)
+
+### Orbital icons (`lobeIcon`, `js/orbicons.js`)
+- The outline of each angular shape's lobes, traced where its projected
+  density (|ψ|² summed along the line of sight, as the view shows it) falls
+  to a third of its peak, seen from the start orientation. They never turn
+  with the view; the axes gizmo shows the frame the view is in.
+- Filled at 0.3 with a 1.1 stroke; the name (`3d`, `xy`, `z²`) is set
+  inside on a halo, bold, smaller for longer names. Each shape is fitted to
+  the 18-unit box: these are symbols, not sizes.
+- A noble-gas core is nested rings, one per closed shell, with `[Ar]`
+  inside.
+- s, p, d and f families use one member each (s, p_x, d_xy, f_y(3x²−y²)).
+
+### Palette icons (`paletteIcon`, `js/paletteicons.js`)
+- Each palette is drawn in the colors the renderer uses, from the same
+  tables, so the icon is a small picture of the view: Shape p_x p_y p_z in
+  their hues; Gray the same without hue; Subshell a d, p and s; Shell
+  rings n = 1–4; Valence a d lobe in amber round a blue core; Phase d_xy
+  with its lobes red + and blue −; Momentum a fast-to-slow gradient.
+- Dark: `hsv(hue, chroma, 1)` blended with `screen` (light on black).
+  White: the exact dual, `1 − hsv(hue + 180°, chroma, 1)`, blended with
+  `multiply` (ink on paper). Inks come in as `--cd` / `--cw`; nothing is
+  tuned per theme.
+- Under X-ray (blend), a palette that only colors the nearest detection
+  cannot apply, so the bar button shows Shape, which is what is drawn.
 
 ## Tooltips and words
 
@@ -146,6 +246,12 @@ Do not use the panel's accent blue on the view.
   detection, like an opaque surface. (n)".
 - Explain the physics briefly and truthfully; say where a mode is a visual
   aid rather than physics.
+- Orbital chips: **Name: shown / partly shown / hidden. What it is. What a
+  click does. How to add or remove. (shortcut)** — e.g. "[Ar] core: shown.
+  The 18 electrons of Ar's closed shells; together they are spherical.
+  Click to show only them and open the menu of what is inside. …"
+- Palettes: **Name: what hue encodes** (and, for Phase, that which lobe is
+  + is a convention).
 - Touch devices have no hover: nothing essential may live only in a
   tooltip. Values are always visible; states are always visible in the icon.
 
@@ -154,14 +260,21 @@ Do not use the panel's accent blue on the view.
 - Real `<button>` / `<input type=range>` inside a `<label>`; the bar is a
   `role=toolbar`.
 - Focus ring: 2 px `--ov-fg`, offset 2 px.
-- Keep keyboard shortcuts working (`space`, `c`, `n`, `m`, …) and name
-  them in tooltips.
+- Keep keyboard shortcuts working (`space`, `r`, `c`, `n`, `m`, `v`, `a`,
+  …) and name them in tooltips.
+- Orbital chips take their `aria-label` from the tooltip's name. A pick
+  shows as `aria-pressed`, an open row as `aria-expanded`.
 
 ## Checking a change
 
 - Screenshots in dark and white, at 1400×1000, 1366×768 (with a pair:
   `&z2=8`) and phone (`--window-size=390,844 --force-device-scale-factor=2`).
   Look for wrapping, overlap with the gizmo, scale bar and labels.
+- For the orbital controls, include a long configuration and a pair
+  (`?z=86`, `?z=26&z2=86`). Open things that hover would open:
+  `&pick=3d`, `&unfold=3d` or `&unfold=core:Ar`, `&palettes=open`.
+- Headless Chrome lays the page out at about 500 px wide before resizing to
+  a phone width; anything placed by measuring must re-measure on resize.
 - Over a busy frame (`&density=3`) and a sparse one (`&density=0.02`).
 - Hover, long-press and real-device touch can't be checked headless: ask
   the owner.

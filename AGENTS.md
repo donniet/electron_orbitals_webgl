@@ -36,7 +36,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | Path | Role |
 |---|---|
 | `index.html`, `css/style.css` | Page and styles (responsive: stacked layout in portrait/narrow, compact strip on short screens). `css/categories.css`: element-category colors, shared with the print page. |
-| `STYLE.md` | Style guide for controls on the view (`#vbar`, transport): halo legibility, both themes, toggle/slider anatomy, icons, tooltips. Follow it when moving a panel control onto the view. |
+| `STYLE.md` | Style guide for controls on the view (`#vbar`, transport, orbital chips, palette picker): halo legibility, both themes, toggle/slider anatomy, tap/hover behaviour, icons, tooltips. Follow it when moving a panel control onto the view. |
 | `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme) and model notes. State comes in the URL (`printParams` in `main.js`). |
 | `js/main.js` | App state, frame loop, resize, render scale (Auto/Full/Half), spin, selection actions. |
 | `js/renderer.js` | WebGL renderer: `renderViews` (one pane per atom), `splitViews`, view geometry (`viewRadius`, `baseHalf`), equalize gains, d/f peak search. |
@@ -50,6 +50,9 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/math.js` | CPU mirrors of the shader (column density, `pcg4d`, Poisson) used by tests, plus quaternions. |
 | `js/record.js`, `js/recordui.js`, `js/mux-mp4.js`, `js/mux-webm.js` | Video recording: frame plan, offscreen rendering at a fixed scale (centre crop of the view), WebCodecs encoding, codec levels; the red dot and recording controls; hand-written MP4 (H.264) and WebM (VP9/AV1/VP8) muxers. The UI calls it *Render*; the code says record. |
 | `js/ui.js`, `js/radial.js`, `js/tile.js`, `js/controls.js`, `js/view.js`, `js/tables.js` | Panel/overlay, radial-density chart, element tile, input, scale animation, table loader. |
+| `js/orbitalpick.js`, `js/orbitalui.js`, `js/orbicons.js` | Orbital show/hide on the view: pick models (pure: tap = show only, tap again = one level up, noble-gas core menus; writes `state.visible`), the chips with hover preview (`state.preview`) and menus, and the lobe icons (traced contours of the projected density, start orientation). |
+| `js/paletteui.js`, `js/paletteicons.js` | Palette picker on the view: a row of palette icons drawn in the renderer's colors (white theme = exact dual), hover preview via `state.schemePreview`. |
+| `js/press.js` | Long-press helper (touch stand-in for shift-click). |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |
 | `tests/` | `test.html` + `tests.js` (browser, incl. GPU), `video.html` + `video.js` (encoders, muxers, recording; real time), `test_*.py` (stdlib unittest), `bench.*` (frame-time probe). |
@@ -143,8 +146,10 @@ timeout 240 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
   Look at them; check overlaps, clipping and both themes.
 - **Reproducible frames:** URL options `?z=26&debug=1&paused=1&spin=0&res=full`
   (also `z2=` for a second atom, `mode=white`, `equalize=1`, `scale=fixed`, `cut=1`,
-  `color=blend` (default is nearest), `record=1`,
-  `density=`). Use these for **pixel-identical before/after comparisons** when a
+  `color=blend` (default is nearest), `scheme=`, `record=1`,
+  `density=`, `hide=`, `pick=3d`; for screenshots of things hover opens,
+  `unfold=3d` or `unfold=core:Ar`, `palettes=open`; the full list is at the
+  top of `js/main.js`). Use these for **pixel-identical before/after comparisons** when a
   change should not alter output (refactors, file moves).
 - For numeric/visual claims (noise quality, alignment, performance), measure:
   spectra/autocorrelation of screenshots, GPU readbacks in a test, the bench
