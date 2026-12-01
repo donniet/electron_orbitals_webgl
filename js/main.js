@@ -27,7 +27,7 @@
 //   ?palettes=open  open the palette picker's row (for screenshots)
 //   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider (for screenshots)
 
-import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
+import { elementByZ, ELEMENTS, ORBITALS, stepElement } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
 import { createRenderer, baseHalf, viewGeometry, splitViews, streakParam } from './renderer.js';
 import { schemeParam, NEAREST_ONLY_SCHEMES } from './orbitals.js';
@@ -38,6 +38,7 @@ import { buildUI, syncControls, updateElement, updateTable, updatePerf, drawOver
 import { atomsOf, paneViews, defaultExpandedShells } from './selection.js';
 import { configModel } from './orbitalpick.js';
 import { createRadialPlot, radialMode } from './radial.js';
+import { placeAtomNav } from './atomnav.js';
 import { createRecorderUI } from './recordui.js';
 
 const params = new URLSearchParams(location.search);
@@ -184,6 +185,17 @@ const app = {
     const had = !!state.second;
     state.second = null;
     if (had) selectionChanged();
+  },
+  // ‹ › (on the view and the panel, ← →): step atom A (which = 0) or B (1)
+  // to the next selectable element, past the other atom, so a pair stays a
+  // pair. What is shown carries over (a pick is re-applied to the new
+  // atoms), so one subshell can be followed along a period.
+  stepAtom(which, dir) {
+    const [el, other] = which ? [state.second, state.element] : [state.element, state.second];
+    const z = el && stepElement(el.z, dir, other?.z);
+    if (!z) return;
+    if (which) state.second = elementByZ(z); else state.element = elementByZ(z);
+    selectionChanged();
   },
   swapAtoms() {
     if (!state.second) return;
@@ -480,6 +492,7 @@ function frame(t) {
     const geos = renderer.renderViews(previewed(state), renderK, views);
     lastViews = views.map((v, i) => ({ element: v.element, geo: geos[i] }));
     drawOverlay(overlay, state, lastViews, null, { scaleBarLeft: view.dataset.scalebar === 'left' });
+    placeAtomNav(lastViews, overlay, state.overlay);
     recorder.drawCrop(overlay);
     dirty = false;
     // Radial inset only changes with the element or the *target* view scale,

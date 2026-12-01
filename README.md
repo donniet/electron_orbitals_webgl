@@ -29,12 +29,16 @@ The server lets the browser cache files. If you edit the code, hard-reload
 ## Using it
 
 - **Choose an element** in the periodic table at the top, or step through
-  them with ← / →. La, Ce and Gd are greyed out (see *Limits* below).
+  them with ‹ › under the element's tile on the view (or ← / →). Stepping
+  keeps the orbitals you picked, so you can follow, say, 3d along a period.
+  La, Ce and Gd are greyed out (see *Limits* below).
 - **Rotate** by dragging. A flick keeps the atom spinning. **Zoom** with the
   scroll wheel or a pinch.
 - **Compare two atoms** side by side: press ⇄ on the element card and pick a
   second element, or shift-click (long-press on touch) an element in the
-  table. ⇆ swaps them; × or Esc goes back to one atom.
+  table. Each atom has its own ‹ › under its tile, so either can be stepped
+  on its own (stepping passes over the other atom). ⇆ swaps them; × on the
+  element card or Esc goes back to one atom.
 - **Orbitals on the view** (bottom right; below the view on a phone): the
   configuration as buttons, e.g. `[Ar] 3d⁶ 4s²`, each with the orbital's
   shape and its electron count. Click one to show only it; click it again

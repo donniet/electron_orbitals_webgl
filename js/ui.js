@@ -8,6 +8,7 @@ import { qToMat3, meanR2, hslCss } from './math.js';
 import { categoryClass, drawElementTile, renderTileCanvas, TILE_W } from './tile.js';
 import { onLongPress } from './press.js';
 import { createPopover } from './popover.js';
+import { buildAtomNav, syncAtomNav } from './atomnav.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
 
@@ -126,6 +127,7 @@ export function buildUI(app) {
   buildViewControls(app);
   buildOrbitalControls(app);
   buildPaletteControl(app);
+  buildAtomNav(app);
   $('#pause').addEventListener('click', () => app.setPaused(!app.state.paused));
   $('#step').addEventListener('click', () => app.step());
   $('#debug-seed').addEventListener('change', e => app.setDebugSeed(e.target.checked));
@@ -141,8 +143,8 @@ export function buildUI(app) {
 
   window.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
-    if (e.key === 'ArrowRight') app.setElement(stepElement(app.state.element.z, +1));
-    else if (e.key === 'ArrowLeft') app.setElement(stepElement(app.state.element.z, -1));
+    if (e.key === 'ArrowRight') app.stepAtom(0, +1);
+    else if (e.key === 'ArrowLeft') app.stepAtom(0, -1);
     else if (e.key === ' ') { e.preventDefault(); app.setPaused(!app.state.paused); }
     else if (e.key === 'r') app.reset();
     else if (e.key === 's') app.savePng();
@@ -398,6 +400,7 @@ export function updateElement(app) {
   renderLegend(app, atoms);
   renderNotes(atoms);
   syncOrbitalControls(app);
+  syncAtomNav(app.state);
 }
 
 // ------------------------------------------------------------ element card
@@ -407,8 +410,8 @@ function renderCard(app, A, B) {
   const card = $('#element-card');
   card.classList.toggle('cmp', !!B);
   const steppers = [
-    stepButton('‹', 'Previous element (←)', stepElement(A.z, -1), app),
-    stepButton('›', 'Next element (→)', stepElement(A.z, +1), app),
+    stepButton('‹', `${B ? 'A: p' : 'P'}revious element (←)`, -1, stepElement(A.z, -1, B?.z), app),
+    stepButton('›', `${B ? 'A: n' : 'N'}ext element (→)`, +1, stepElement(A.z, +1, B?.z), app),
   ];
   if (!B) {
     const cmp = h('button', { class: 'step' + (app.pickingSecond ? ' on' : ''),
@@ -599,10 +602,11 @@ export function modelNotes(atoms) {
   return notes;
 }
 
-function stepButton(label, title, z, app) {
+// Panel ‹ ›: step atom A (as ← → do), past B.
+function stepButton(label, title, dir, z, app) {
   const b = h('button', { class: 'step', title, 'aria-label': title }, label);
   if (!z) b.disabled = true;
-  else b.addEventListener('click', () => app.setElement(z));
+  else b.addEventListener('click', () => app.stepAtom(0, dir));
   return b;
 }
 

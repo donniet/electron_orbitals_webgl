@@ -53,6 +53,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/orbitalpick.js`, `js/orbitalui.js`, `js/orbicons.js` | Orbital show/hide on the view: pick models (pure: tap = show only, tap again = one level up, noble-gas core menus; writes `state.visible`), the chips with hover preview (`state.preview`) and menus, and the lobe icons (traced contours of the projected density, start orientation). |
 | `js/paletteui.js`, `js/paletteicons.js` | Palette picker on the view: a row of palette icons drawn in the renderer's colors (white theme = exact dual), hover preview via `state.schemePreview`. |
 | `js/press.js` | Long-press helper (touch stand-in for shift-click). |
+| `js/atomnav.js` | Element steppers on the view: ‹ › under each pane's tile (A and B step on their own, past each other), ⇆ while comparing; `navSpots` mirrors the overlay's tile layout. |
 | `js/popover.js` | A bar button's row above it (palette picker, Exposure, Tone and Depth fog sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |

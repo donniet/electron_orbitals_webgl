@@ -21,6 +21,7 @@ import { loadTables } from '../js/tables.js';
 import { atomsOf, paneViews, subshellUnion, occupiedAny, valenceUnion, defaultExpandedShells, collapsedRows, tableRow } from '../js/selection.js';
 import { createScaleAnimator } from '../js/view.js';
 import { pinchZoom, ZOOM_MIN, ZOOM_MAX, flingSpin, FLING_MIN_SPEED, SPIN_MAX_RATE } from '../js/controls.js';
+import { navSpots } from '../js/atomnav.js';
 
 const TABLES = await loadTables();
 const P = id => orbitalIndex(id);
@@ -216,6 +217,25 @@ test('stepping skips unsupported elements', () => {
     assert(stepElement(z - 1, +1) !== z, 'stepped onto an unsupported element');
   }
   assert(stepElement(1, -1) === null && stepElement(ELEMENTS.length, +1) === null);
+});
+
+test('element steppers go under each pane\'s tile, as the overlay draws it', () => {
+  // One pane, 1060 x 704 CSS px at 2x: the tile at 16 px, 84 x 96; steppers 4 px below.
+  let [a] = navSpots([{ x: 0, y: 0, w: 2120, h: 1408 }], { width: 2120, height: 1408, clientWidth: 1060, clientHeight: 704 });
+  assert(a.left === 16 && a.top === 116 && a.width === 84, JSON.stringify(a));
+  // A phone pair, stacked (y up: B is the bottom pane), compact (0.7) panes.
+  const c = { width: 390, height: 600, clientWidth: 390, clientHeight: 600 };
+  const [t, b] = navSpots([{ x: 0, y: 300, w: 390, h: 300 }, { x: 0, y: 0, w: 390, h: 300 }], c);
+  assert(Math.abs(t.top - ((16 + 96) * 0.7 + 4)) < 1e-9 && Math.abs(b.top - (300 + (16 + 96) * 0.7 + 4)) < 1e-9, `${t.top} ${b.top}`);
+  assert(Math.abs(t.left - 11.2) < 1e-9 && Math.abs(t.width - 84 * 0.7) < 1e-9, JSON.stringify(t));
+  // Mid-resize, the canvas stretched vertically: follow the drawn tile.
+  [a] = navSpots([{ x: 0, y: 0, w: 1000, h: 1000 }], { width: 1000, height: 1000, clientWidth: 1000, clientHeight: 800 });
+  assert(Math.abs(a.top - (112 * 0.8 + 4)) < 1e-9, `${a.top}`);
+});
+
+test('stepping passes over the other atom of a pair', () => {
+  assert(stepElement(26, +1, 27) === 28 && stepElement(28, -1, 27) === 26, 'skips it');
+  assert(stepElement(2, -1, 1) === null, 'nothing left before it');
 });
 
 test('period 6: lanthanides, Pt/Au, [Xe] shorthand, f-block valence', () => {
@@ -1704,6 +1724,33 @@ await testAsync('GPU: picking 3d on the view draws the same frame as hiding ever
   assert(diff === 0, `${diff} pixels differ`);
   a.remove(); b.remove();
 });
+
+await testAsync('app: element steppers under each tile step A and B on their own; swap only when comparing', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0&pick=3d');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const st = app.state, W = f.contentWindow;
+  const shown = () => st.visible.flatMap((v, i) => (v ? [ORBITALS[i].id] : [])).join(' ');
+  assert(!q('#vnav-a').hidden && q('#vnav-b').hidden && q('#vnav-a .vnav-swap').hidden, 'one atom: A only, no swap');
+  assert(q('#vnav-a .vnav-next').title === 'Next element: Cobalt (→)', q('#vnav-a .vnav-next').title);
+  q('#vnav-a .vnav-next').click();
+  assert(st.element.symbol === 'Co' && shown() === '3dxy 3dyz 3dxz 3dx2-y2 3dz2', `the pick carries over: ${shown()}`);
+  app.toggleSecond(28);                                   // Co + Ni
+  assert(!q('#vnav-b').hidden && !q('#vnav-a .vnav-swap').hidden, 'comparing: B steppers and swap');
+  q('#vnav-a .vnav-next').click();
+  assert(st.element.symbol === 'Cu' && st.second.symbol === 'Ni', `A steps past B: ${st.element.symbol}`);
+  q('#vnav-b .vnav-next').click();
+  q('#vnav-b .vnav-next').click();
+  assert(st.second.symbol === 'Ga' && st.element.symbol === 'Cu', `B steps on its own, past A: ${st.second.symbol}`);
+  W.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+  assert(st.element.symbol === 'Ni' && st.second, 'the arrow keys step A and keep the pair');
+  q('#vnav-a .vnav-swap').click();
+  assert(st.element.symbol === 'Ga' && st.second.symbol === 'Ni', 'swap');
+  app.setElement(1);
+  app.clearSecond();
+  assert(q('#vnav-a .vnav-prev').disabled && !q('#vnav-a .vnav-next').disabled, 'H: nothing before it');
+  f.remove();
+});
+
 
 // ------------------------------------------------------------ report
 const pass = results.filter(r => r.ok).length;

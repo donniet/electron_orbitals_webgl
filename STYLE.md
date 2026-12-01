@@ -45,6 +45,7 @@ popover rows in `js/popover.js`.
 │ [tile] Name                     Rahm atomic radius = … (a₀)  │
 │        category                          ↻   ▶/❚❚  ▶|  ●     │  transport + record
 │        configuration                                         │
+│  ‹ › ⇆                                                       │  steppers (⇆ when comparing)
 │                       (electron cloud)                       │
 │  ├─1 Å─┤                                                     │  scale bar
 │                                                 Valence  All │
@@ -55,7 +56,9 @@ popover rows in `js/popover.js`.
    gizmo Exp. Tone Fog   toggles      palette      orbital chips
 ```
 
-- **Top-left:** element tile and labels (canvas). Nothing else goes here.
+- **Top-left:** element tile and labels (canvas), and under the tile the
+  element steppers ‹ › (⇆ after A's while comparing). Each pane of a pair
+  has its own. Nothing else goes here.
 - **Top-right:** radius label, then the transport row (reset,
   play/pause, step) to the left of the record dot, on the dot's line.
 - **Bottom-left:** the axes gizmo (canvas), with the scale bar (canvas)
@@ -165,6 +168,23 @@ that shows its value, with its slider in a popover row above it.
   like a theme), play/pause (transport) and the panel's own layout. A new
   setting that changes the picture belongs in `DEFAULTS`.
 
+### Element steppers (`.vnav`, `js/atomnav.js`)
+- ‹ › under each pane's tile step that pane's atom to the previous or next
+  selectable element, drawn like the transport (bare 16 px glyphs, 24 px
+  targets), centred under the tile. They are DOM buttons placed from the
+  overlay's own layout each time it is drawn (`navSpots` mirrors
+  `drawPaneLabel`, compact panes included), so they never drift from the
+  canvas tile.
+- With two atoms each pane steps its own atom, and stepping passes over the
+  other atom, so a pair stays a pair. ⇆ (swap A and B) appears after A's
+  steppers only while comparing.
+- What is shown carries over: an orbital pick is re-applied to the new
+  atom, so one subshell can be followed along a period.
+- At the ends of the table a stepper is disabled and says so. Tooltips
+  name the element it goes to ("Next element: Cobalt (→)"; "B: …" when
+  comparing). ← → step A, as A's steppers do.
+- Hidden with the overlay and while a video renders.
+
 ### Popover row (`.vpop`, `js/popover.js`)
 - A bar button can open a row above it: the palette picker (every option)
   and the value buttons (their slider). One row is open at a time; opening
@@ -248,6 +268,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Palette | the current palette's icon (below) | what hue encodes |
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
+| Steppers / Swap | chevrons ‹ › / two opposed arrows ⇆ | previous, next element / swap A and B |
 
 - New icons: sketch two or three candidates, compare them at 22 px in
   both themes, off and pressed, before choosing. (Reset was compared

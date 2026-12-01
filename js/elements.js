@@ -132,10 +132,10 @@ export function elementByZ(z) {
 }
 
 // Next selectable (supported) element from z in direction dir (+1 / -1),
-// or null at the ends.
-export function stepElement(z, dir) {
+// passing over skip (the other atom of a pair), or null at the ends.
+export function stepElement(z, dir, skip = null) {
   for (let k = z + dir; k >= 1 && k <= ELEMENTS.length; k += dir) {
-    if (ELEMENTS[k - 1].supported) return k;
+    if (ELEMENTS[k - 1].supported && k !== skip) return k;
   }
   return null;
 }

@@ -133,6 +133,11 @@ body.mode-white {
 
 /* Transport: 16 px glyphs left of the record dot, drawn like it. */
 .vtransport { position: absolute; top: 30px; right: 34px; z-index: 1; display: flex; gap: 2px; }
+/* Element steppers (js/atomnav.js): ‹ › centred under each pane's tile
+   (placed from JS), ⇆ after A's while comparing; drawn like the transport. */
+.vnav { position: absolute; z-index: 1; display: flex; justify-content: center; gap: 2px; }
+.vnav[hidden], .vnav.off, .vnav .vt[hidden], #view.rendering .vnav { display: none; }
+.vnav-swap { margin-left: 4px; }
 /* Reset view is about the view, not time: a little apart from play / step. */
 #v-reset { margin-right: 6px; }
 .vt {
