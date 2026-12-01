@@ -5,6 +5,8 @@
 
 import { ELEMENTS, ORBITALS, aufbau, hundFill, stepElement, nobleCore } from '../js/elements.js';
 import { commonCore, configChips, configModel, shapeModel, shownState } from '../js/orbitalpick.js';
+import { paletteIcon } from '../js/paletteicons.js';
+import { lobeLoops } from '../js/orbicons.js';
 import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalChroma, orbitalColor, COLOR_SCHEMES, SHELL_COLORS, L_HUE, PALETTE_COLORS } from '../js/orbitals.js';
 import {
   qAxisAngle, qMul, qToMat3, mat3MulVec, viewToAtom, mat3ToGL,
@@ -777,6 +779,23 @@ test('orbital pick (shape x shell): product of the two selectors', () => {
   assert(onIdx(m.mask(p, fe)).filter(i => EL('Fe').occupancy[i] > 0).map(i => ORBITALS[i].id).join(' ') ===
     '3dxy 3dyz 3dxz 3dx2-y2 3dz2', 'valence x d = Fe 3d');
   assert(shownState([orbitalIndex('4f' + 'z3')], m.mask(null, fe), fe) === 'empty', 'no 4f in Fe');
+});
+
+test('palette icons: one per palette, in the renderer\'s inks for both themes', () => {
+  const inks = svg => [...svg.querySelectorAll('[style]')].map(e => e.getAttribute('style'));
+  for (const s of COLOR_SCHEMES) {
+    const svg = paletteIcon(s, 30);
+    assert(svg.getAttribute('viewBox') === '0 0 18 18' && inks(svg).length > 0, `${s}: drawn`);
+    assert(inks(svg).every(st => /--cd:rgb\(/.test(st) && /--cw:rgb\(/.test(st)), `${s}: dark and white ink`);
+  }
+  // White ink is the dual of dark: a full-chroma hue keeps its color.
+  const red = inks(paletteIcon('shell'))[3];        // rings outer to inner: n = 1 last
+  assert(red.includes('--cd:rgb(255 0 0)') || /--cd:rgb\(255 \d+ \d+\)/.test(red), red);
+  // Phase: d_xy's four lobes, two of each sign, alternating around.
+  const signs = lobeLoops('2:xy', 0.45).map(l => l.sign);
+  assert(signs.length === 4 && signs.filter(x => x > 0).length === 2, `phase lobes ${signs}`);
+  const phase = inks(paletteIcon('phase'));
+  assert(new Set(phase).size === 2 && phase.length === 4, 'phase: two inks on four lobes');
 });
 
 test('collapsedRows: full rows for A and B, peeks next to them', () => {
@@ -1552,6 +1571,29 @@ await testAsync('app: shape layout: shells and shapes, empty ones disabled', asy
   assert(on === '4dxy 4dyz 4dxz 4dx2-y2 4dz2', on);
   f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { code: 'Digit4', key: '4' }));
   assert(app.orbPick.shells === null, '4 again: all shells');
+  f.remove();
+});
+
+await testAsync('app: palette picker opens, previews on hover, picks, closes', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0&color=blend');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const W = f.contentWindow;
+  assert(q('#v-palpop').hidden && q('#v-palette .v-pal'), 'closed, shows the palette icon');
+  q('#v-palette').click();
+  assert(!q('#v-palpop').hidden && q('#v-palpop').querySelectorAll('.vpal').length === COLOR_SCHEMES.length, 'open: every palette');
+  assert(q('#v-palpop [data-scheme=shape]').getAttribute('aria-pressed') === 'true', 'current one ringed');
+  q('#v-palpop [data-scheme=shell]').dispatchEvent(new W.PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  await sleep(300);
+  assert(app.state.schemePreview === 'shell' && app.state.scheme === 'shape', 'hover previews only');
+  q('#v-palpop [data-scheme=shell]').click();
+  assert(app.state.scheme === 'shell' && app.state.schemePreview === null && q('#v-palpop').hidden, 'click picks and closes');
+  assert(q('#scheme').value === 'shell', 'panel menu follows');
+  q('#v-palette').click();
+  q('#v-palpop [data-scheme=phase]').click();
+  assert(app.state.scheme === 'phase' && app.state.color === 'nearest', 'phase turns X-ray off');
+  q('#v-palette').click();
+  W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert(q('#v-palpop').hidden, 'Esc closes');
   f.remove();
 });
 

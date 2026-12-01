@@ -255,7 +255,7 @@ function hexHue(hex) {
   const h = max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d;
   return (h * 60 + 360) % 360;
 }
-const SHELL_HUE = Object.fromEntries(Object.entries(SHELL_COLORS).map(([n, c]) => [n, hexHue(c)]));
+export const SHELL_HUE = Object.fromEntries(Object.entries(SHELL_COLORS).map(([n, c]) => [n, hexHue(c)]));
 
 // { hue (degrees), chroma in [0, 1] } of an orbital of `element` in `scheme`.
 export function orbitalColor(orbital, element, scheme = 'shape') {

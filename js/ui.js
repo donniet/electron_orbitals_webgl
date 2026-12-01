@@ -8,6 +8,7 @@ import { qToMat3, meanR2, hslCss } from './math.js';
 import { categoryClass, drawElementTile, renderTileCanvas, TILE_W } from './tile.js';
 import { onLongPress } from './press.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
+import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
 
 const BOHR_PM = 52.9177;
 export const CAPACITY = { 0: 2, 1: 6, 2: 10, 3: 14 };
@@ -123,6 +124,7 @@ export function buildUI(app) {
   }
   buildViewControls(app);
   buildOrbitalControls(app);
+  buildPaletteControl(app);
   $('#pause').addEventListener('click', () => app.setPaused(!app.state.paused));
   $('#step').addEventListener('click', () => app.step());
   $('#debug-seed').addEventListener('change', e => app.setDebugSeed(e.target.checked));
@@ -306,6 +308,7 @@ export function syncControls(state) {
   $('#show-overlay').checked = state.overlay;
   document.body.classList.toggle('mode-white', state.mode === 'white');
   syncViewControls(state);
+  syncPaletteControl(state);
 }
 
 export function updateTable(app) {

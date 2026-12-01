@@ -218,11 +218,11 @@ body.mode-white {
    are dashed, partly shown ones carry a half-dot badge. The scale bar moves
    above the axes gizmo (drawn by the overlay). */
 .vorbs {
-  position: absolute; right: 12px; bottom: 12px; z-index: 1; max-width: calc(36% - 20px);
+  position: absolute; right: 12px; bottom: 12px; z-index: 1; max-width: calc(32% - 20px);
   display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
   color: var(--ov-fg); font-size: 13px; pointer-events: none;
 }
-.vorbs ~ .vbar { right: calc(36% + 8px); }
+.vorbs ~ .vbar { right: calc(32% + 8px); }
 .vorbs button { pointer-events: auto; }
 #view.rendering ~ .vorbs { display: none; }
 .vo-presets { display: flex; gap: 2px; }
@@ -290,6 +290,34 @@ body.mode-white {
   fill: currentColor; stroke: var(--ov-halo); stroke-width: 1.6; paint-order: stroke;
   font-family: system-ui, sans-serif; font-weight: 700;
 }
+/* Palette icons (js/paletteicons.js): colored as the renderer colors, the
+   dark ink and its white-theme dual in --cd / --cw; overlaps add like light
+   on black (screen) or mix like ink on paper (multiply). */
+.v-pal { flex: none; isolation: isolate; filter: drop-shadow(0 0 1px var(--ov-halo)) drop-shadow(0 0 3px var(--ov-halo)); }
+.v-pal .pc { fill: var(--cd); stroke: var(--cd); fill-opacity: 0.8; stroke-width: 0.5; mix-blend-mode: screen; }
+.v-pal .pc.ring, body.mode-white .v-pal .pc.ring { fill: none; stroke-width: 1.7; }
+.v-pal .ps { stop-color: var(--cd); }
+body.mode-white .v-pal .pc { fill: var(--cw); stroke: var(--cw); mix-blend-mode: multiply; }
+body.mode-white .v-pal .ps { stop-color: var(--cw); }
+/* Palette picker: the bar button, and the row of palettes above it. Colors
+   are the point, so the current one is ringed, not filled. */
+.vpal-wrap { position: relative; display: flex; }
+.vtog[aria-expanded=true] { box-shadow: inset 0 0 0 2px var(--ov-fg), 0 0 0 1px var(--ov-halo); }
+.vpal-pop {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 2px; padding-bottom: 6px;
+}
+.vpal-pop[hidden] { display: none; }
+.vpal {
+  border: 0; background: transparent; color: var(--ov-fg); cursor: pointer; border-radius: 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; padding: 4px 3px 3px;
+  font: 11px/1.1 system-ui, sans-serif;
+}
+.vpal span { white-space: nowrap; text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo), 0 0 9px var(--ov-halo); }
+.vpal:hover { background: color-mix(in srgb, var(--ov-fg) 16%, transparent); }
+.vpal[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ov-fg), 0 0 0 1px var(--ov-halo); }
+.vpal:focus-visible { outline: 2px solid var(--ov-fg); outline-offset: 2px; }
+
 /* Mid-width stages: shorter sliders keep the bar on one line. */
 @container (max-width: 1159px) { .vslider { width: 130px; } }
 /* Narrow stage (phones): the bar no longer fits beside the gizmo and scale
@@ -311,6 +339,10 @@ body.mode-white {
   .vo-cols { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .vo-pop { left: 10px; right: auto; max-width: calc(100% - 20px); align-items: flex-start; }
   .vo-menu, .vo-fan { justify-content: flex-start; }
+  /* Palette row: narrower items to fit a phone; over the strip's own
+     controls it takes the strip's background. */
+  .vpal { min-width: 46px; }
+  .vpal-pop { background: var(--ov-bg); border-radius: 12px; padding: 4px 2px; }
 }
 
 /* Recording controls: take the periodic-table strip's place, at the height

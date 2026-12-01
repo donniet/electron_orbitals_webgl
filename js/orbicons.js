@@ -127,20 +127,34 @@ function contourLoops(g, N, level) {
 }
 
 const LOBES = new Map();
-/** SVG path data (18-unit box) of a shape's lobe outlines, fitted to the box. */
-function lobePath(key) {
-  if (LOBES.has(key)) return LOBES.get(key);
-  const { grid: N } = LOBE_STYLE;
-  const loops = contourLoops(projected(shapeOrbital(key)), N, LOBE_STYLE.level);
+/**
+ * A shape's lobe outlines in the 18-unit box, fitted to it: [{ d, sign }],
+ * one per closed outline, with d its SVG path and sign the sign of ψ in it
+ * (+1 / -1; at the outline's centre, on the plane through the nucleus).
+ */
+export function lobeLoops(key, level = LOBE_STYLE.level) {
+  const cacheKey = `${key}|${level}`;
+  if (LOBES.has(cacheKey)) return LOBES.get(cacheKey);
+  const { grid: N, ext } = LOBE_STYLE;
+  const o = shapeOrbital(key);
+  const loops = contourLoops(projected(o), N, level);
   // Each shape fills the box (they are symbols; sizes are not compared here).
   let reach = 1;
   for (const l of loops) for (const [i, j] of l) reach = Math.max(reach, Math.abs(i - N / 2), Math.abs(j - N / 2));
   const k = 8.3 / reach;
   const toBox = ([i, j]) => `${(9 + k * (i - N / 2)).toFixed(2)} ${(9 + k * (j - N / 2)).toFixed(2)}`;
-  const d = loops.map(l => `M${l.map(toBox).join('L')}Z`).join('');
-  LOBES.set(key, d);
-  return d;
+  const R = qToMat3(defaultOrientation());
+  const out = loops.map(l => {
+    const ci = l.reduce((a, p) => a + p[0], 0) / l.length, cj = l.reduce((a, p) => a + p[1], 0) / l.length;
+    const u = -ext + (2 * ext * ci) / N, v = ext - (2 * ext * cj) / N;
+    const x = [R[0][0] * u + R[1][0] * v, R[0][1] * u + R[1][1] * v, R[0][2] * u + R[1][2] * v];
+    const a = o.l === 0 ? 1 : angularPoly(o, x, ZERO)[0];
+    return { d: `M${l.map(toBox).join('L')}Z`, sign: a < 0 ? -1 : 1 };
+  });
+  LOBES.set(cacheKey, out);
+  return out;
 }
+const lobePath = key => lobeLoops(key).map(l => l.d).join('');
 
 // ------------------------------------------------------------ icons
 

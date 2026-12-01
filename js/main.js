@@ -26,6 +26,7 @@
 //   ?pick=3d      pick on the view at start (keys, comma-separated: the first
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
+//   ?palettes=open  open the palette picker's row (for screenshots)
 
 import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
@@ -204,6 +205,7 @@ const app = {
   setColor(m) { state.color = m; syncControls(state); dirty = true; },
   setScheme(s) {
     state.scheme = s;
+    state.schemePreview = null;
     if (NEAREST_ONLY_SCHEMES.has(s)) state.color = 'nearest';   // they color detections
     syncControls(state); updateElement(app); dirty = true;
   },
@@ -238,6 +240,9 @@ const app = {
   },
   orbValence() { app.setOrbPick(app.orbModel.valence(app.orbPick)); },
   previewOrbitals(mask) { state.preview = mask; dirty = true; },
+  // Palette picker hover: draw with this palette (and nearest color if it
+  // needs it) without changing either.
+  previewScheme(s) { state.schemePreview = s; dirty = true; },
   // Periodic-table strip: collapsed shows only the current row. Remembered
   // per viewer; starts collapsed on phones.
   tableCollapsed: loadCollapsed(),
@@ -375,6 +380,17 @@ if (params.get('pick')) {
   params.get('pick').split(',').forEach((key, i) => app.tapOrb(key, i > 0));
 }
 
+// The state to draw: with a palette preview, that palette (and nearest color
+// if it needs it) over the real state, which is left unchanged.
+function previewed(s) {
+  const p = s.schemePreview;
+  if (!p) return s;
+  return Object.create(s, {
+    scheme: { value: p },
+    color: { value: NEAREST_ONLY_SCHEMES.has(p) ? 'nearest' : s.color },
+  });
+}
+
 function advance() {
   state.frame++;
   state.seed = state.debugSeed ? state.frame : (Math.random() * 4294967296) >>> 0;
@@ -440,7 +456,7 @@ function frame(t) {
     if (state.paused && state.debugSeed) state.seed = state.frame; // keep reproducible
     const rects = splitViews(glCanvas.width, glCanvas.height, renderK, atoms.length);
     const views = paneViews(state).map((v, i) => ({ ...v, rect: rects[i] }));
-    const geos = renderer.renderViews(state, renderK, views);
+    const geos = renderer.renderViews(previewed(state), renderK, views);
     lastViews = views.map((v, i) => ({ element: v.element, geo: geos[i] }));
     drawOverlay(overlay, state, lastViews, null, { scaleBarLeft: view.dataset.scalebar === 'left' });
     recorder.drawCrop(overlay);
