@@ -7,7 +7,8 @@ Code: `#vbar`, `.vtransport` and `#vorbs` in `index.html`, the "view
 controls" section of `css/style.css`, `buildViewControls` /
 `syncViewControls` in `js/ui.js`. The orbital controls are in
 `js/orbitalui.js` (logic `js/orbitalpick.js`, icons `js/orbicons.js`), the
-palette picker in `js/paletteui.js` (icons `js/paletteicons.js`).
+palette picker in `js/paletteui.js` (icons `js/paletteicons.js`), and
+popover rows in `js/popover.js`.
 
 ## Principles
 
@@ -48,9 +49,10 @@ palette picker in `js/paletteui.js` (icons `js/paletteicons.js`).
 │  ├─1 Å─┤                                                     │  scale bar
 │                                                 Valence  All │
 │  y                                                           │
-│  └x  ◰ Exposure 1.00  ◿ Tone γ0.50  ◐ ◎ ⁙ ◑ ▦ ◕  [Ar] 3d⁶ 4s² │
+│  └x   ◰    ◿     ◐  ◎  ⁙  ◑  ▦  ◕             [Ar] 3d⁶ 4s² │
+│      1.00 γ0.50                                              │
 └──────────────────────────────────────────────────────────────┘
-   gizmo   sliders                toggles  palette  orbital chips
+   gizmo  Exp. Tone   toggles     palette          orbital chips
 ```
 
 - **Top-left:** element tile and labels (canvas). Nothing else goes here.
@@ -59,8 +61,7 @@ palette picker in `js/paletteui.js` (icons `js/paletteicons.js`).
 - **Bottom-left:** the axes gizmo (canvas), with the scale bar (canvas)
   above it, then the control bar starting 100 px in. The bar stops short of
   the orbital controls (32% of the view + margin) and wraps upward
-  (`wrap-reverse`) rather than run into them. Mid-width stages (< 1160 px)
-  shorten the sliders to stay on one line.
+  (`wrap-reverse`) rather than run into them.
 - **Bottom-right:** the orbital controls (`#vorbs`), on the bar's baseline,
   right-aligned and at most 32% of the view wide. The configuration chips
   sit on the bottom line (a long one wraps, and the block grows upward);
@@ -68,14 +69,15 @@ palette picker in `js/paletteui.js` (icons `js/paletteicons.js`).
 - **Narrow stage (< 620 px, phones):** the orbital controls and then the
   bar become strips directly below the view, on the view's background
   color, left-aligned and wrapping. They never cover the image there; the
-  scale bar goes back to the bottom-right of the view. Menus, fans and the
-  palette row open upward over the bottom of the view (the view never
-  resizes); the palette row, which covers the strip's own controls, takes
-  the strip's background.
+  scale bar goes back to the bottom-right of the view. The bar's buttons
+  sit edge to edge so they fit one line on a phone. Menus, fans and
+  popover rows open upward over the bottom of the view (the view never
+  resizes); popover rows, which cover the strips' own controls, take the
+  strip's background.
 - While a video renders (`#view.rendering`), the bar, transport and orbital
   controls hide, as the record dot does.
-- Order in the bar: sliders first, then toggles, then Resolution and the
-  palette picker. Toggles that interact sit together (X-ray, then Momentum,
+- Order in the bar: Exposure and Tone first, then toggles, then
+  Resolution and the palette picker. Toggles that interact sit together (X-ray, then Momentum,
   which needs X-ray off).
 
 ## Color tokens
@@ -100,15 +102,30 @@ Do not use the panel's accent blue on the view.
 
 ## Components
 
-### Slider (`.vslider`)
-- One line: 16 px icon, name, value right-aligned (tabular figures); the
-  track below. 160 px wide (130 mid-width, 140 in the narrow strip); the
-  input is 32 px tall for a usable touch target.
+### Value button and slider (`.vadj`, `.vslider`)
+A continuous setting (Exposure, Tone) is a button in the bar that shows
+its value, with its slider in a popover row above it.
+
+- **Button:** toggle-sized (44 px round target) with a 17 px icon and the
+  value under it, both inside the circle: 10 px tabular figures with the
+  text halo (Exposure `1.00`, 3 decimals below 0.1; Tone `γ 0.50` with a
+  thin space, so it fits inside the open ring). The value is always
+  visible, so nothing needs the slider open to be read. The icon may draw
+  the value too (the Tone icon is the actual curve t^γ).
+- **Opens:** with a mouse, resting on the button (150 ms) opens the
+  slider; it closes 400 ms after the pointer leaves the button and the
+  row. A click or tap pins it open; using the slider pins it too. It
+  closes on the button again, a click elsewhere or Esc. From the keyboard,
+  Enter or Space opens it and focuses the slider (arrows adjust); Esc
+  returns to the button.
+- **Slider:** one line with the name and the value right-aligned, the
+  track below; 160 px wide, the input 32 px tall for a usable touch
+  target. The row starts at the button's left edge and runs right, clear
+  of the axes gizmo.
 - Steps are perceptual: Exposure moves in third-stops (density
   2^(n/3), clamped to the model's 0.01–3); Tone in 0.05.
-- Value text: Exposure `1.00` (3 decimals below 0.1), Tone `γ 0.50`.
-- **Double-click the name to reset** to the default; say so in the tooltip.
-- The icon may draw the value (the Tone icon is the actual curve t^γ).
+- **Double-click the slider's name to reset** to the default; say so in
+  its tooltip.
 
 ### Toggle (`.vtog`)
 - 44 px round hit target, 22 px icon. Hover: a 16% foreground wash.
@@ -132,12 +149,19 @@ Do not use the panel's accent blue on the view.
   others. It is the same action as the panel button and `r`: start
   orientation, zoom and spin.
 
-### Popover row (`.vpal-pop`)
-- A bar button that stands for a choice among several (the palette) shows
-  the current one; clicking it opens every option in a row above it,
-  centred on the button and kept inside the view. The button is outlined
-  while the row is open (`aria-expanded`).
-- Each option is an icon over its name (11 px). The current one is ringed
+### Popover row (`.vpop`, `js/popover.js`)
+- A bar button can open a row above it: the palette picker (every option)
+  and the value buttons (their slider). One row is open at a time; opening
+  another closes it, and hovering never takes over from a pinned one. The
+  row is kept inside the view, and the button is outlined while it is open
+  (`aria-expanded`).
+- A click or tap opens and pins the row; the button again, a click
+  elsewhere or Esc closes it. Rows that adjust a value also open on hover
+  (above); the palette row opens only on click, since hovering its
+  options already previews them.
+- The palette button shows the current palette; its row is centred on
+  it.
+- Each palette is an icon over its name (11 px). The current one is ringed
   (an inset 2 px `--ov-fg` ring), not filled, because its colors are the
   point.
 - Hovering an option previews it on the view; clicking picks it and
@@ -197,8 +221,8 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 
 | Control | Icon | Meaning |
 |---|---|---|
-| Exposure | square split by a diagonal, + and − | exposure |
-| Tone | the live curve t^γ in a faint box | tone curve |
+| Exposure | square split by a diagonal, + and −; value under it | exposure |
+| Tone | the live curve t^γ in a faint box; γ under it | tone curve |
 | Cut away | back half shaded, front half dashed, cut-plane bar | half removed |
 | X-ray | two overlapping circles, shaded overlap | see-through, mixing |
 | Momentum | six dots → the same dots with short lines | detections → lines |
@@ -273,7 +297,8 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
   Look for wrapping, overlap with the gizmo, scale bar and labels.
 - For the orbital controls, include a long configuration and a pair
   (`?z=86`, `?z=26&z2=86`). Open things that hover would open:
-  `&pick=3d`, `&unfold=3d` or `&unfold=core:Ar`, `&palettes=open`.
+  `&pick=3d`, `&unfold=3d` or `&unfold=core:Ar`, `&palettes=open`,
+  `&open=exposure` or `&open=tone`.
 - Headless Chrome lays the page out at about 500 px wide before resizing to
   a phone width; anything placed by measuring must re-measure on resize.
 - Over a busy frame (`&density=3`) and a sparse one (`&density=0.02`).

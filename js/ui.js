@@ -7,6 +7,7 @@ import { atomsOf, occupiedAny, maxPeriod, collapsedRows, tableRow } from './sele
 import { qToMat3, meanR2, hslCss } from './math.js';
 import { categoryClass, drawElementTile, renderTileCanvas, TILE_W } from './tile.js';
 import { onLongPress } from './press.js';
+import { createPopover } from './popover.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
 
@@ -192,6 +193,14 @@ function buildViewControls(app) {
   for (const lbl of document.querySelectorAll('#vbar [data-reset]')) {
     lbl.addEventListener('dblclick', e => { e.preventDefault(); defaults[lbl.dataset.reset](); });
   }
+  // Each slider opens above its button: on hover, or pinned by a click / tap.
+  const openParam = new URLSearchParams(location.search).get('open');     // for screenshots
+  for (const [name, id] of [['exposure', 'exposure'], ['tone', 'gamma']]) {
+    const popover = createPopover({
+      wrap: $(`#v-${id}-wrap`), btn: $(`#v-${id}-btn`), pop: $(`#v-${id}-pop`), hover: true,
+    });
+    if (openParam === name) requestAnimationFrame(() => popover.open(true));
+  }
   const s = () => app.state;
   $('#v-cut').addEventListener('click', () => app.setCut(!s().cut));
   $('#v-xray').addEventListener('click', () => app.setColor(s().color === 'blend' ? 'nearest' : 'blend'));
@@ -221,15 +230,24 @@ function syncViewControls(state) {
   };
   const d = state.density;
   $('#v-exposure').value = densityToExposure(d);
-  $('#v-exposure-val').textContent = d.toFixed(d < 0.1 ? 3 : 2);
-  $('#v-exposure-wrap').title = (state.equalize
-    ? 'Exposure: with Equalize on, each orbital\'s peak expected detections per pixel is exposure × 20.'
-    : 'Exposure: mean electron detections per pixel per frame (if the whole atom were in view). More exposure, less noise.')
-    + ' Double-click the name to reset.';
+  const dText = d.toFixed(d < 0.1 ? 3 : 2);
+  $('#v-exposure-val').textContent = dText;
+  $('#v-exposure-cap').textContent = dText;
+  const exposureWhat = state.equalize
+    ? 'with Equalize on, each orbital\'s peak expected detections per pixel is exposure × 20.'
+    : 'mean electron detections per pixel per frame (if the whole atom were in view). More exposure, less noise.';
+  $('#v-exposure-slider').title = `Exposure: ${exposureWhat} Double-click the name to reset.`;
+  $('#v-exposure-btn').title = `Exposure ${dText}: ${exposureWhat} Hover or click to adjust.`;
+  $('#v-exposure-btn').setAttribute('aria-label', `Exposure ${dText}`);
+  const g = state.gamma.toFixed(2);
   $('#v-gamma').value = state.gamma;
-  $('#v-gamma-val').textContent = `γ ${state.gamma.toFixed(2)}`;
+  $('#v-gamma-val').textContent = `γ ${g}`;
+  $('#v-gamma-cap').textContent = `γ\u2009${g}`;      // thin space: fits the ring
   $('#v-tone-curve').setAttribute('d', toneCurve(state.gamma));
-  $('#v-gamma-wrap').title = 'Tone: brightness = (count ÷ full)^γ. Lower lifts single detections; 1 is linear. Double-click the name to reset.';
+  const toneWhat = 'brightness = (count ÷ full)^γ. Lower lifts single detections; 1 is linear.';
+  $('#v-gamma-slider').title = `Tone: ${toneWhat} Double-click the name to reset.`;
+  $('#v-gamma-btn').title = `Tone γ ${g}: ${toneWhat} Hover or click to adjust.`;
+  $('#v-gamma-btn').setAttribute('aria-label', `Tone γ ${g}`);
 
   set($('#v-cut'), state.cut, state.cut
     ? 'Cut away front half: on. Showing only the cloud behind a plane through the nucleus, parallel to the screen, at double brightness. Click to show the whole atom. (c)'

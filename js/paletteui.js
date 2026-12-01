@@ -7,6 +7,7 @@
 
 import { COLOR_SCHEMES, NEAREST_ONLY_SCHEMES } from './orbitals.js';
 import { paletteIcon } from './paletteicons.js';
+import { createPopover } from './popover.js';
 
 const PREVIEW_MS = 150, UNPREVIEW_MS = 120;
 const NAME = {
@@ -40,31 +41,15 @@ export function buildPaletteControl(app) {
     pop.append(b);
   }
   let hovered = null, previewing = false, previewTimer = null, unpreviewTimer = null;
-  // Keep the row on the stage: shift it if centring on the button would clip
-  // it (again whenever it or the stage changes size: fonts loading, a phone
-  // turning).
-  const clamp = () => {
-    if (pop.hidden) return;
-    pop.style.marginLeft = '0px';
-    const r = pop.getBoundingClientRect(), stage = $('#stage').getBoundingClientRect();
-    const shift = Math.max(stage.left + 8 - r.left, 0) + Math.min(stage.right - 8 - r.right, 0);
-    pop.style.marginLeft = `${shift}px`;
-  };
-  const ro = new ResizeObserver(clamp);
-  ro.observe(pop);
-  ro.observe($('#stage'));
-  const open = on => {
-    pop.hidden = !on;
-    btn.setAttribute('aria-expanded', String(on));
-    if (!on) { clearTimeout(previewTimer); previewing = false; hovered = null; app.previewScheme(null); return; }
-    clamp();
-  };
-  btn.addEventListener('click', () => open(pop.hidden));
+  const popover = createPopover({
+    wrap, btn, pop,
+    onClose() { clearTimeout(previewTimer); previewing = false; hovered = null; app.previewScheme(null); },
+  });
   pop.addEventListener('click', e => {
     const b = e.target.closest('.vpal');
     if (!b) return;
     app.setScheme(b.dataset.scheme);
-    open(false);
+    popover.close();
   });
   pop.addEventListener('pointerover', e => {
     if (e.pointerType !== 'mouse') return;
@@ -83,12 +68,7 @@ export function buildPaletteControl(app) {
     clearTimeout(previewTimer);
     unpreviewTimer = setTimeout(() => { if (!hovered) { previewing = false; app.previewScheme(null); } }, UNPREVIEW_MS);
   });
-  // Close on a click elsewhere, or Esc (before the app's own Esc handling).
-  document.addEventListener('pointerdown', e => { if (!pop.hidden && !wrap.contains(e.target)) open(false); });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !pop.hidden) { open(false); e.stopPropagation(); }
-  }, true);
-  if (new URLSearchParams(location.search).get('palettes') === 'open') requestAnimationFrame(() => open(true));
+  if (new URLSearchParams(location.search).get('palettes') === 'open') requestAnimationFrame(() => popover.open(true));
 }
 
 export function syncPaletteControl(state) {

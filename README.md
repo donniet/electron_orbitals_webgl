@@ -51,6 +51,9 @@ The server lets the browser cache files. If you edit the code, hard-reload
   wavefunction, red + and blue −) and *Momentum* (slow blue to fast amber).
   Each icon is drawn in the palette's own colors; hover one to preview it.
   Phase and Momentum color the nearest detection, so they turn X-ray off.
+- **Exposure and Tone** (the first two buttons in the bar at the bottom
+  left) show their values; hover or click one to open its slider, and
+  double-click the slider's name to reset it.
 - **↻** at the top right of the view resets the view (start orientation,
   zoom and spin), next to pause, step and the red render dot.
 - **Orbitals table:** show or hide whole shells, subshells, or single orbitals.

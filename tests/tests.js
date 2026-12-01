@@ -1539,6 +1539,48 @@ await testAsync('app: compare shows the union of chips with counts for both atom
   f.remove();
 });
 
+await testAsync('app: Exposure and Tone open their sliders above them (hover, click pins, one at a time)', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const W = f.contentWindow;
+  const pe = (el, type) => el.dispatchEvent(new W.PointerEvent(type, { pointerType: 'mouse' }));
+  assert(q('#v-exposure-pop').hidden && q('#v-exposure-cap').textContent === '1.00', 'closed, value under the icon');
+  assert(q('#v-gamma-cap').textContent === 'γ\u20090.50', `tone caption ${q('#v-gamma-cap').textContent}`);
+  // Hover opens; leaving closes (not pinned).
+  pe(q('#v-exposure-wrap'), 'pointerenter');
+  await sleep(300);
+  assert(!q('#v-exposure-pop').hidden && q('#v-exposure-btn').getAttribute('aria-expanded') === 'true', 'hover opens');
+  pe(q('#v-exposure-wrap'), 'pointerleave');
+  await sleep(600);
+  assert(q('#v-exposure-pop').hidden, 'leaving closes');
+  // Click pins: leaving no longer closes; the slider sets the value.
+  q('#v-exposure-btn').click();
+  pe(q('#v-exposure-wrap'), 'pointerleave');
+  await sleep(600);
+  assert(!q('#v-exposure-pop').hidden, 'pinned by a click');
+  const ex = q('#v-exposure');
+  ex.value = '3';
+  ex.dispatchEvent(new W.Event('input', { bubbles: true }));
+  assert(app.state.density === 2 && q('#v-exposure-cap').textContent === '2.00', `exposure ${app.state.density}`);
+  // Opening another closes it; a click elsewhere closes that.
+  q('#v-gamma-btn').click();
+  assert(q('#v-exposure-pop').hidden && !q('#v-gamma-pop').hidden, 'one open at a time');
+  q('#v-palette').click();
+  assert(q('#v-gamma-pop').hidden && !q('#v-palpop').hidden, 'the palette row too');
+  q('#v-palette').click();
+  q('#v-gamma-btn').click();
+  q('#v-gamma-btn').click();
+  assert(q('#v-gamma-pop').hidden, 'clicking the button again closes');
+  q('#v-gamma-btn').click();
+  q('#view').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true }));
+  assert(q('#v-gamma-pop').hidden, 'a click elsewhere closes');
+  // Double-click the name resets.
+  q('#v-exposure-btn').click();
+  q('#v-exposure-slider [data-reset]').dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
+  assert(app.state.density === 1, 'double-click the name resets');
+  f.remove();
+});
+
 await testAsync('app: palette picker opens, previews on hover, picks, closes', async () => {
   const f = await loadApp('z=26&paused=1&spin=0&color=blend');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);

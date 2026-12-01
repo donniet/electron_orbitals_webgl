@@ -53,6 +53,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/orbitalpick.js`, `js/orbitalui.js`, `js/orbicons.js` | Orbital show/hide on the view: pick models (pure: tap = show only, tap again = one level up, noble-gas core menus; writes `state.visible`), the chips with hover preview (`state.preview`) and menus, and the lobe icons (traced contours of the projected density, start orientation). |
 | `js/paletteui.js`, `js/paletteicons.js` | Palette picker on the view: a row of palette icons drawn in the renderer's colors (white theme = exact dual), hover preview via `state.schemePreview`. |
 | `js/press.js` | Long-press helper (touch stand-in for shift-click). |
+| `js/popover.js` | A bar button's row above it (palette picker, Exposure and Tone sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |
 | `tests/` | `test.html` + `tests.js` (browser, incl. GPU), `video.html` + `video.js` (encoders, muxers, recording; real time), `test_*.py` (stdlib unittest), `bench.*` (frame-time probe). |
@@ -148,7 +149,8 @@ timeout 240 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
   (also `z2=` for a second atom, `mode=white`, `equalize=1`, `scale=fixed`, `cut=1`,
   `color=blend` (default is nearest), `scheme=`, `record=1`,
   `density=`, `hide=`, `pick=3d`; for screenshots of things hover opens,
-  `unfold=3d` or `unfold=core:Ar`, `palettes=open`; the full list is at the
+  `unfold=3d` or `unfold=core:Ar`, `palettes=open`, `open=exposure` or
+  `open=tone`; the full list is at the
   top of `js/main.js`). Use these for **pixel-identical before/after comparisons** when a
   change should not alter output (refactors, file moves).
 - For numeric/visual claims (noise quality, alignment, performance), measure:

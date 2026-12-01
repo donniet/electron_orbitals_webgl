@@ -35,22 +35,34 @@
     <!-- View controls: over the view's bottom-left on wide stages, a strip
          below it on narrow ones (STYLE.md). -->
     <div id="vbar" class="vbar" role="toolbar" aria-label="View controls">
-      <label class="vslider" id="v-exposure-wrap">
-        <span class="v-lbl" data-reset="exposure">
-          <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="2" width="14" height="14" rx="2.5"/><path d="M2.8 15.2 15.2 2.8"/><path d="M4.5 6.5h4M6.5 4.5v4M10 12.5h4"/></svg>
-          <span>Exposure</span>
-          <output id="v-exposure-val"></output>
-        </span>
-        <input id="v-exposure" type="range" min="-20" max="5" step="1">
-      </label>
-      <label class="vslider" id="v-gamma-wrap">
-        <span class="v-lbl" data-reset="gamma">
-          <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2" y="2" width="14" height="14" rx="2.5" stroke-width="1" opacity="0.5"/><path id="v-tone-curve" stroke-width="1.7"/></svg>
-          <span>Tone</span>
-          <output id="v-gamma-val"></output>
-        </span>
-        <input id="v-gamma" type="range" min="0.2" max="1.5" step="0.05">
-      </label>
+      <!-- Exposure and Tone: a button showing the value; the slider opens in
+           a row above it (js/popover.js; STYLE.md). -->
+      <div class="vadjust">
+        <div class="vpop-wrap" id="v-exposure-wrap">
+          <div id="v-exposure-pop" class="vpop" hidden>
+            <label class="vslider" id="v-exposure-slider">
+              <span class="v-lbl" data-reset="exposure"><span>Exposure</span><output id="v-exposure-val"></output></span>
+              <input id="v-exposure" type="range" min="-20" max="5" step="1">
+            </label>
+          </div>
+          <button id="v-exposure-btn" class="vtog vadj" aria-label="Exposure" aria-expanded="false">
+            <svg class="v-ico" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="2" width="14" height="14" rx="2.5"/><path d="M2.8 15.2 15.2 2.8"/><path d="M4.5 6.5h4M6.5 4.5v4M10 12.5h4"/></svg>
+            <span class="v-cap" id="v-exposure-cap"></span>
+          </button>
+        </div>
+        <div class="vpop-wrap" id="v-gamma-wrap">
+          <div id="v-gamma-pop" class="vpop" hidden>
+            <label class="vslider" id="v-gamma-slider">
+              <span class="v-lbl" data-reset="gamma"><span>Tone</span><output id="v-gamma-val"></output></span>
+              <input id="v-gamma" type="range" min="0.2" max="1.5" step="0.05">
+            </label>
+          </div>
+          <button id="v-gamma-btn" class="vtog vadj" aria-label="Tone" aria-expanded="false">
+            <svg class="v-ico" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2" y="2" width="14" height="14" rx="2.5" stroke-width="1" opacity="0.5"/><path id="v-tone-curve" stroke-width="1.7"/></svg>
+            <span class="v-cap" id="v-gamma-cap"></span>
+          </button>
+        </div>
+      </div>
       <div class="vtoggles">
         <button id="v-cut" class="vtog" aria-label="Cut away front half" aria-pressed="false">
           <svg class="v-ico" aria-hidden="true" width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 2a7 7 0 0 1 0 14Z" fill="currentColor" fill-opacity="0.3" stroke="none"/><path d="M9 2a7 7 0 0 1 0 14"/><path d="M9 2a7 7 0 0 0 0 14" stroke-dasharray="1.4 2.2" opacity="0.7"/><path d="M9 0.8v16.4" stroke-width="1.9"/></svg>
@@ -71,8 +83,8 @@
           <span class="v-badge" aria-hidden="true">A</span>
         </button>
         <!-- Palette picker (js/paletteui.js): the current palette; opens all of them above. -->
-        <div class="vpal-wrap">
-          <div id="v-palpop" class="vpal-pop" role="group" aria-label="Palettes" hidden></div>
+        <div class="vpop-wrap">
+          <div id="v-palpop" class="vpop vpal-pop" role="group" aria-label="Palettes" hidden></div>
           <button id="v-palette" class="vtog" aria-label="Palette" aria-expanded="false"></button>
         </div>
       </div>
