@@ -235,12 +235,6 @@ body.mode-white {
   display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 4px; padding-bottom: 4px;
 }
 .vo-menu[hidden], .vo-fan[hidden] { display: none; }
-/* Nested menus: a thin rule between one menu row and the next above it
-   (none under the lowest, just above Valence / All). In the stack the
-   lowest open menu comes first in the DOM. */
-.vo-menu:not([hidden]) ~ .vo-menu:not([hidden]) {
-  padding-bottom: 3px; border-bottom: 1px solid color-mix(in srgb, var(--ov-fg) 35%, transparent);
-}
 .vchip, .vo-txt, .vaxis {
   position: relative; border: 0; background: transparent; color: var(--ov-fg); font: inherit; cursor: pointer;
 }
