@@ -1,11 +1,10 @@
 // Orbital icons for the view's orbital controls: a vector drawing of each
 // angular shape's lobes with its name set inside. The outline is where the
 // orbital's projected density (|ψ|² summed along the line of sight, as the
-// view shows it) falls to a third of its peak. Icons look down the atom's z
-// axis, x right and y up (the textbook drawing; p_z, d_z² and f_z³ are then
-// seen end-on, and the label says which they are); ?icons=start draws them
-// from the app's start orientation instead. The axes gizmo shows the frame
-// the view is in.
+// view shows it) falls to a third of its peak, seen from the app's start
+// orientation (tilted so x, y and z lobes all show), so an icon looks like
+// the cloud does when the page opens. The axes gizmo shows the frame the
+// view is in as it turns.
 
 import { ORBITALS } from './orbitals.js';
 import { angularPoly, qToMat3 } from './math.js';
@@ -13,8 +12,8 @@ import { defaultOrientation } from './view.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const ZERO = [0, 0, 0];
-// Lobes peak at r = reach (unit box); view: 'axes' | 'start'.
-export const ICON_STYLE = { reach: 0.68, view: 'axes' };
+// Lobes peak at r = reach (unit box).
+const ICON_REACH = 0.68;
 
 // One orbital of each angular shape (l, m), from the first subshell that has it.
 const SHAPES = new Map();
@@ -26,7 +25,7 @@ for (const o of ORBITALS) {
 /** The orbital (any shell) standing for shape key 'l:m' ('1:x', '2:z2', '0:'). */
 export const shapeOrbital = key => SHAPES.get(key);
 
-/** Family icons (s, p, d, f) use one familiar member; f's six petals tell it from d's four. */
+/** Family icons (s, p, d, f) use one member each; f's (six lobes in the xy plane) differs from d's clover. */
 export const FAMILY_SHAPE = ['0:', '1:x', '2:xy', '3:y(3x2-y2)'];
 
 /** Short axis label for shape key 'l:m' (HTML with superscripts). */
@@ -41,9 +40,9 @@ const LOBE_STYLE = { level: 0.33, grid: 48, ext: 1.7 };
 
 // Projected density on a (grid+1)² lattice over [-ext, ext]² (view x right,
 // y up; row 0 is the top), normalised to a peak of 1.
-function projected(o, view) {
+function projected(o) {
   const { grid: N, ext } = LOBE_STYLE;
-  const R = view === 'start' ? qToMat3(defaultOrientation()) : [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const R = qToMat3(defaultOrientation());     // atom -> view
   const g = new Float64Array((N + 1) * (N + 1));
   let max = 0;
   for (let j = 0; j <= N; j++) {
@@ -57,7 +56,7 @@ function projected(o, view) {
           R[0][1] * u + R[1][1] * v + R[2][1] * w,
           R[0][2] * u + R[1][2] * v + R[2][2] * w];
         const r = Math.hypot(...x);
-        const c = o.l === 0 ? 1.6 : o.l / ICON_STYLE.reach;
+        const c = o.l === 0 ? 1.6 : o.l / ICON_REACH;
         const a = o.l === 0 ? 1 : angularPoly(o, x, ZERO)[0];
         sum += (a * Math.exp(-c * r)) ** 2;
       }
@@ -130,17 +129,16 @@ function contourLoops(g, N, level) {
 const LOBES = new Map();
 /** SVG path data (18-unit box) of a shape's lobe outlines, fitted to the box. */
 function lobePath(key) {
-  const cacheKey = `${key}|${ICON_STYLE.view}`;
-  if (LOBES.has(cacheKey)) return LOBES.get(cacheKey);
+  if (LOBES.has(key)) return LOBES.get(key);
   const { grid: N } = LOBE_STYLE;
-  const loops = contourLoops(projected(shapeOrbital(key), ICON_STYLE.view), N, LOBE_STYLE.level);
+  const loops = contourLoops(projected(shapeOrbital(key)), N, LOBE_STYLE.level);
   // Each shape fills the box (they are symbols; sizes are not compared here).
   let reach = 1;
   for (const l of loops) for (const [i, j] of l) reach = Math.max(reach, Math.abs(i - N / 2), Math.abs(j - N / 2));
   const k = 8.3 / reach;
   const toBox = ([i, j]) => `${(9 + k * (i - N / 2)).toFixed(2)} ${(9 + k * (j - N / 2)).toFixed(2)}`;
   const d = loops.map(l => `M${l.map(toBox).join('L')}Z`).join('');
-  LOBES.set(cacheKey, d);
+  LOBES.set(key, d);
   return d;
 }
 

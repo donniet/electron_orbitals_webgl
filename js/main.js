@@ -26,7 +26,6 @@
 //   ?pick=3d      pick on the view at start (keys, comma-separated: the first
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
-//   ?icons=start  orbital icons drawn from the start view (default: down z)
 
 import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
@@ -38,7 +37,6 @@ import { attachControls } from './controls.js';
 import { buildUI, syncControls, updateElement, updateTable, updatePerf, drawOverlay } from './ui.js';
 import { atomsOf, paneViews, defaultExpandedShells } from './selection.js';
 import { PICK_MODELS } from './orbitalpick.js';
-import { ICON_STYLE } from './orbicons.js';
 import { createRadialPlot, radialMode } from './radial.js';
 import { createRecorderUI } from './recordui.js';
 
@@ -319,7 +317,6 @@ attachControls(glCanvas, {
   setSpin: s => { state.spin = s; recorder?.refresh(); },
 });
 
-if (params.get('icons') === 'start') ICON_STYLE.view = 'start';
 buildUI(app);
 app.tables = tables;
 // Video recording (red dot over the view). While it renders, the live view
