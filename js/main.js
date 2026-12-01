@@ -26,7 +26,8 @@
 //                 a fan or menu as holding the hover does (for screenshots)
 //   ?palettes=open  open the palette picker's row (for screenshots)
 //   ?panel=1      show the side panel (hidden by default)
-//   ?overlay=0    start with the labels and controls on the view hidden (the eye)
+//   ?overlay=0    start with the labels and controls on the view hidden (the eye);
+//                 ?overlay=details with the details shown
 //   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider, or ?open=info the ⓘ sheet
 //                 (for screenshots)
 
@@ -42,6 +43,7 @@ import { atomsOf, paneViews, defaultExpandedShells } from './selection.js';
 import { configModel } from './orbitalpick.js';
 import { createRadialPlot, radialMode } from './radial.js';
 import { placeAtomNav } from './atomnav.js';
+import { placeDetails, drawDetails, detailsShown, detailsImage } from './details.js';
 import { createRecorderUI } from './recordui.js';
 
 const params = new URLSearchParams(location.search);
@@ -95,6 +97,7 @@ const state = {
   resMode: ['full', 'half'].includes(params.get('res')) ? params.get('res') : 'auto',
   debugSeed: params.get('debug') === '1',
   overlay: params.get('overlay') !== '0',   // labels and controls on the view (the eye)
+  details: params.get('overlay') === 'details',   // ...and the details: element facts, radial chart, fps
   frame: 0,
   seed: 0,
 };
@@ -244,7 +247,19 @@ const app = {
   setMode(m) { state.mode = m; syncControls(state); dirty = true; },
   setPaused(p) { state.paused = p; syncControls(state); },
   setDebugSeed(b) { state.debugSeed = b; syncControls(state); dirty = true; },
-  setOverlay(b) { state.overlay = b; syncControls(state); dirty = true; },
+  setOverlay(b) { state.overlay = b; if (!b) state.details = false; syncControls(state); dirty = true; },
+  // The eye: 'shown' (labels and controls), 'details' (and the element
+  // facts, radial chart and frame rate), 'hidden' (a clean picture).
+  setLabels(mode) {
+    state.overlay = mode !== 'hidden';
+    state.details = mode === 'details';
+    syncControls(state);
+    dirty = true;
+  },
+  cycleLabels() {
+    const now = !state.overlay ? 'hidden' : state.details ? 'details' : 'shown';
+    app.setLabels({ shown: 'details', details: 'hidden', hidden: 'shown' }[now]);
+  },
   // Panel checkboxes: a custom set, so the view's pick is forgotten.
   setVisible(i, b) { state.visible[i] = b; app.orbPick = null; updateElement(app); dirty = true; },
   setVisibleMany(idx, b) { for (const i of idx) state.visible[i] = b; app.orbPick = null; updateElement(app); dirty = true; },
@@ -314,6 +329,11 @@ const app = {
     const ctx = out.getContext('2d');
     ctx.drawImage(glCanvas, 0, 0);
     if (state.overlay) ctx.drawImage(overlay, 0, 0);
+    const d = detailsImage(state);              // the details chart is a canvas of its own
+    if (d) {
+      const k = out.width / overlay.clientWidth;
+      ctx.drawImage(d.canvas, d.x * k, d.y * k, d.w * k, d.h * k);
+    }
     out.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -413,7 +433,7 @@ const radial = createRadialPlot(
   document.getElementById('radial'),
   document.getElementById('radial-tip'),
   document.getElementById('radial-legend'));
-let radialKey = '';
+let radialKey = '', detailsKey = '';
 syncControls(state);
 updateElement(app);
 if (params.get('z2')) app.toggleSecond(clampInt(params.get('z2'), 1, ELEMENTS.length, 0));
@@ -500,8 +520,9 @@ function frame(t) {
     const views = paneViews(state).map((v, i) => ({ ...v, rect: rects[i] }));
     const geos = renderer.renderViews(previewed(state), renderK, views);
     lastViews = views.map((v, i) => ({ element: v.element, geo: geos[i] }));
-    drawOverlay(overlay, state, lastViews, null, { scaleBarLeft: view.dataset.scalebar === 'left' });
+    drawOverlay(overlay, state, lastViews);
     placeAtomNav(lastViews, overlay, state.overlay);
+    if (placeDetails(lastViews, overlay, state)) detailsKey = '';
     recorder.drawCrop(overlay);
     dirty = false;
     // Radial inset only changes with the element or the *target* view scale,
@@ -510,6 +531,8 @@ function frame(t) {
     const radialW = document.getElementById('radial').clientWidth;   // redraw after layout changes
     const key = `${state.element.z}|${state.second?.z ?? 0}|${state.fixedScale}|${target.halfExtent[1].toFixed(4)}|${radialW}|${state.radialMode}`;
     if (key !== radialKey) { radialKey = key; radial.draw(state, target); syncRadialButtons(); }
+    const dKey = `${key}|${state.mode}|${detailsShown(state)}`;
+    if (dKey !== detailsKey) { detailsKey = dKey; drawDetails(state, target); }
   }
   const dt = t - lastT;
   lastT = t;

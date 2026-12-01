@@ -449,6 +449,20 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 #v-overlay { margin-left: 8px; }
 #ptable-toggle { margin-left: 4px; }
 .dock.rendering .vtools > :not(#rec-dot) { display: none; }
+/* The eye: three states, one icon each (data-labels). */
+#v-overlay:not([data-labels=shown]) .v-eye-shown, #v-overlay:not([data-labels=details]) .v-eye-details,
+#v-overlay:not([data-labels=hidden]) .v-eye-hidden { display: none; }
+/* The eye's details (js/details.js): the radial chart (its own backing card)
+   and the frame rate, right-aligned under the top-right scale bar. */
+.vdetails {
+  position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+}
+.vdetails[hidden], #view.rendering .vdetails { display: none; }
+#view #vradial { position: static; display: block; cursor: pointer; }   /* not a full-view layer like #gl */
+.vperf {
+  color: var(--ov-fg); font: 11px ui-monospace, monospace; opacity: 0.75;
+  text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo);
+}
 /* ⓘ (js/infoui.js): a sheet above the dock, in the panel's colors; a dot on
    the button while a model note applies to the atoms shown. */
 #v-info-wrap { margin-left: 4px; }

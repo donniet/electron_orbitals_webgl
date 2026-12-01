@@ -44,11 +44,11 @@ popover rows in `js/popover.js`.
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ [tile] Name                     Rahm atomic radius = … (a₀)  │
-│        category                                              │
-│        configuration                                         │
-│  ‹ › ⇆                                                       │  steppers (⇆ when comparing)
-│                       (electron cloud)                       │
-│  ├─1 Å─┤                                                     │  scale bar
+│        category                                     ├─1 Å─┤  │  scale bar
+│        configuration                  ┌─ radial density ─┐  │  details only:
+│        (Period / group, χ · IE)       │ legend  ╱╲__     │  │  facts, chart
+│  ‹ › ⇆ ×                              └──────────────────┘  │  and frame rate
+│                       (electron cloud)          60 fps · …   │
 │                                                 Valence  All │
 │  y                                                           │
 │  └x   ◰    ◿    ◺     ◐  ◎  ⁙  ◑  ▦  ◕        [Ar] 3d⁶ 4s² │
@@ -62,17 +62,23 @@ popover rows in `js/popover.js`.
 - **Top-left:** element tile and labels (canvas), and under the tile the
   element steppers ‹ › (⇆ after A's while comparing). Each pane of a pair
   has its own. Nothing else goes here.
-- **Top-right:** the radius label (canvas). Nothing else goes here.
+- **Top-right** (of the top-right pane: B side by side, A stacked): the
+  radius label, the scale bar right under it, and in the eye's details the
+  radial density chart and frame rate below that (`js/overlaylayout.js`
+  holds these positions for the canvas and the DOM alike). On a compact
+  pane the scale bar sits below the steppers instead (the labels span the
+  pane there).
 - **Below the view, the dock** (`#dock`): the periodic table (or, while a
   video is set up, the render bar in its place) and, at its top-right,
   the tools (`#vtools`): reset, play/pause, step, save PNG, print, the
-  record dot, the eye (labels on/off), ⓘ and the table's ▴/▾. They act on the
+  record dot, the eye (labels: shown, details, hidden), ⓘ and the table's
+  ▴/▾. They act on the
   app, not the picture, so they sit outside it and stay whatever the eye
   hides. On the panel's background, in the panel's colors (no halo). On a
   narrow stage the tools take their own right-aligned row above the table
   strip. The ▴/▾ hides while the render bar replaces the table.
-- **Bottom-left:** the axes gizmo (canvas), with the scale bar (canvas)
-  above it, then the control bar starting 100 px in. The bar stops short of
+- **Bottom-left:** the axes gizmo (canvas), then the control bar starting
+  100 px in. The bar stops short of
   the orbital controls (32% of the view + margin) and wraps upward
   (`wrap-reverse`) rather than run into them.
 - **Bottom-right:** the orbital controls (`#vorbs`), on the bar's baseline,
@@ -81,8 +87,7 @@ popover rows in `js/popover.js`.
   *Valence* and *All* sit above them. Menus and axis fans open in a stack above all of it.
 - **Narrow stage (< 620 px, phones):** the orbital controls and then the
   bar become strips directly below the view, on the view's background
-  color, left-aligned and wrapping. They never cover the image there; the
-  scale bar goes back to the bottom-right of the view. The bar's buttons
+  color, left-aligned and wrapping. They never cover the image there. The bar's buttons
   sit edge to edge, 40 px wide, so they fit one line on a 390 px phone
   (narrower phones wrap them). Menus, fans and
   popover rows open upward over the bottom of the view (the view never
@@ -90,12 +95,21 @@ popover rows in `js/popover.js`.
   strip's background.
 - While a video renders (`#view.rendering`, `#dock.rendering`), the bar,
   the orbital controls and the tools hide, as the record dot does.
-- **The eye** (`state.overlay`, `o`): off gives a clean picture. The canvas
-  labels (tile, ring, radius, scale bar, axes) are not drawn, and every
-  control over the view hides: the steppers, the bar and the orbital
-  controls. Strips below a narrow view stay, as they cover nothing. Saved
-  PNGs and videos follow it (labels in or out). A new control over the
-  view must hide with it (`#viewport.labels-off`).
+- **The eye** (`state.overlay`, `state.details`, `o`) cycles three states:
+  - *Shown* (default): labels and controls.
+  - *Details*: also period / group, electronegativity and ionization
+    energy under the labels, and top-right the radial density chart
+    (`js/details.js`: the panel's chart with its legend drawn in, on a
+    backing card in the view's theme — data needs that card over the
+    speckle; click cycles Shells, Subshells, A vs B; hover reads values)
+    and the frame rate.
+  - *Hidden*: a clean picture. The canvas labels are not drawn and every
+    control over the view hides: the steppers, the bar, the orbital
+    controls, the details. Strips below a narrow view stay, as they
+    cover nothing. A new control over the view must hide with it
+    (`#viewport.labels-off`).
+  Saved PNGs follow it (labels in or out; the details chart too); videos
+  take the labels and details lines, not the chart.
 - Order in the bar: Exposure, Tone and Depth fog first, then toggles
   (Equalize, Fixed scale, Cut away, X-ray, Momentum, Background), then
   Resolution and the palette picker. Toggles that interact sit together (X-ray, then Momentum,
@@ -179,10 +193,11 @@ that shows its value, with its slider in a popover row above it.
   picture, not time, and save, print and record all make a file, so each
   stands 6 px apart from play/pause and step; the eye and ▴/▾ are about
   the page, a little further apart.
-- **The eye** shows an open eye while labels and controls are shown and a
-  slashed one while hidden (`.v-when-on` / `.v-when-off`, `aria-pressed`). Save PNG and Print are the same actions as the
-  panel's buttons and `s` / `p`: this frame, with the overlay if it is
-  shown; the print page of this view.
+- **The eye** shows its state (`data-labels`): an open eye (shown), an eye
+  with lashes (details), a faded eye with a slash (hidden). It is a
+  multi-state control, never "pressed".
+- Save PNG and Print are the same actions as `s` / `p`: this frame, with
+  the overlay if it is shown; the print page of this view.
 - **Reset** (↻, `r` and the panel's Reset button: one action, `app.reset`)
   returns the view (orientation, zoom, spin), every rendering setting
   (Exposure, Tone and its kmax, Cut away, X-ray, Momentum, Palette,
@@ -304,7 +319,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
 | ⓘ | i in a circle; an amber dot while a model note applies | about, keys, model notes |
-| Labels (the eye) | open eye / faded eye with a slash | labels and controls on the view, shown / hidden |
+| Labels (the eye) | open eye / eye with lashes / faded eye with a slash | labels and controls shown / with details / hidden |
 | Save PNG | arrow down into a tray | download this frame |
 | Print | a printer: paper in, body, sheet out | the print page |
 | Steppers / Swap | chevrons ‹ › / two opposed arrows ⇆ | previous, next element / swap A and B |

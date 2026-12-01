@@ -67,9 +67,14 @@ The server lets the browser cache files. If you edit the code, hard-reload
 - **ⓘ** opens the model notes for the atoms shown (an amber dot marks
   when there are any), the keys, and the links to this page and the
   source code.
-- **The eye** hides the labels and every control over the picture, for a
+- **The eye** (or `o`) cycles three states. *Shown* is the default. *Details*
+  adds the element's period and group, electronegativity and ionization
+  energy, the radial density chart at the top right (electrons per bohr
+  radius against distance; click it to switch between shells, subshells
+  and, for a pair, A vs B; hover to read values) and the frame rate.
+  *Hidden* removes the labels and every control over the picture, for a
   clean view to project or capture (saved pictures and videos then leave
-  the labels out too); click it again, or press `o`, to bring them back.
+  the labels out too).
 - **⤓ Save PNG** downloads the current frame as a picture (with the
   labels, if shown), as the panel's *Save PNG* and the `s` key do. The
   printer next to it opens the print page, as *Print…* and `p` do.
@@ -151,7 +156,7 @@ for reproducible screenshots:
 | `kmax=4`, `gamma=0.5` | Tone curve: counts for full brightness, and gamma. |
 | `fog=0.6` | Depth fog on, at this strength (0.1–1). |
 | `panel=1` | Show the side panel (hidden by default). |
-| `overlay=0` | Hide the labels and controls on the view (the eye). |
+| `overlay=0` | Hide the labels and controls on the view (the eye); `overlay=details` shows the details. |
 | `res=full` | Noise resolution: `auto` (default), `full` or `half`. |
 | `record=1` | Open the video render controls. |
 | `paused=1` | Start paused. |

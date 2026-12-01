@@ -8,8 +8,10 @@ import { qToMat3, meanR2, hslCss } from './math.js';
 import { categoryClass, drawElementTile, renderTileCanvas, TILE_W } from './tile.js';
 import { onLongPress } from './press.js';
 import { createPopover } from './popover.js';
+import { paneK, scaleBarY, detailLines, topRightPane } from './overlaylayout.js';
 import { buildAtomNav, syncAtomNav } from './atomnav.js';
 import { buildInfo, syncInfo } from './infoui.js';
+import { buildDetails, syncPerf } from './details.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
 
@@ -129,6 +131,7 @@ export function buildUI(app) {
   buildPaletteControl(app);
   buildAtomNav(app);
   buildInfo();
+  buildDetails(app);
   $('#pause').addEventListener('click', () => app.setPaused(!app.state.paused));
   $('#step').addEventListener('click', () => app.step());
   $('#debug-seed').addEventListener('change', e => app.setDebugSeed(e.target.checked));
@@ -150,7 +153,7 @@ export function buildUI(app) {
     else if (e.key === 'r') app.reset();
     else if (e.key === 's') app.savePng();
     else if (e.key === 'p') app.openPrintPage();
-    else if (e.key === 'o') app.setOverlay(!app.state.overlay);
+    else if (e.key === 'o') app.cycleLabels();
     else if (e.key === 'c') app.setCut(!app.state.cut);
     else if (e.key === 'n') app.setColor(app.state.color === 'nearest' ? 'blend' : 'nearest');
     else if (e.key === 'f') {
@@ -227,7 +230,7 @@ function buildViewControls(app) {
   $('#v-reset').addEventListener('click', () => app.reset());
   $('#v-save').addEventListener('click', () => app.savePng());
   $('#v-print').addEventListener('click', () => app.openPrintPage());
-  $('#v-overlay').addEventListener('click', () => app.setOverlay(!s().overlay));
+  $('#v-overlay').addEventListener('click', () => app.cycleLabels());
   $('#v-play').addEventListener('click', () => app.setPaused(!s().paused));
   $('#v-step').addEventListener('click', () => app.step());
 }
@@ -283,11 +286,18 @@ function syncViewControls(state) {
   $('#v-gamma-btn').title = `Tone γ ${g}: ${toneWhat} Hover or click to adjust.`;
   $('#v-gamma-btn').setAttribute('aria-label', `Tone γ ${g}`);
   syncFogControl(state);
-  // The eye: labels and controls on the view, or a clean picture.
-  set($('#v-overlay'), state.overlay, state.overlay
-    ? 'Labels and controls on the view: shown. Click for a clean picture: the element labels, scale and axes, ' +
-      'and the controls over the view hide (saved pictures and videos leave the labels out too). (o)'
-    : 'Labels and controls on the view: hidden. Click to show them again. (o)');
+  // The eye: labels and controls shown, with details, or a clean picture.
+  const labels = !state.overlay ? 'hidden' : state.details ? 'details' : 'shown';
+  const eye = $('#v-overlay');
+  eye.dataset.labels = labels;
+  eye.title = {
+    shown: 'Labels: shown. Click to add the details: period and group, electronegativity, ionization ' +
+      'energy, the radial density chart and the frame rate. (o)',
+    details: 'Labels: shown with details. Click for a clean picture: the labels, scale, axes and the controls ' +
+      'over the view hide (saved pictures and videos leave the labels out too). (o)',
+    hidden: 'Labels: hidden, a clean picture. Click to show the labels and controls again. (o)',
+  }[labels];
+  eye.setAttribute('aria-label', `Labels: ${labels}`);
   $('#viewport').classList.toggle('labels-off', !state.overlay);
 
   set($('#v-equalize'), state.equalize, state.equalize
@@ -639,7 +649,9 @@ function infoRow(k, v, title) {
 // Frame rate and render resolution, under the Resolution selector.
 export function updatePerf(fps, renderK = 1, paused = false) {
   const res = renderK > 1 ? `1/${renderK} resolution` : 'full resolution';
-  $('#perf').textContent = (paused ? 'paused' : `${fps.toFixed(0)} fps`) + ` · ${res}`;
+  const perf = (paused ? 'paused' : `${fps.toFixed(0)} fps`) + ` · ${res}`;
+  $('#perf').textContent = perf;
+  syncPerf(perf);
   // The resolution icon shows what is drawn (Auto may have dropped to half).
   const v = $('#v-res'), k = String(renderK > 1 ? 2 : 1);
   if (v.dataset.k !== k) v.dataset.k = k;
@@ -664,10 +676,8 @@ function haloText(ctx, text, x, y, halo, width) {
 // drawn once, and two panes are separated by a thin divider.
 // `scale`: device pixels per CSS pixel. Defaults to the canvas' on-screen
 // ratio; give it for canvases that are not in the page (video frames).
-// scaleBarLeft: the live view's orbital controls hold the bottom-right corner,
-// so the scale bar moves above the axes gizmo (videos and print keep it
-// bottom-right).
-export function drawOverlay(canvas, state, views, scale = null, { scaleBarLeft = false } = {}) {
+// The scale bar sits top-right, under the radius label (overlaylayout.js).
+export function drawOverlay(canvas, state, views, scale = null) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width, hgt = canvas.height;
   ctx.clearRect(0, 0, w, hgt);
@@ -686,6 +696,7 @@ export function drawOverlay(canvas, state, views, scale = null, { scaleBarLeft =
   // Each pane's ring, labels and tile are clipped to the pane, so a ring
   // larger than its pane (zoomed in, or sized for the bigger atom) never
   // spills into the neighbouring pane.
+  const tr = topRightPane(views.map(v => v.geo.rect));    // the scale bar goes there, under the radius label
   views.forEach(({ element, geo }, i) => {
     const r = geo.rect;
     const box = { left: r.x, top: hgt - r.y - r.h, w: r.w, h: r.h };
@@ -695,7 +706,7 @@ export function drawOverlay(canvas, state, views, scale = null, { scaleBarLeft =
     ctx.clip();
     drawPane(ctx, state, element, geo, box,
       { dpr, fg, halo, hw, badge: views.length > 1 ? 'AB'[i] : null,
-        scaleBar: scaleBarLeft ? (i === 0 && 'left') : (i === views.length - 1 && 'right') });
+        scaleBar: i === tr });
     ctx.restore();
   });
 
@@ -711,7 +722,7 @@ export function drawOverlay(canvas, state, views, scale = null, { scaleBarLeft =
   }
 
   // Axes gizmo (atom frame axes projected to the screen), bottom-left.
-  const k = cssWidth < 520 ? 0.7 : 1;
+  const k = paneK(cssWidth);
   const m = qToMat3(state.orientation);   // atom -> view
   const gx = 50 * k * dpr, gy = hgt - 50 * k * dpr, gl = 34 * k * dpr;
   ctx.font = `${12 * dpr}px system-ui, sans-serif`;
@@ -739,8 +750,8 @@ function drawPane(ctx, state, el, geo, box, { dpr, fg, halo, hw, scaleBar = true
   const pxPerBohr = box.h / (2 * geo.halfExtent[1]);
   const cx = box.left + box.w / 2, cy = box.top + box.h / 2;
   // Compact overlay on narrow panes (phones in portrait, split views).
-  const compact = box.w / dpr < 520;
-  const k = compact ? 0.7 : 1;            // tile and margins
+  const k = paneK(box.w / dpr);           // tile and margins
+  const compact = k < 1;
   const kt = compact ? 0.8 : 1;           // label text
 
   ctx.font = `${12 * dpr}px system-ui, sans-serif`;
@@ -760,9 +771,9 @@ function drawPane(ctx, state, el, geo, box, { dpr, fg, halo, hw, scaleBar = true
   ctx.fillStyle = fg;
   haloText(ctx, `${Math.round(el.atomicRadius)} pm`, cx + r * 0.707 + 4 * dpr, cy - r * 0.707 - 4 * dpr, halo, hw);
 
-  // Scale bar: 1 Å, or 1 a0 if that is too long; bottom-right of the pane
-  // (or bottom-left, above the axes gizmo).
-  if (scaleBar) drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw, left: scaleBar === 'left' });
+  // Scale bar: 1 Å, or 1 a0 if that is too long; top-right, under the
+  // radius label (overlaylayout.js).
+  if (scaleBar) drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw });
   drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, compact });
 
   // An atom with none of the shown orbitals occupied draws nothing: say so,
@@ -777,11 +788,11 @@ function drawPane(ctx, state, el, geo, box, { dpr, fg, halo, hw, scaleBar = true
   }
 }
 
-function drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw, left = false }) {
+function drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw }) {
   let len = 100 / BOHR_PM, label = '1 Å';
   if (len * pxPerBohr > box.w * 0.3) { len = 1; label = '1 a₀'; }
-  const bx = left ? box.left + 18 * dpr : box.left + box.w - 30 * k * dpr - len * pxPerBohr;
-  const by = box.top + box.h - (left ? 122 : 30 * k) * dpr;
+  const bx = box.left + box.w - 12 * dpr - len * pxPerBohr;
+  const by = box.top + scaleBarY(k) * dpr;
   ctx.strokeStyle = ctx.fillStyle = fg;
   ctx.lineWidth = 2 * dpr;
   ctx.beginPath();
@@ -834,6 +845,19 @@ function drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, c
     ctx.font = `${12 * dpr}px ui-monospace, monospace`;
     ctx.textAlign = 'right';
     haloText(ctx, `Rahm atomic radius = ${pm} pm (${a0} a₀)`, box.left + box.w - 12 * dpr, box.top + 10 * dpr, halo, hw);
+  }
+
+  // The eye's details: period / group, electronegativity and first
+  // ionization energy, beside the tile (or under the steppers, compact).
+  if (state.details) {
+    const d = detailLines(k);
+    const x = compact ? tx : lx;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = `${12 * kt * dpr}px system-ui, sans-serif`;
+    ctx.fillStyle = fg;
+    [`Period / group ${periodGroup(el)}`, `χ ${en(el)} · IE ${el.ionizationEnergy.toFixed(2)} eV`]
+      .forEach((line, n) => haloText(ctx, line, x, box.top + (d.top + n * d.pitch) * dpr, halo, hw));
   }
 }
 

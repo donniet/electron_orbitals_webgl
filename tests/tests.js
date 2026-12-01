@@ -22,6 +22,8 @@ import { atomsOf, paneViews, subshellUnion, occupiedAny, valenceUnion, defaultEx
 import { createScaleAnimator } from '../js/view.js';
 import { pinchZoom, ZOOM_MIN, ZOOM_MAX, flingSpin, FLING_MIN_SPEED, SPIN_MAX_RATE } from '../js/controls.js';
 import { navSpots } from '../js/atomnav.js';
+import { topRightPane, chartTop, scaleBarY, steppersBottom } from '../js/overlaylayout.js';
+import { radialMode } from '../js/radial.js';
 
 const TABLES = await loadTables();
 const P = id => orbitalIndex(id);
@@ -230,6 +232,14 @@ test('element steppers go under each pane\'s tile, as the overlay draws it', () 
   assert(near(r.x * 390, 195 + 16 * 0.7) && near(r.y, l.y) && near(l.w * 390, 84 * 0.7), JSON.stringify(r));
   const [t, b] = navSpots([{ x: 0, y: 300, w: 390, h: 300 }, { x: 0, y: 0, w: 390, h: 300 }], c);
   assert(near(t.y * 600, 112 * 0.7) && near(b.y * 600, 300 + 112 * 0.7), `${t.y} ${b.y}`);
+});
+
+test('overlay layout: the top-right pane, and where the details chart goes', () => {
+  assert(topRightPane([{ x: 0, y: 0, w: 500, h: 600 }, { x: 500, y: 0, w: 500, h: 600 }]) === 1, 'side by side: B');
+  assert(topRightPane([{ x: 0, y: 300, w: 390, h: 300 }, { x: 0, y: 0, w: 390, h: 300 }]) === 0, 'stacked (y up): A');
+  assert(chartTop(1000, 1, true) === scaleBarY(1) + 14, 'wide pane: right under the scale bar');
+  assert(chartTop(600, 1, true) > steppersBottom(1), 'narrower pane: below the labels and steppers');
+  assert(chartTop(300, 0.7, true) > scaleBarY(0.7), 'compact pane: below its scale bar');
 });
 
 test('stepping passes over the other atom of a pair', () => {
@@ -1657,18 +1667,21 @@ await testAsync('app: download and print in the tools dock, as s and p', async (
   f.remove();
 });
 
-await testAsync('app: the eye hides everything over the view for a clean picture; o toggles it', async () => {
+await testAsync('app: the eye cycles shown, details, hidden (a clean picture); o does too', async () => {
   const f = await loadApp('z=26&paused=1&spin=0');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
   const shown = sel => getComputedStyle(q(sel)).display !== 'none';
-  assert(app.state.overlay && q('#v-overlay').getAttribute('aria-pressed') === 'true', 'on by default');
+  const labels = () => q('#v-overlay').dataset.labels;
+  assert(app.state.overlay && !app.state.details && labels() === 'shown', 'shown by default');
   q('#v-overlay').click();
-  assert(!app.state.overlay && q('#v-overlay').getAttribute('aria-pressed') === 'false' && q('#show-overlay').checked === false,
-    'off; the panel checkbox follows');
+  assert(app.state.overlay && app.state.details && labels() === 'details', 'then details');
+  q('#v-overlay').click();
+  assert(!app.state.overlay && !app.state.details && labels() === 'hidden' && q('#show-overlay').checked === false,
+    'then hidden; the panel checkbox follows');
   assert(!shown('#vbar') && !shown('#vorbs'), 'the bar and orbital chips over the view hide');
   assert(shown('#vtools') && shown('#v-overlay'), 'the dock stays');
   f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 'o' }));
-  assert(app.state.overlay && shown('#vbar') && shown('#vorbs'), 'o brings them back');
+  assert(app.state.overlay && !app.state.details && shown('#vbar') && shown('#vorbs'), 'o: back to shown');
   f.remove();
   // Narrow: the strips below the view cover nothing and stay.
   const g = await loadApp('z=26&paused=1&spin=0&overlay=0', 'width:390px;height:844px');
@@ -1703,6 +1716,23 @@ await testAsync('app: ⓘ in the dock: model notes (with a dot), keys and the Ab
   assert(!q('#v-info').classList.contains('noted') && q('#v-info-notes').textContent === '', 'Ne: no notes, no dot');
   app.setElement(86);
   assert(/relativistic/.test(q('#v-info-notes').textContent), 'Rn: the relativistic note');
+  f.remove();
+});
+
+await testAsync('app: the details chart: click cycles its modes; shown only with details', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0&overlay=details');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const st = app.state;
+  assert(st.details && q('#v-overlay').dataset.labels === 'details', 'overlay=details');
+  const mode = () => radialMode(st, st.element);
+  const seen = [mode()];
+  for (let i = 0; i < 2; i++) { q('#vradial').click(); seen.push(mode()); }
+  assert(seen.join() === 'subshell,shell,subshell', `one atom: ${seen}`);
+  app.toggleSecond(36);
+  const pair = [];
+  for (let i = 0; i < 3; i++) { q('#vradial').click(); pair.push(mode()); }
+  assert(new Set(pair).size === 3 && pair.includes('compare'), `a pair adds A vs B: ${pair}`);
+  app.setLabels('shown');
   f.remove();
 });
 

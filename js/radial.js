@@ -51,8 +51,10 @@ function lineSample(color, dash = []) {
 // lightness and normal-vision PASS, CVD n5/n6 in the 6-8 band, which the
 // direct labels cover).
 const INKS = {
-  dark: { muted: '#8b93a7', faint: '#2a3142', text: '#e6e9f0', total: '#c5cad6', surface: '#151922' },
-  light: { muted: '#5c6375', faint: '#dfe3ea', text: '#1d2230', total: '#6b7280', surface: '#ffffff' },
+  dark: { muted: '#8b93a7', faint: '#2a3142', text: '#e6e9f0', total: '#c5cad6', surface: '#151922',
+    backing: 'rgba(21, 25, 34, 0.86)' },
+  light: { muted: '#5c6375', faint: '#dfe3ea', text: '#1d2230', total: '#6b7280', surface: '#ffffff',
+    backing: 'rgba(255, 255, 255, 0.88)' },
 };
 const M = { l: 34, r: 8, t: 10, b: 22 };   // margins, CSS px
 const SAMPLES = 240;
@@ -80,6 +82,28 @@ function peakOver(el, rMax) {
   return m;
 }
 
+// Legend rows in the canvas: a line sample and the label per series,
+// wrapped to the width. Returns the height used.
+function drawLegend(ctx, cw, items, INK) {
+  ctx.font = '10px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  let x = M.l, y = 8;
+  for (const s of items) {
+    const w = 20 + ctx.measureText(s.label).width + 10;
+    if (x + w > cw - M.r && x > M.l) { x = M.l; y += 13; }
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash(s.dash || []);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 16, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = INK.text;
+    ctx.fillText(s.label, x + 20, y);
+    x += w;
+  }
+  return y + 4;
+}
+
 function niceStep(range, target) {
   const raw = range / target;
   const p = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -87,15 +111,19 @@ function niceStep(range, target) {
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
 }
 
-// theme: 'dark' | 'light'; dpr: canvas pixels per CSS pixel (default: the
-// screen's, capped at 2; the print page asks for more). Without a tooltip
-// element there is no hover.
-export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dpr: fixedDpr = null } = {}) {
-  const INK = INKS[theme];
+// theme: 'dark' | 'light' | 'auto' (from the view's background, state.mode);
+// dpr: canvas pixels per CSS pixel (default: the screen's, capped at 2; the
+// print page asks for more). Without a tooltip element there is no hover.
+// Without a legend element the legend is drawn in the canvas, above the
+// plot. backing: a rounded card in the surface color behind it all, so the
+// chart reads over the view's speckle (the view's details).
+export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dpr: fixedDpr = null, backing = false } = {}) {
+  let INK = INKS[theme === 'auto' ? 'dark' : theme];
   let model = null;   // last drawn data, for hover
 
   let legendFor = null;
   function updateLegend(active, showTotal) {
+    if (!legendEl) return;
     const key = active.map(s => s.key + s.label).join() + showTotal;
     if (key === legendFor) return;
     legendFor = key;
@@ -109,6 +137,7 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
   }
 
   function draw(state, geo, hoverX = null) {
+    if (theme === 'auto') INK = INKS[state.mode === 'white' ? 'light' : 'dark'];
     const el = state.element;
     const dpr = fixedDpr ?? Math.min(window.devicePixelRatio || 1, 2);
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
@@ -117,6 +146,10 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
+    if (backing) {
+      ctx.fillStyle = INK.backing;
+      ctx.beginPath(); ctx.roundRect(0, 0, cw, ch, 8); ctx.fill();
+    }
 
     const rMax = geo.halfExtent[1];                       // Bohr, matches view
     // Fixed scale: share the y range across the element's period so e.g. He
@@ -127,9 +160,19 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
       ? Math.max(...ELEMENTS.filter(e => atoms.some(a => a.period === e.period) && e.supported)
         .map(e => peakOver(e, rMax)))
       : Math.max(...atoms.map(a => peakOver(a, rMax))));
-    const pw = cw - M.l - M.r, ph = ch - M.t - M.b;
+    // Plotted series, each with its own density function r -> e- per a0.
+    const active = mode === 'compare'
+      ? atoms.map((a, i) => ({ key: `atom${i}`, label: a.symbol, color: COMPARE_COLORS[i],
+          dash: COMPARE_DASH[i], f: r => totalDensity(a, r) }))
+      : occupiedSeries(mode === 'shell' ? SHELL_SERIES : SERIES, el)
+          .map(sr => ({ ...sr, f: r => seriesDensity(el, sr, r) }));
+    const showTotal = mode !== 'compare' && active.length > 1;
+    updateLegend(active, showTotal);
+    // In-canvas legend (no legend element): rows of samples above the plot.
+    const top = legendEl ? M.t : M.t + drawLegend(ctx, cw, showTotal ? [...active, { label: 'total', color: INK.total }] : active, INK);
+    const pw = cw - M.l - M.r, ph = ch - top - M.b;
     const X = r => M.l + (r / rMax) * pw;
-    const Y = v => M.t + ph - (v / yMax) * ph;
+    const Y = v => top + ph - (v / yMax) * ph;
 
     // grid + axes (recessive)
     ctx.font = '10px system-ui, sans-serif';
@@ -148,7 +191,7 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
     ctx.textBaseline = 'top';
     for (let pm = 0; pm <= rMax * BOHR_PM + 1e-9; pm += xStepPm) {
       ctx.fillStyle = INK.muted;
-      ctx.fillText(String(Math.round(pm)), X(pm / BOHR_PM), M.t + ph + 4);
+      ctx.fillText(String(Math.round(pm)), X(pm / BOHR_PM), top + ph + 4);
     }
 
     // Atomic-radius marker(s): Rahm et al. radius of each plotted atom.
@@ -158,7 +201,7 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
       const hx = X(rr);
       ctx.strokeStyle = INK.muted;
       ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(hx + 0.5, M.t); ctx.lineTo(hx + 0.5, M.t + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx + 0.5, top); ctx.lineTo(hx + 0.5, top + ph); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = INK.muted;
       ctx.textBaseline = 'top';
@@ -166,7 +209,7 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
       // Right of the line, or left of it when it would run off the plot.
       const fits = hx + 3 + ctx.measureText(label).width <= M.l + pw;
       ctx.textAlign = fits ? 'left' : 'right';
-      ctx.fillText(label, fits ? hx + 3 : hx - 3, M.t + 12 * i);
+      ctx.fillText(label, fits ? hx + 3 : hx - 3, top + 12 * i);
     });
 
     // curves
@@ -180,16 +223,8 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
       rs.forEach((r, i) => { const y = Y(Math.min(fn(r), yMax * 1.2)); i ? ctx.lineTo(X(r), y) : ctx.moveTo(X(r), y); });
       ctx.stroke();
     };
-    // Plotted series, each with its own density function r -> e- per a0.
-    const active = mode === 'compare'
-      ? atoms.map((a, i) => ({ key: `atom${i}`, label: a.symbol, color: COMPARE_COLORS[i],
-          dash: COMPARE_DASH[i], f: r => totalDensity(a, r) }))
-      : occupiedSeries(mode === 'shell' ? SHELL_SERIES : SERIES, el)
-          .map(sr => ({ ...sr, f: r => seriesDensity(el, sr, r) }));
-    const showTotal = mode !== 'compare' && active.length > 1;
-    updateLegend(active, showTotal);
     ctx.save();
-    ctx.beginPath(); ctx.rect(M.l, M.t - 2, pw, ph + 4); ctx.clip();
+    ctx.beginPath(); ctx.rect(M.l, top - 2, pw, ph + 4); ctx.clip();
     if (showTotal) curve(r => totalDensity(el, r), INK.total, 1.25);
     for (const s of active) curve(s.f, s.color, 2, s.dash);
     ctx.setLineDash([]);
@@ -203,7 +238,7 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
     for (const s of active) {
       let best = 0, br = 0;
       for (const r of rs) { const v = s.f(r); if (v > best) { best = v; br = r; } }
-      const lx = X(br) + 4, ly = Math.max(M.t + 12, Y(best) - 2);
+      const lx = X(br) + 4, ly = Math.max(top + 12, Y(best) - 2);
       if (placed.some(p => Math.abs(p[0] - lx) < 22 && Math.abs(p[1] - ly) < 12)) continue;
       placed.push([lx, ly]);
       ctx.fillStyle = INK.text;
@@ -216,7 +251,7 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
       const r = ((hoverX - M.l) / pw) * rMax;
       ctx.strokeStyle = INK.muted;
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(hoverX + 0.5, M.t); ctx.lineTo(hoverX + 0.5, M.t + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hoverX + 0.5, top); ctx.lineTo(hoverX + 0.5, top + ph); ctx.stroke();
       const rows = [];
       for (const s of active) {
         const v = s.f(r);
@@ -231,7 +266,7 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
       tooltip.hidden = false;
       const left = hoverX + 12 + tooltip.offsetWidth > cw ? hoverX - 12 - tooltip.offsetWidth : hoverX + 12;
       tooltip.style.left = `${left}px`;
-      tooltip.style.top = `${M.t}px`;
+      tooltip.style.top = `${top}px`;
     } else if (tooltip) {
       tooltip.hidden = true;
     }

@@ -46,7 +46,6 @@ let hoverOpen = null;       // the key whose menu or fan the hover opened (not a
 export function buildOrbitalControls(app) {
   const root = $('#vorbs');
   hoverOpen = new URLSearchParams(location.search).get('unfold');
-  new ResizeObserver(() => placeOrbitalControls()).observe($('#view'));
 
   let hovered = null, previewing = false;
   let previewTimer = null, unpreviewTimer = null, holdTimer = null, foldTimer = null;
@@ -119,15 +118,6 @@ export function syncOrbitalControls(app) {
     }
   }
   syncState(app, root, atoms);
-  placeOrbitalControls();
-}
-
-// Over the view (wide stages) the controls hold the bottom-right corner, so
-// the overlay draws the scale bar on the left; in the strip below a narrow
-// view they cover nothing and the scale bar stays bottom-right.
-function placeOrbitalControls() {
-  const root = $('#vorbs');
-  $('#view').dataset.scalebar = getComputedStyle(root).position === 'absolute' ? 'left' : 'right';
 }
 
 // ------------------------------------------------------------ building
