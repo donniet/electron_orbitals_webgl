@@ -50,12 +50,20 @@ function defaultSpin() {
   return { axis: [0, 1, 0], rate: 0.0025 };            // rad/ms (~14 deg/s)
 }
 
+// The settings Reset (↻, r, the panel button) returns to: the page with no
+// URL options. URL options start from these too.
+const DEFAULTS = {
+  density: 1, gamma: 0.5, kMax: 4, equalize: false, fixedScale: false,
+  cut: false, color: 'nearest', streaks: false, scheme: 'shape',
+  fogOn: false, fogStrength: 0.6, resMode: 'auto',
+};
+
 const state = {
   element: elementByZ(clampInt(params.get('z'), 1, ELEMENTS.length, 6)),
   second: null,                  // optional second atom, shown side by side (shift-click)
   orientation: defaultOrientation(),
   zoom: 1,
-  density: +params.get('density') || 1,
+  density: +params.get('density') || DEFAULTS.density,
   equalize: params.get('equalize') === '1',
   fixedScale: params.get('scale') === 'fixed',
   cut: params.get('cut') === '1',  // cut-away: only the cloud behind the nucleus
@@ -65,11 +73,11 @@ const state = {
   scheme: schemeParam(params.get('scheme')),   // color scheme: what hue encodes
   radialMode: 'auto',            // 'auto' | 'shell' | 'subshell'
   spin: defaultSpin(),           // { axis, rate } in view space, or null
-  kMax: +params.get('kmax') || 4,
+  kMax: +params.get('kmax') || DEFAULTS.kMax,
   fogOn: +params.get('fog') > 0,             // depth fog (nearest color)
-  fogStrength: Math.min(1, +params.get('fog') || 0.6),
+  fogStrength: Math.min(1, +params.get('fog') || DEFAULTS.fogStrength),
   get fog() { return this.fogOn ? this.fogStrength : 0; },   // what the renderer reads
-  gamma: +params.get('gamma') || 0.5,
+  gamma: +params.get('gamma') || DEFAULTS.gamma,
   mode: params.get('mode') === 'white' ? 'white' : 'dark',
   visible: hiddenParam(params.get('hide')),
   preview: null,                 // orbitals shown while hovering an orbital control
@@ -259,7 +267,22 @@ const app = {
     if (app.expanded.has(id)) app.expanded.delete(id); else app.expanded.add(id);
     updateElement(app);
   },
-  resetView() { state.orientation = defaultOrientation(); state.zoom = 1; state.spin = defaultSpin(); dirty = true; recorder.refresh(); },
+  // Reset: the view (orientation, zoom, spin), every rendering setting and
+  // the orbitals shown go back to the defaults. The atoms, the background,
+  // play / pause and the panel's own layout stay.
+  reset() {
+    Object.assign(state, DEFAULTS);
+    state.schemePreview = null;
+    state.orientation = defaultOrientation();
+    state.zoom = 1;
+    state.spin = defaultSpin();
+    renderK = 1;
+    slowSince = null;
+    app.setOrbPick(null);              // every orbital; refreshes the panel
+    syncControls(state);
+    recorder.refresh();
+    dirty = true;
+  },
   step() { advance(); dirty = true; },
   // Download what is on screen: the WebGL frame (kept by
   // preserveDrawingBuffer) plus the 2D overlay when it is shown.

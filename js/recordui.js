@@ -144,7 +144,7 @@ export function createRecorderUI(ctx) {
     const bytes = estimateBytes(w, hgt, settings.fps, n, settings.quality);
     const set = (k, parse = x => x) => val => { settings[k] = parse(val); refreshFormats(); render(); };
 
-    const durRotation = h('label', { title: period ? 'Exactly one turn: the video loops seamlessly.' : 'The atom is not spinning (flick it, or Reset view).' },
+    const durRotation = h('label', { title: period ? 'Exactly one turn: the video loops seamlessly.' : 'The atom is not spinning (flick it, or Reset).' },
       h('input', { type: 'radio', name: 'rb-dur', checked: settings.durMode === 'rotation' && !!period, disabled: !period,
         onchange: () => { settings.durMode = 'rotation'; render(); } }),
       period ? ` 1 rotation (${period.toFixed(1)} s)` : ' 1 rotation');

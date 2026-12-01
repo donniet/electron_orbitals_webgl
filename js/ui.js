@@ -130,7 +130,7 @@ export function buildUI(app) {
   $('#step').addEventListener('click', () => app.step());
   $('#debug-seed').addEventListener('change', e => app.setDebugSeed(e.target.checked));
   $('#show-overlay').addEventListener('change', e => app.setOverlay(e.target.checked));
-  $('#reset-view').addEventListener('click', () => app.resetView());
+  $('#reset-view').addEventListener('click', () => app.reset());
   $('#save-png').addEventListener('click', () => app.savePng());
   $('#print-page').addEventListener('click', () => app.openPrintPage());
   $('#show-all').addEventListener('click', () => app.showAll());
@@ -144,7 +144,7 @@ export function buildUI(app) {
     if (e.key === 'ArrowRight') app.setElement(stepElement(app.state.element.z, +1));
     else if (e.key === 'ArrowLeft') app.setElement(stepElement(app.state.element.z, -1));
     else if (e.key === ' ') { e.preventDefault(); app.setPaused(!app.state.paused); }
-    else if (e.key === 'r') app.resetView();
+    else if (e.key === 'r') app.reset();
     else if (e.key === 's') app.savePng();
     else if (e.key === 'p') app.openPrintPage();
     else if (e.key === 'c') app.setCut(!app.state.cut);
@@ -207,7 +207,7 @@ function buildViewControls(app) {
   $('#v-momentum').addEventListener('click', () => app.setStreaks(s().streaks ? false : 'local'));
   $('#v-bg').addEventListener('click', () => app.setMode(s().mode === 'white' ? 'dark' : 'white'));
   $('#v-res').addEventListener('click', () => app.setResMode(RES_NEXT[s().resMode]));
-  $('#v-reset').addEventListener('click', () => app.resetView());
+  $('#v-reset').addEventListener('click', () => app.reset());
   $('#v-play').addEventListener('click', () => app.setPaused(!s().paused));
   $('#v-step').addEventListener('click', () => app.step());
 }

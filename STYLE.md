@@ -56,7 +56,7 @@ popover rows in `js/popover.js`.
 ```
 
 - **Top-left:** element tile and labels (canvas). Nothing else goes here.
-- **Top-right:** radius label, then the transport row (reset view,
+- **Top-right:** radius label, then the transport row (reset,
   play/pause, step) to the left of the record dot, on the dot's line.
 - **Bottom-left:** the axes gizmo (canvas), with the scale bar (canvas)
   above it, then the control bar starting 100 px in. The bar stops short of
@@ -144,10 +144,17 @@ its value, with its slider in a popover row above it.
 ### Transport (`.vt`)
 - Bare 16 px glyphs, 24 px target, like the record dot; grow 15% on
   hover. Play shows ❚❚ while playing and ▶ while paused.
-- Order: reset view ↻, then play/pause and step, then the record dot.
-  Reset is about the view, not time, so it stands 6 px apart from the
-  others. It is the same action as the panel button and `r`: start
-  orientation, zoom and spin.
+- Order: reset ↻, then play/pause and step, then the record dot. Reset
+  is about the picture, not time, so it stands 6 px apart from the
+  others.
+- **Reset** (↻, `r` and the panel's Reset button: one action, `app.reset`)
+  returns the view (orientation, zoom, spin), every rendering setting
+  (Exposure, Tone and its kmax, Cut away, X-ray, Momentum, Palette,
+  Resolution, Equalize, Fixed scale, fog) and the orbitals shown (all) to
+  the built-in defaults: the page with no URL options (`DEFAULTS` in
+  `js/main.js`). It keeps the atoms, the background (a viewing preference,
+  like a theme), play/pause (transport) and the panel's own layout. A new
+  setting that changes the picture belongs in `DEFAULTS`.
 
 ### Popover row (`.vpop`, `js/popover.js`)
 - A bar button can open a row above it: the palette picker (every option)
@@ -229,11 +236,11 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Background | half-filled circle ◐ | invert (white is the negative) |
 | Resolution | fine / coarse checkerboard, **A** badge | pixels drawn; Auto |
 | Palette | the current palette's icon (below) | what hue encodes |
-| Reset view | clockwise circular arrow ↻ | back to the start view |
+| Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
 
 - New icons: sketch two or three candidates, compare them at 22 px in
-  both themes, off and pressed, before choosing. (Reset view was compared
+  both themes, off and pressed, before choosing. (Reset was compared
   with a counter-clockwise arrow round a dot, a house, a crosshair and a
   frame; the plain ↻ was kept.)
 

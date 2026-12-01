@@ -1604,18 +1604,36 @@ await testAsync('app: palette picker opens, previews on hover, picks, closes', a
   f.remove();
 });
 
-await testAsync('app: the reset button restores the start orientation, zoom and spin', async () => {
-  const f = await loadApp('z=26&paused=1');
+await testAsync('app: reset restores the view, every setting and the orbitals, keeping atoms, background and pause', async () => {
+  const f = await loadApp('z=26&z2=36&paused=1&mode=white&density=0.2&gamma=1&kmax=8&equalize=1&scale=fixed' +
+    '&cut=1&color=blend&streaks=local&scheme=shell&fog=0.5&res=half&pick=3d');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
-  const start = { q: [...app.state.orientation], spin: JSON.stringify(app.state.spin) };
-  app.state.orientation = [0, 0, 0, 1];
-  app.state.zoom = 2.5;
-  app.state.spin = null;
+  const st = app.state;
+  const start = { q: [...st.orientation], spin: JSON.stringify(st.spin) };
+  st.orientation = [0, 0, 0, 1];
+  st.zoom = 2.5;
+  st.spin = null;
+  assert(st.visible.some(v => !v) && app.orbPick, 'starts with a pick');
   q('#v-reset').click();
-  assert(app.state.zoom === 1, `zoom ${app.state.zoom}`);
-  assert(app.state.orientation.every((c, i) => Math.abs(c - start.q[i]) < 1e-9), 'start orientation');
-  assert(JSON.stringify(app.state.spin) === start.spin, 'start spin');
+  assert(st.zoom === 1, `zoom ${st.zoom}`);
+  assert(st.orientation.every((c, i) => Math.abs(c - start.q[i]) < 1e-9), 'start orientation');
+  assert(JSON.stringify(st.spin) === start.spin, 'start spin');
+  const want = { density: 1, gamma: 0.5, kMax: 4, equalize: false, fixedScale: false, cut: false, color: 'nearest',
+    streaks: false, scheme: 'shape', fogOn: false, resMode: 'auto', schemePreview: null };
+  for (const [k, v] of Object.entries(want)) assert(st[k] === v, `${k}: ${st[k]}`);
+  assert(st.visible.every(Boolean) && app.orbPick === null && st.preview === null, 'every orbital shown');
+  assert(st.element.symbol === 'Fe' && st.second?.symbol === 'Kr', 'atoms kept');
+  assert(st.mode === 'white' && st.paused, 'background and pause kept');
+  assert(q('#v-exposure-cap').textContent === '1.00' && q('#scheme').value === 'shape' &&
+    q('#v-cut').getAttribute('aria-pressed') === 'false', 'controls follow');
   assert(q('#v-reset').title.includes('(r)'), 'tooltip names the key');
+  // r and the panel button do the same.
+  app.setCut(true);
+  f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 'r' }));
+  assert(!st.cut, 'r resets');
+  app.setCut(true);
+  q('#reset-view').click();
+  assert(!st.cut, 'the panel button resets');
   f.remove();
 });
 

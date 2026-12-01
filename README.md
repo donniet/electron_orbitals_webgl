@@ -54,8 +54,11 @@ The server lets the browser cache files. If you edit the code, hard-reload
 - **Exposure and Tone** (the first two buttons in the bar at the bottom
   left) show their values; hover or click one to open its slider, and
   double-click the slider's name to reset it.
-- **↻** at the top right of the view resets the view (start orientation,
-  zoom and spin), next to pause, step and the red render dot.
+- **↻ Reset**, at the top right of the view next to pause, step and the
+  red render dot, starts over with the same atoms: the start orientation,
+  zoom and spin, every setting at its default and every orbital shown. The
+  background and play/pause stay as they are. The `r` key and the panel's
+  *Reset* button do the same.
 - **Orbitals table:** show or hide whole shells, subshells, or single orbitals.
   Click ▸ to expand a row. *Valence* shows only the outer shell (plus an open
   d subshell). The table also lists each subshell's electron count,
@@ -91,7 +94,7 @@ The server lets the browser cache files. If you edit the code, hard-reload
   the file is offered for download. The overlay is included if
   it is shown. Per-pixel noise is hard to compress, so files are large (High
   at 1080p60 is about 100 Mbit/s). Needs a browser with WebCodecs.
-- **Keys:** space pause · r reset view · s save PNG · c cut away ·
+- **Keys:** space pause · r reset · s save PNG · c cut away ·
   v valence orbitals · a all orbitals ·
   n blend / nearest color · ←/→ element · Esc stop comparing.
 
