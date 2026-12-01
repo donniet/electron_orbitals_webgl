@@ -109,10 +109,10 @@ footer a { color: var(--accent); }
 }
 
 /* ---------------------------------------------------------------- recording */
-/* Red dot over the view (top-right, below the radius label). It blinks while
-   the recording controls are open and is hidden while a video renders. */
+/* Red dot (in the tools dock). It blinks while the recording controls are
+   open and is hidden while a video renders. */
 .rec-dot {
-  position: absolute; top: 34px; right: 12px; z-index: 1;
+  flex: none; margin: 0 4px;
   width: 16px; height: 16px; padding: 0;
   border: 0; border-radius: 50%;
   background: #e0302a; cursor: pointer;
@@ -141,8 +141,7 @@ body.mode-white {
 .v-ico { flex: none; filter: drop-shadow(0 0 1px var(--ov-halo)) drop-shadow(0 0 3px var(--ov-halo)); }
 
 /* Transport: 16 px glyphs left of the record dot, drawn like it. */
-.vtransport { position: absolute; top: 30px; right: 34px; z-index: 1; display: flex; gap: 2px; }
-#view.rendering ~ .vtransport { display: none; }
+.vtransport { display: flex; gap: 2px; }
 /* Element steppers (js/atomnav.js): ‹ › centred under each pane's tile
    (placed from JS), ⇆ after A's while comparing; drawn like the transport. */
 .vnav { position: absolute; z-index: 1; display: flex; justify-content: center; gap: 2px; }
@@ -366,12 +365,6 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
     background: var(--ov-bg); flex-direction: row; flex-wrap: wrap; align-items: center;
   }
   .vorbs ~ .vbar { right: auto; }
-  /* Two atoms side by side: the transport would cover B's tile and labels,
-     so it becomes a right-aligned strip under the view (the record dot
-     stays on the view). */
-  #viewport.comparing .vtransport {
-    position: static; justify-content: flex-end; padding: 4px 10px 0; background: var(--ov-bg);
-  }
   .vo-list { justify-content: flex-start; }
   .vo-pop { left: 10px; right: auto; max-width: calc(100% - 20px); align-items: flex-start; }
   .vo-menu, .vo-fan { justify-content: flex-start; }
@@ -390,7 +383,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 .recbar {
   display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 14px;
   padding: 4px 10px; overflow: hidden;
-  background: var(--panel); border-top: 1px solid var(--border);
+  flex: 1; min-width: 0;
   font-size: 12px;
 }
 .recbar > * { flex: none; }
@@ -432,10 +425,37 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   grid-template-columns: repeat(18, minmax(0, 36px));
   justify-content: center;
   gap: 3px;
-  padding: 8px 40px 8px 12px;
+  padding: 8px 12px;
   position: relative;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  flex: 1; min-width: 0;
+}
+/* The dock below the view: the table (or render bar) and the tools, on the
+   panel's background. The tools stay whatever the view shows. */
+.dock {
+  display: flex; align-items: flex-start;
+  background: var(--panel); border-top: 1px solid var(--border);
+}
+.vtools {
+  flex: none; display: flex; align-items: center; gap: 2px; padding: 6px 8px 6px 4px;
+}
+/* On the panel, not the picture: the panel's colors, no halo. */
+.vtools .vt { color: var(--fg); }
+.vtools .v-ico { filter: none; }
+.vtools .vt:hover:not(:disabled) { background: var(--panel-2); }
+/* Groups: reset | play, step | save, print, record | labels | table. */
+#v-overlay { margin-left: 8px; }
+#ptable-toggle { margin-left: 4px; }
+.dock.rendering .vtools > :not(#rec-dot) { display: none; }
+/* Labels off (the eye): a clean picture. Everything over the view hides:
+   the canvas labels (not drawn), the steppers, the bar and the orbital
+   controls. Strips below a narrow view stay (they cover nothing). */
+#viewport.labels-off .vbar, #viewport.labels-off .vorbs { display: none; }
+/* Narrow stage: the tools on their own row, above the table strip. */
+@container (max-width: 619px) {
+  .dock { flex-direction: column; align-items: stretch; }
+  .vtools { order: -1; justify-content: flex-end; padding: 4px 8px 0; }
+  /* The strips below the view cover nothing, so labels off keeps them. */
+  #viewport.labels-off .vbar, #viewport.labels-off .vorbs { display: flex; }
 }
 .pt-cell {
   position: relative;
@@ -461,7 +481,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 .pt-cell { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .ptable.picking .pt-cell:not(.unsupported):not(.peek):not(.active) { outline: 1px solid var(--accent); }
 .pick-hint {
-  position: absolute; top: 6px; right: 40px;
+  position: absolute; top: 6px; right: 12px;
   padding: 3px 8px; border-radius: 4px;
   background: var(--accent); color: #0b0d12; font: 600 11px system-ui, sans-serif;
   pointer-events: none;
@@ -500,7 +520,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 .pt-marker { display: flex; align-items: center; justify-content: center; cursor: default; opacity: 0.7; }
 .pt-marker .pt-sym { font-size: 9px; font-weight: 500; }
 #ptable-toggle {
-  position: absolute; top: 6px; right: 8px;
+  flex: none;
   width: 26px; height: 26px; padding: 0;
   background: var(--panel-2); color: var(--fg);
   border: 1px solid var(--border); border-radius: 5px;
@@ -676,7 +696,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
   .ptable {
     grid-template-columns: repeat(18, minmax(0, 26px));
     gap: 2px;
-    padding: 6px 36px 6px 6px;
+    padding: 6px;
   }
   .pt-z { display: none; }
   .pt-sym { font-size: 11px; }
@@ -685,7 +705,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 
 /* Short screens (phones in landscape): smaller strip cells. */
 @media (max-height: 520px) {
-  .ptable { grid-template-columns: repeat(18, minmax(0, 22px)); padding: 4px 36px 4px 6px; }
+  .ptable { grid-template-columns: repeat(18, minmax(0, 22px)); padding: 4px 6px; }
   .pt-sym { font-size: 10px; }
 }
 #streak-note { margin: -2px 0 10px; }

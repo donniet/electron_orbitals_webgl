@@ -1638,7 +1638,7 @@ await testAsync('app: depth fog is a value button whose slider starts at Off; di
   f.remove();
 });
 
-await testAsync('app: download and print in the transport row, as s and p; the row leaves a narrow view when comparing', async () => {
+await testAsync('app: download and print in the tools dock, as s and p', async () => {
   const f = await loadApp('z=26&paused=1&spin=0');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
   let saved = 0, printed = 0;
@@ -1652,16 +1652,29 @@ await testAsync('app: download and print in the transport row, as s and p; the r
   assert(q('#v-save').title.includes('(s)') && q('#v-save').getAttribute('aria-label') === 'Save PNG', 'tooltip and label');
   const row = [...q('.vtransport').children].map(b => b.id).join(' ');
   assert(row === 'v-reset v-play v-step v-save v-print', row);
-  const pos = () => getComputedStyle(q('.vtransport')).position;
-  assert(pos() === 'absolute', 'on the view');
-  app.toggleSecond(36);
-  assert(pos() === 'absolute', 'a wide view keeps it on the view when comparing');
+  assert(q('#dock #vtools .vtransport') && q('#vtools #rec-dot') && q('#vtools #v-overlay') && q('#vtools #ptable-toggle'),
+    'the tools live in the dock below the view');
   f.remove();
-  const g = await loadApp('z=26&z2=36&paused=1&spin=0', 'width:390px;height:844px');
+});
+
+await testAsync('app: the eye hides everything over the view for a clean picture; o toggles it', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const shown = sel => getComputedStyle(q(sel)).display !== 'none';
+  assert(app.state.overlay && q('#v-overlay').getAttribute('aria-pressed') === 'true', 'on by default');
+  q('#v-overlay').click();
+  assert(!app.state.overlay && q('#v-overlay').getAttribute('aria-pressed') === 'false' && q('#show-overlay').checked === false,
+    'off; the panel checkbox follows');
+  assert(!shown('#vbar') && !shown('#vorbs'), 'the bar and orbital chips over the view hide');
+  assert(shown('#vtools') && shown('#v-overlay'), 'the dock stays');
+  f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 'o' }));
+  assert(app.state.overlay && shown('#vbar') && shown('#vorbs'), 'o brings them back');
+  f.remove();
+  // Narrow: the strips below the view cover nothing and stay.
+  const g = await loadApp('z=26&paused=1&spin=0&overlay=0', 'width:390px;height:844px');
   const qg = sel => g.contentDocument.querySelector(sel);
-  assert(getComputedStyle(qg('.vtransport')).position === 'static', 'narrow and comparing: a strip below the view');
-  g.contentWindow.orbitalsApp.clearSecond();
-  assert(getComputedStyle(qg('.vtransport')).position === 'absolute', 'narrow, one atom: on the view');
+  assert(!g.contentWindow.orbitalsApp.state.overlay && getComputedStyle(qg('#vbar')).display !== 'none' &&
+    getComputedStyle(qg('#vorbs')).display !== 'none', 'narrow: strips stay with the eye off');
   g.remove();
 });
 

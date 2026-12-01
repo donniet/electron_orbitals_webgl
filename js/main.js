@@ -25,6 +25,7 @@
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
 //   ?palettes=open  open the palette picker's row (for screenshots)
+//   ?overlay=0    start with the labels and controls on the view hidden (the eye)
 //   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider (for screenshots)
 
 import { elementByZ, ELEMENTS, ORBITALS, stepElement } from './elements.js';
@@ -85,7 +86,7 @@ const state = {
   paused: params.get('paused') === '1',
   resMode: ['full', 'half'].includes(params.get('res')) ? params.get('res') : 'auto',
   debugSeed: params.get('debug') === '1',
-  overlay: true,
+  overlay: params.get('overlay') !== '0',   // labels and controls on the view (the eye)
   frame: 0,
   seed: 0,
 };

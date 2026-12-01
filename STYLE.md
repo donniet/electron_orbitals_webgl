@@ -3,7 +3,7 @@
 How controls that sit on the electron-cloud view look and behave. The side
 panel is being emptied into the view one control at a time; everything that
 moves follows these rules so the view stays one coherent instrument.
-Code: `#vbar`, `.vtransport` and `#vorbs` in `index.html`, the "view
+Code: `#vbar`, `#vorbs` and the tools dock `#vtools` in `index.html`, the "view
 controls" section of `css/style.css`, `buildViewControls` /
 `syncViewControls` in `js/ui.js`. The orbital controls are in
 `js/orbitalui.js` (logic `js/orbitalpick.js`, icons `js/orbicons.js`), the
@@ -43,7 +43,7 @@ popover rows in `js/popover.js`.
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ [tile] Name                     Rahm atomic radius = … (a₀)  │
-│        category                   ↻   ▶/❚❚  ▶|   ⤓  ⎙  ●     │  transport + record
+│        category                                              │
 │        configuration                                         │
 │  ‹ › ⇆                                                       │  steppers (⇆ when comparing)
 │                       (electron cloud)                       │
@@ -54,16 +54,22 @@ popover rows in `js/popover.js`.
 │      1.00 γ0.50 off                                          │
 └──────────────────────────────────────────────────────────────┘
    gizmo Exp. Tone Fog   toggles      palette      orbital chips
+ ┌─ periodic table (or render bar) ─────────┐ ↻  ▶ ▶|  ⤓ ⎙ ●  👁  ▴
+ └──────────────────────────────────────────┘   the tools dock
 ```
 
 - **Top-left:** element tile and labels (canvas), and under the tile the
   element steppers ‹ › (⇆ after A's while comparing). Each pane of a pair
   has its own. Nothing else goes here.
-- **Top-right:** radius label, then the transport row (reset,
-  play/pause, step, save PNG, print) to the left of the record dot, on the
-  dot's line. On a narrow stage with two atoms (side by side, the row
-  would cover B's tile and labels) the row becomes a right-aligned strip
-  directly below the view; the record dot stays on the view.
+- **Top-right:** the radius label (canvas). Nothing else goes here.
+- **Below the view, the dock** (`#dock`): the periodic table (or, while a
+  video is set up, the render bar in its place) and, at its top-right,
+  the tools (`#vtools`): reset, play/pause, step, save PNG, print, the
+  record dot, the eye (labels on/off) and the table's ▴/▾. They act on the
+  app, not the picture, so they sit outside it and stay whatever the eye
+  hides. On the panel's background, in the panel's colors (no halo). On a
+  narrow stage the tools take their own right-aligned row above the table
+  strip. The ▴/▾ hides while the render bar replaces the table.
 - **Bottom-left:** the axes gizmo (canvas), with the scale bar (canvas)
   above it, then the control bar starting 100 px in. The bar stops short of
   the orbital controls (32% of the view + margin) and wraps upward
@@ -81,8 +87,14 @@ popover rows in `js/popover.js`.
   popover rows open upward over the bottom of the view (the view never
   resizes); popover rows, which cover the strips' own controls, take the
   strip's background.
-- While a video renders (`#view.rendering`), the bar, transport and orbital
-  controls hide, as the record dot does.
+- While a video renders (`#view.rendering`, `#dock.rendering`), the bar,
+  the orbital controls and the tools hide, as the record dot does.
+- **The eye** (`state.overlay`, `o`): off gives a clean picture. The canvas
+  labels (tile, ring, radius, scale bar, axes) are not drawn, and every
+  control over the view hides: the steppers, the bar and the orbital
+  controls. Strips below a narrow view stay, as they cover nothing. Saved
+  PNGs and videos follow it (labels in or out). A new control over the
+  view must hide with it (`#viewport.labels-off`).
 - Order in the bar: Exposure, Tone and Depth fog first, then toggles, then
   Resolution and the palette picker. Toggles that interact sit together (X-ray, then Momentum,
   which needs X-ray off).
@@ -156,13 +168,17 @@ that shows its value, with its slider in a popover row above it.
   fine or coarse grid = full or half, as drawn; **A** = Auto).
 - Prefer two states. Add a third only when users truly need it.
 
-### Transport (`.vt`)
+### Tools (`#vtools`: `.vt`)
 - Bare 16 px glyphs, 24 px target, like the record dot; grow 15% on
-  hover. Play shows ❚❚ while playing and ▶ while paused.
+  hover. Play shows ❚❚ while playing and ▶ while paused. In the dock they
+  use the panel's colors, without the view's halo.
 - Order: reset ↻, then play/pause and step, then save PNG ⤓, print and
-  the record dot. Reset is about the picture, not time, and save, print
-  and record all make a file, so each end stands 6 px apart from
-  play/pause and step. Save PNG and Print are the same actions as the
+  the record dot, then the eye and the table's ▴/▾. Reset is about the
+  picture, not time, and save, print and record all make a file, so each
+  stands 6 px apart from play/pause and step; the eye and ▴/▾ are about
+  the page, a little further apart.
+- **The eye** shows an open eye while labels and controls are shown and a
+  slashed one while hidden (`.v-when-on` / `.v-when-off`, `aria-pressed`). Save PNG and Print are the same actions as the
   panel's buttons and `s` / `p`: this frame, with the overlay if it is
   shown; the print page of this view.
 - **Reset** (↻, `r` and the panel's Reset button: one action, `app.reset`)
@@ -190,7 +206,7 @@ that shows its value, with its slider in a popover row above it.
 - At the ends of the table a stepper is disabled and says so. Tooltips
   name the element it goes to ("Next element: Cobalt (→)"; "B: …" when
   comparing). ← → step A, as A's steppers do.
-- Hidden with the overlay and while a video renders.
+- Hidden with the eye (labels off) and while a video renders.
 
 ### Popover row (`.vpop`, `js/popover.js`)
 - A bar button can open a row above it: the palette picker (every option)
@@ -275,6 +291,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Palette | the current palette's icon (below) | what hue encodes |
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
+| Labels (the eye) | open eye / faded eye with a slash | labels and controls on the view, shown / hidden |
 | Save PNG | arrow down into a tray | download this frame |
 | Print | a printer: paper in, body, sheet out | the print page |
 | Steppers / Swap | chevrons ‹ › / two opposed arrows ⇆ | previous, next element / swap A and B |

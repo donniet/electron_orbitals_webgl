@@ -1,4 +1,4 @@
-// Recording UI: the red dot over the view, and the recording controls that
+// Recording UI: the red dot in the tools dock, and the recording controls that
 // replace the periodic-table strip while they are open. The user-facing
 // text says "Render" (every frame is rendered offline); the code says record.
 //
@@ -192,6 +192,8 @@ export function createRecorderUI(ctx) {
     dot.setAttribute('aria-pressed', String(phase !== 'closed'));
     if (videoSupported()) dot.title = phase === 'closed' ? 'Render a video' : 'Close the render controls';
     ptable.hidden = phase !== 'closed';
+    $('#ptable-toggle').hidden = phase !== 'closed';                 // the table's own toggle
+    $('#dock').classList.toggle('rendering', phase === 'rendering'); // only the dot's place stays
     bar.hidden = phase === 'closed';
     bar.replaceChildren();
     if (phase === 'setup') bar.append(...setupControls());

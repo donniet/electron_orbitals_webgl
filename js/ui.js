@@ -96,8 +96,7 @@ export function buildUI(app) {
     pt.append(h('div', { class: 'pt-cell pt-marker cat-lanthanide', 'data-row': 6, 'data-col': 3,
       title: 'Lanthanides (57–71), shown in the row below' }, h('span', { class: 'pt-sym' }, '57–71')));
   }
-  const toggle = h('button', { id: 'ptable-toggle', onclick: () => app.setTableCollapsed(!app.tableCollapsed) });
-  pt.append(toggle);
+  $('#ptable-toggle').addEventListener('click', () => app.setTableCollapsed(!app.tableCollapsed));
   pt.append(h('div', { id: 'pick-hint', class: 'pick-hint', hidden: '' }, 'Tap an element to compare'));
 
   // ---------------------------------------------------- controls
@@ -149,6 +148,7 @@ export function buildUI(app) {
     else if (e.key === 'r') app.reset();
     else if (e.key === 's') app.savePng();
     else if (e.key === 'p') app.openPrintPage();
+    else if (e.key === 'o') app.setOverlay(!app.state.overlay);
     else if (e.key === 'c') app.setCut(!app.state.cut);
     else if (e.key === 'n') app.setColor(app.state.color === 'nearest' ? 'blend' : 'nearest');
     else if (e.key === 'f') {
@@ -223,6 +223,7 @@ function buildViewControls(app) {
   $('#v-reset').addEventListener('click', () => app.reset());
   $('#v-save').addEventListener('click', () => app.savePng());
   $('#v-print').addEventListener('click', () => app.openPrintPage());
+  $('#v-overlay').addEventListener('click', () => app.setOverlay(!s().overlay));
   $('#v-play').addEventListener('click', () => app.setPaused(!s().paused));
   $('#v-step').addEventListener('click', () => app.step());
 }
@@ -278,6 +279,12 @@ function syncViewControls(state) {
   $('#v-gamma-btn').title = `Tone γ ${g}: ${toneWhat} Hover or click to adjust.`;
   $('#v-gamma-btn').setAttribute('aria-label', `Tone γ ${g}`);
   syncFogControl(state);
+  // The eye: labels and controls on the view, or a clean picture.
+  set($('#v-overlay'), state.overlay, state.overlay
+    ? 'Labels and controls on the view: shown. Click for a clean picture: the element labels, scale and axes, ' +
+      'and the controls over the view hide (saved pictures and videos leave the labels out too). (o)'
+    : 'Labels and controls on the view: hidden. Click to show them again. (o)');
+  $('#viewport').classList.toggle('labels-off', !state.overlay);
 
   set($('#v-cut'), state.cut, state.cut
     ? 'Cut away front half: on. Showing only the cloud behind a plane through the nucleus, parallel to the screen, at double brightness. Click to show the whole atom. (c)'
@@ -403,7 +410,6 @@ export function updateElement(app) {
   renderNotes(atoms);
   syncOrbitalControls(app);
   syncAtomNav(app.state);
-  $('#viewport').classList.toggle('comparing', !!B);     // narrow stages move the transport off the view
 }
 
 // ------------------------------------------------------------ element card
