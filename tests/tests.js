@@ -1639,6 +1639,20 @@ await testAsync('app: depth fog is a value button whose slider starts at Off; di
   f.remove();
 });
 
+await testAsync('app: the download button in the transport row saves a PNG, as s does', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  let saved = 0;
+  app.savePng = () => { saved++; };
+  q('#v-save').click();
+  f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 's' }));
+  assert(saved === 2, `saved ${saved}`);
+  assert(q('#v-save').title.includes('(s)') && q('#v-save').getAttribute('aria-label') === 'Save PNG', 'tooltip and label');
+  const row = [...q('.vtransport').children].map(b => b.id).join(' ');
+  assert(row === 'v-reset v-play v-step v-save', row);
+  f.remove();
+});
+
 await testAsync('app: palette picker opens, previews on hover, picks, closes', async () => {
   const f = await loadApp('z=26&paused=1&spin=0&color=blend');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);

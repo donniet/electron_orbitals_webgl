@@ -149,6 +149,8 @@ body.mode-white {
 .vnav-swap { margin-left: 4px; }
 /* Reset view is about the view, not time: a little apart from play / step. */
 #v-reset { margin-right: 6px; }
+/* Save PNG makes a file, like the record dot beside it: apart from play / step. */
+#v-save { margin-left: 6px; }
 .vt {
   width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px;
   background: transparent; color: var(--ov-fg); cursor: pointer;

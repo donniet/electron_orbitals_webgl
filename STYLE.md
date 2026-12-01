@@ -43,7 +43,7 @@ popover rows in `js/popover.js`.
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ [tile] Name                     Rahm atomic radius = … (a₀)  │
-│        category                          ↻   ▶/❚❚  ▶|  ●     │  transport + record
+│        category                      ↻   ▶/❚❚  ▶|   ⤓  ●     │  transport + record
 │        configuration                                         │
 │  ‹ › ⇆                                                       │  steppers (⇆ when comparing)
 │                       (electron cloud)                       │
@@ -60,7 +60,8 @@ popover rows in `js/popover.js`.
   element steppers ‹ › (⇆ after A's while comparing). Each pane of a pair
   has its own. Nothing else goes here.
 - **Top-right:** radius label, then the transport row (reset,
-  play/pause, step) to the left of the record dot, on the dot's line.
+  play/pause, step, save PNG) to the left of the record dot, on the dot's
+  line.
 - **Bottom-left:** the axes gizmo (canvas), with the scale bar (canvas)
   above it, then the control bar starting 100 px in. The bar stops short of
   the orbital controls (32% of the view + margin) and wraps upward
@@ -156,9 +157,11 @@ that shows its value, with its slider in a popover row above it.
 ### Transport (`.vt`)
 - Bare 16 px glyphs, 24 px target, like the record dot; grow 15% on
   hover. Play shows ❚❚ while playing and ▶ while paused.
-- Order: reset ↻, then play/pause and step, then the record dot. Reset
-  is about the picture, not time, so it stands 6 px apart from the
-  others.
+- Order: reset ↻, then play/pause and step, then save PNG ⤓ and the
+  record dot. Reset is about the picture, not time, and save and record
+  both make a file, so each end stands 6 px apart from play/pause and
+  step. Save PNG is the same action as the panel button and `s`: this
+  frame, with the overlay if it is shown.
 - **Reset** (↻, `r` and the panel's Reset button: one action, `app.reset`)
   returns the view (orientation, zoom, spin), every rendering setting
   (Exposure, Tone and its kmax, Cut away, X-ray, Momentum, Palette,
@@ -268,6 +271,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Palette | the current palette's icon (below) | what hue encodes |
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
+| Save PNG | arrow down into a tray | download this frame |
 | Steppers / Swap | chevrons ‹ › / two opposed arrows ⇆ | previous, next element / swap A and B |
 
 - New icons: sketch two or three candidates, compare them at 22 px in

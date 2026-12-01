@@ -61,9 +61,12 @@ The server lets the browser cache files. If you edit the code, hard-reload
   dims each detection by how far behind the front of the atom it is, as a
   depth cue (not physics); the slider's left end is off. It needs X-ray
   off.
-- **↻ Reset**, at the top right of the view next to pause, step and the
-  red render dot, starts over with the same atoms: the start orientation,
-  zoom and spin, every setting at its default and every orbital shown. The
+- **⤓ Save PNG**, at the top right of the view between step and the red
+  render dot, downloads the current frame as a picture (with the labels, if
+  shown), as the panel's *Save PNG* and the `s` key do.
+- **↻ Reset**, at the top right of the view next to pause and step,
+  starts over with the same atoms: the start orientation, zoom and spin,
+  every setting at its default and every orbital shown. The
   background and play/pause stay as they are. The `r` key and the panel's
   *Reset* button do the same.
 - **Orbitals table:** show or hide whole shells, subshells, or single orbitals.

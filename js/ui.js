@@ -221,6 +221,7 @@ function buildViewControls(app) {
   $('#v-bg').addEventListener('click', () => app.setMode(s().mode === 'white' ? 'dark' : 'white'));
   $('#v-res').addEventListener('click', () => app.setResMode(RES_NEXT[s().resMode]));
   $('#v-reset').addEventListener('click', () => app.reset());
+  $('#v-save').addEventListener('click', () => app.savePng());
   $('#v-play').addEventListener('click', () => app.setPaused(!s().paused));
   $('#v-step').addEventListener('click', () => app.step());
 }
