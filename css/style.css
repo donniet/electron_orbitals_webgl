@@ -210,6 +210,66 @@ body.mode-white {
 }
 .vtog:not([data-auto]) .v-badge { display: none; }
 
+/* Orbital controls (#vorbs, js/orbitalui.js): the view's right edge, centred
+   on the view (--view-mid, set from JS). Chips and axis fans are drawn like
+   the toggles: no box, a halo; pressed is a solid disc / pill. Shown items
+   are plain, hidden ones faded, partly shown ones carry a half-dot badge. */
+.vorbs {
+  position: absolute; right: 8px; top: var(--view-mid, 50%); transform: translateY(-50%); z-index: 1;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  color: var(--ov-fg); font-size: 13px; pointer-events: none;
+}
+.vorbs button { pointer-events: auto; }
+#view.rendering ~ .vorbs { display: none; }
+.vo-presets { display: flex; gap: 2px; }
+.vo-list, .vo-sub, .vo-group, .vo-shapes { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.vo-sub { margin-right: 14px; }
+.vo-sub[hidden], .vo-fan[hidden] { display: none; }
+.vo-row { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.vo-cols { display: flex; align-items: center; gap: 8px; }
+.vo-shells { display: flex; flex-direction: column; gap: 2px; }
+.vchip, .vo-txt, .vaxis {
+  position: relative; border: 0; background: transparent; color: var(--ov-fg); font: inherit; cursor: pointer;
+}
+.vchip {
+  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 4px 0 10px; border-radius: 18px;
+}
+.vo-txt { height: 30px; min-width: 40px; padding: 0 12px; border-radius: 15px; }
+.vo-lab, .vo-txt, .vo-ax, .vo-pips {
+  text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo), 0 0 9px var(--ov-halo);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.vo-lab sup { font-size: 10px; margin-left: 1px; }
+.vo-fan { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); display: flex; gap: 2px; padding-right: 4px; }
+.vaxis {
+  min-width: 44px; padding: 3px 3px 2px; border-radius: 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  font-size: 11px; line-height: 1.1;
+}
+.vo-pips { font-size: 9px; opacity: 0.85; }
+.vchip:hover:not(:disabled), .vo-txt:hover:not(:disabled), .vaxis:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ov-fg) 16%, transparent);
+}
+.vorbs [aria-pressed=true] {
+  background: var(--ov-fg); color: var(--ov-bg);
+  box-shadow: 0 0 0 2px var(--ov-halo), 0 0 8px var(--ov-halo);
+}
+.vorbs [aria-pressed=true] :is(.v-ico, .vo-lab, .vo-ax, .vo-pips),
+.vo-txt[aria-pressed=true] { filter: none; text-shadow: none; }
+.vorbs [data-shown=none]:not([aria-pressed=true]) > * { opacity: 0.4; }
+.vorbs [data-shown=some]::after {
+  content: ''; position: absolute; top: 4px; right: 3px; width: 6px; height: 6px; border-radius: 50%;
+  border: 1.2px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  box-shadow: 0 0 0 1px var(--ov-halo);
+}
+.vorbs button:disabled { opacity: 0.35; cursor: not-allowed; }
+/* Too tall for the view (heavy atoms, the core unfolded): denser rows. */
+.vorbs.dense { gap: 2px; }
+.vorbs.dense :is(.vo-list, .vo-sub, .vo-group, .vo-row) { gap: 0; }
+.vorbs.dense .vchip { height: 29px; }
+.vorbs.dense .vo-txt { height: 26px; }
+.vorbs button:focus-visible { outline: 2px solid var(--ov-fg); outline-offset: 2px; }
+
 /* Mid-width stages: shorter sliders keep the bar on one line. */
 @container (max-width: 1159px) { .vslider { width: 130px; } }
 /* Narrow stage (phones): the bar no longer fits beside the gizmo and scale
@@ -220,6 +280,15 @@ body.mode-white {
     flex-wrap: wrap; gap: 2px 20px;
   }
   .vslider { width: 140px; }
+  /* Orbital controls: a wrapped row in the strip; fans open in line. */
+  .vorbs {
+    position: static; transform: none; padding: 2px 10px 0; background: var(--ov-bg);
+    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
+  }
+  .vo-list, .vo-group, .vo-sub, .vo-shapes, .vo-shells { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .vo-cols { flex-direction: column; align-items: flex-start; }
+  .vo-sub { margin-right: 0; }
+  .vo-fan { position: static; transform: none; order: 2; }
 }
 
 /* Recording controls: take the periodic-table strip's place, at the height

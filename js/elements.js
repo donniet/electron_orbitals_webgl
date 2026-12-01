@@ -71,17 +71,24 @@ const NOBLE_CORES = [
   ['He', 2, { '1s': 2 }],
 ];
 
+// The largest noble-gas core whose subshells are all filled in this atom
+// (Z above the gas's own): { symbol, z, subshells: { '1s': 2, ... } }, or
+// null. Shorthand configurations and the view's core chip use it.
+export function nobleCore(z, subshellOcc) {
+  for (const [symbol, zc, core] of NOBLE_CORES) {
+    if (z <= zc) continue;
+    if (Object.entries(core).every(([id, c]) => subshellOcc[id] === c)) return { symbol, z: zc, subshells: core };
+  }
+  return null;
+}
+
 // "[Ne] 3s² 3p⁴" for Z > 10; the full configuration for periods 1-2,
 // which are short enough to read in full.
 export function shortConfig(z, subshellOcc) {
-  if (z <= 10) return electronConfig(subshellOcc);
-  for (const [sym, zc, core] of NOBLE_CORES) {
-    if (z <= zc) continue;
-    if (!Object.entries(core).every(([id, c]) => subshellOcc[id] === c)) continue;
-    const rest = Object.fromEntries(Object.entries(subshellOcc).filter(([id]) => !(id in core)));
-    return `[${sym}] ` + electronConfig(rest);
-  }
-  return electronConfig(subshellOcc);
+  const core = z > 10 ? nobleCore(z, subshellOcc) : null;
+  if (!core) return electronConfig(subshellOcc);
+  const rest = Object.fromEntries(Object.entries(subshellOcc).filter(([id]) => !(id in core.subshells)));
+  return `[${core.symbol}] ` + electronConfig(rest);
 }
 
 export function periodOf(z) {

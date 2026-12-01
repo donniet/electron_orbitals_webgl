@@ -19,9 +19,12 @@ export function atomsOf(state) {
  * The panes to draw, [{ element, visible }] for A (and B). Visibility is
  * shared: every pane gets state.visible, so hiding an orbital slot hides it
  * in both atoms (used by the live view, video recording and the print page).
+ * While the pointer rests on an orbital control, state.preview stands in
+ * for it (the visibility itself is unchanged).
  */
 export function paneViews(state) {
-  return atomsOf(state).map(element => ({ element, visible: state.visible }));
+  const visible = state.preview ?? state.visible;
+  return atomsOf(state).map(element => ({ element, visible }));
 }
 
 /** Subshell ids occupied in any of the atoms. */

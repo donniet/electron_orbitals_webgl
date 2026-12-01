@@ -20,6 +20,13 @@
 //   ?fog=0.6      depth fog on, at this strength (nearest color)
 //   ?gamma=0.5    tone gamma
 //   ?record=1     open the video recording controls
+//   ?hide=3,4     orbital indices hidden (as on the print page)
+//   ?orbs=shape   orbital controls on the view: config (default) | shape
+//                 (prototype layouts; see js/orbitalpick.js)
+//   ?pick=3d      pick on the view at start (keys, comma-separated: the first
+//                 is tapped, the rest added); ?unfold=3d opens an axis fan
+//                 as holding the hover does (for screenshots)
+//   ?icons=axes   orbital icons drawn looking down z (default: the start view)
 
 import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
@@ -29,7 +36,9 @@ import { createScaleAnimator, prefersReducedMotion, defaultOrientation } from '.
 import { loadTables } from './tables.js';
 import { attachControls } from './controls.js';
 import { buildUI, syncControls, updateElement, updateTable, updatePerf, drawOverlay } from './ui.js';
-import { atomsOf, paneViews, valenceUnion, defaultExpandedShells } from './selection.js';
+import { atomsOf, paneViews, defaultExpandedShells } from './selection.js';
+import { PICK_MODELS } from './orbitalpick.js';
+import { ICON_STYLE } from './orbicons.js';
 import { createRadialPlot, radialMode } from './radial.js';
 import { createRecorderUI } from './recordui.js';
 
@@ -64,7 +73,8 @@ const state = {
   get fog() { return this.fogOn ? this.fogStrength : 0; },   // what the renderer reads
   gamma: +params.get('gamma') || 0.5,
   mode: params.get('mode') === 'white' ? 'white' : 'dark',
-  visible: ORBITALS.map(() => true),
+  visible: hiddenParam(params.get('hide')),
+  preview: null,                 // orbitals shown while hovering an orbital control
   paused: params.get('paused') === '1',
   resMode: ['full', 'half'].includes(params.get('res')) ? params.get('res') : 'auto',
   debugSeed: params.get('debug') === '1',
@@ -77,9 +87,15 @@ const state = {
 // resolution for the new workload, refresh the panel and redraw.
 function selectionChanged() {
   app.expandedShells = defaultExpandedShells(atomsOf(state));
+  if (app.orbPick) state.visible = app.orbModel.mask(app.orbPick, atomsOf(state));   // e.g. a new common core
   if (state.resMode === 'auto') { renderK = 1; slowSince = null; }
   updateElement(app);
   dirty = true;
+}
+
+function hiddenParam(v) {
+  const hidden = new Set((v || '').split(',').filter(Boolean).map(Number));
+  return ORBITALS.map((o, i) => !hidden.has(i));
 }
 
 function syncRadialButtons() {
@@ -179,6 +195,7 @@ const app = {
     if (state.second === el) state.second = null;   // stepping onto the second atom
     state.element = el;
     state.visible = ORBITALS.map(() => true);
+    app.orbPick = null;
     selectionChanged();
   },
   setDensity(d) { state.density = d; syncControls(state); dirty = true; },
@@ -200,15 +217,29 @@ const app = {
   setPaused(p) { state.paused = p; syncControls(state); },
   setDebugSeed(b) { state.debugSeed = b; syncControls(state); dirty = true; },
   setOverlay(b) { state.overlay = b; syncControls(state); dirty = true; },
-  setVisible(i, b) { state.visible[i] = b; updateElement(app); dirty = true; },
-  setVisibleMany(idx, b) { for (const i of idx) state.visible[i] = b; updateElement(app); dirty = true; },
-  showAll() { app.setVisibleMany(ORBITALS.map((o, i) => i), true); },
-  showValence() {
-    const valence = valenceUnion(atomsOf(state));
-    state.visible = ORBITALS.map((o, i) => valence.has(i));
+  // Panel checkboxes: a custom set, so the view's pick is forgotten.
+  setVisible(i, b) { state.visible[i] = b; app.orbPick = null; updateElement(app); dirty = true; },
+  setVisibleMany(idx, b) { for (const i of idx) state.visible[i] = b; app.orbPick = null; updateElement(app); dirty = true; },
+  showAll() { app.setOrbPick(null); },
+  showValence() { app.setOrbPick(app.orbModel.valence(null)); },
+  // Orbital controls on the view (js/orbitalpick.js, js/orbitalui.js): the
+  // pick says what was chosen; state.visible is written from it.
+  orbModel: PICK_MODELS[params.get('orbs')] || PICK_MODELS.config,
+  orbPick: null,
+  setOrbPick(pick) {
+    app.orbPick = pick;
+    state.visible = app.orbModel.mask(pick, atomsOf(state));
+    state.preview = null;
     updateElement(app);
     dirty = true;
   },
+  // Tap (show only key; again: one level up) or, with add, add / remove it.
+  tapOrb(key, add = false) {
+    const m = app.orbModel;
+    app.setOrbPick(add ? m.toggle(app.orbPick, key) : m.tap(app.orbPick, key, atomsOf(state)));
+  },
+  orbValence() { app.setOrbPick(app.orbModel.valence(app.orbPick)); },
+  previewOrbitals(mask) { state.preview = mask; dirty = true; },
   // Periodic-table strip: collapsed shows only the current row. Remembered
   // per viewer; starts collapsed on phones.
   tableCollapsed: loadCollapsed(),
@@ -288,6 +319,7 @@ attachControls(glCanvas, {
   setSpin: s => { state.spin = s; recorder?.refresh(); },
 });
 
+if (params.get('icons') === 'axes') ICON_STYLE.view = 'axes';
 buildUI(app);
 app.tables = tables;
 // Video recording (red dot over the view). While it renders, the live view
@@ -342,6 +374,9 @@ syncControls(state);
 updateElement(app);
 if (params.get('z2')) app.toggleSecond(clampInt(params.get('z2'), 1, ELEMENTS.length, 0));
 if (params.get('record') === '1') recorder.open();
+if (params.get('pick')) {
+  params.get('pick').split(',').forEach((key, i) => app.tapOrb(key, i > 0));
+}
 
 function advance() {
   state.frame++;

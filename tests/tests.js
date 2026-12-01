@@ -3,7 +3,8 @@
 // Results are written into the page; document.title becomes
 // "PASS n/n" or "FAIL k/n" so headless runs can read it.
 
-import { ELEMENTS, ORBITALS, aufbau, hundFill, stepElement } from '../js/elements.js';
+import { ELEMENTS, ORBITALS, aufbau, hundFill, stepElement, nobleCore } from '../js/elements.js';
+import { commonCore, configChips, configModel, shapeModel, shownState } from '../js/orbitalpick.js';
 import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalChroma, orbitalColor, COLOR_SCHEMES, SHELL_COLORS, L_HUE, PALETTE_COLORS } from '../js/orbitals.js';
 import {
   qAxisAngle, qMul, qToMat3, mat3MulVec, viewToAtom, mat3ToGL,
@@ -698,6 +699,77 @@ test('selection: unions over A and B', () => {
   assert(sh.has(1) && sh.has(3) && sh.has(4), [...sh].join());     // H valence 1s, Fe valence 3d + 4s
 });
 
+// ------------------------------------------------------------ orbital picks (view controls)
+const EL = sym => ELEMENTS.find(e => e.symbol === sym);
+const onIdx = mask => mask.flatMap((v, i) => (v ? [i] : []));
+const ids = mask => onIdx(mask).map(i => ORBITALS[i].id).join(' ');
+
+test('orbital pick: noble-gas cores shared by the atoms', () => {
+  const core = atoms => commonCore(atoms.map(EL))?.symbol ?? null;
+  assert(core(['Fe']) === 'Ar' && core(['Fe', 'Kr']) === 'Ar' && core(['Fe', 'Rn']) === 'Ar', 'Fe pairs: [Ar]');
+  assert(core(['Ar', 'Kr']) === 'Ne', `Ar + Kr: ${core(['Ar', 'Kr'])}`);
+  assert(core(['Pd']) === 'Kr' && core(['Rn']) === 'Xe', 'Pd [Kr], Rn [Xe]');
+  assert(core(['H', 'He']) === null && core(['Fe', 'O']) === null && core(['Ne']) === null, 'periods 1-2: none');
+  // the core chip is the shorthand configuration's core, for every element
+  for (const el of ELEMENTS) {
+    const c = el.z > 10 ? nobleCore(el.z, el.subshells) : null;
+    assert(c ? el.configShort.startsWith(`[${c.symbol}] `) : !el.configShort.startsWith('['), `${el.symbol}: ${el.configShort}`);
+  }
+});
+
+test('orbital pick: configuration chips are the union, with counts per atom', () => {
+  const { core, subs } = configChips([EL('Fe'), EL('Kr')]);
+  assert(core.label === '[Ar]' && core.subshells.map(c => c.id).join() === '1s,2s,2p,3s,3p', core.label);
+  assert(JSON.stringify(subs.map(c => [c.id, ...c.counts])) === '[["3d",6,10],["4s",2,2],["4p",0,6]]', JSON.stringify(subs));
+  const h = configChips([EL('H')]);
+  assert(h.core === null && h.subs.map(c => c.id).join() === '1s', 'H: 1s only');
+});
+
+test('orbital pick (config): solo, one level up, add, valence, core', () => {
+  const m = configModel, fe = [EL('Fe')];
+  let p = m.tap(null, '3d', fe);
+  assert(ids(m.mask(p, fe)) === '3dxy 3dyz 3dxz 3dx2-y2 3dz2', ids(m.mask(p, fe)));
+  assert(m.unfolded(p).has('3d') && !m.coreOpen(p, fe), '3d unfolds, core does not');
+  p = m.tap(p, '3dz2', fe);
+  assert(ids(m.mask(p, fe)) === '3dz2', 'one orbital');
+  p = m.tap(p, '3dz2', fe);
+  assert(ids(m.mask(p, fe)) === '3dxy 3dyz 3dxz 3dx2-y2 3dz2', 'again: up to 3d');
+  assert(m.tap(p, '3d', fe) === null, 'again: everything');
+  p = m.toggle(m.tap(null, '3d', fe), '4s');
+  assert(ids(m.mask(p, fe)) === '4s 3dxy 3dyz 3dxz 3dx2-y2 3dz2', `add 4s: ${ids(m.mask(p, fe))}`);
+  assert(m.toggle(m.toggle(null, '4s'), '4s') === null, 'remove the last: everything');
+  const v = valenceUnion(fe);
+  assert(onIdx(m.mask(m.valence(), fe)).join() === [...v].sort((a, b) => a - b).join(), 'valence = valenceUnion');
+  p = m.tap(null, 'core', fe);
+  assert(ids(m.mask(p, fe)) === '1s 2s 2px 2py 2pz 3s 3px 3py 3pz' && m.coreOpen(p, fe), 'core: [Ar], unfolded');
+  p = m.tap(p, '2p', fe);
+  assert(m.coreOpen(p, fe) && m.unfolded(p).has('2p'), '2p keeps the core open');
+  assert([...m.tap(p, '2p', fe).keys].join() === 'core', 'a core subshell steps up to the core');
+  assert(m.tap(m.tap(null, '4s', fe), '4s', fe) === null, 's subshell: up to everything');
+});
+
+test('orbital pick (shape x shell): product of the two selectors', () => {
+  const m = shapeModel, fe = [EL('Fe')];
+  let p = m.tap(null, 'p', fe);
+  assert(ids(m.mask(p, fe)) === '2px 2py 2pz 3px 3py 3pz 4px 4py 4pz 5px 5py 5pz 6px 6py 6pz', 'every p slot');
+  p = m.tap(p, 'n2', fe);
+  assert(ids(m.mask(p, fe)) === '2px 2py 2pz', 'p x shell 2');
+  p = m.tap(p, 'p:x', fe);
+  assert(ids(m.mask(p, fe)) === '2px' && m.unfolded(p).has('p'), 'p_x of shell 2, fan open');
+  p = m.tap(p, 'p:x', fe);
+  assert(ids(m.mask(p, fe)) === '2px 2py 2pz', 'again: up to p');
+  p = m.tap(p, 'p', fe);
+  assert(ids(m.mask(p, fe)) === '2s 2px 2py 2pz', 'again: all shapes of shell 2');
+  assert(m.tap(p, 'n2', fe) === null, 'and shell 2 again: everything');
+  p = m.toggle(m.tap(null, 'n1', fe), 'n2');
+  assert(ids(m.mask(p, fe)) === '1s 2s 2px 2py 2pz', 'shift adds a shell');
+  p = m.tap(m.valence(null), 'd', fe);
+  assert(shownState(onIdx(m.mask(null, fe)), m.mask(p, fe), fe) === 'some', 'partly shown');
+  assert(onIdx(m.mask(p, fe)).filter(i => EL('Fe').occupancy[i] > 0).map(i => ORBITALS[i].id).join(' ') ===
+    '3dxy 3dyz 3dxz 3dx2-y2 3dz2', 'valence x d = Fe 3d');
+  assert(shownState([orbitalIndex('4f' + 'z3')], m.mask(null, fe), fe) === 'empty', 'no 4f in Fe');
+});
+
 test('collapsedRows: full rows for A and B, peeks next to them', () => {
   const rows = [1, 2, 3, 4, 5, 6, 8];
   const show = full => collapsedRows(rows, full).map(r => (r.peek ? `(${r.row})` : String(r.row))).join(' ');
@@ -1372,6 +1444,123 @@ await testAsync('app: Palette menu follows the URL, recolors legend swatches, ca
   const cap = p.contentDocument.getElementById('caption').textContent;
   assert(cap.includes('palette: subshell (s p d f)'), `caption: ${cap}`);
   p.remove();
+});
+
+// ------------------------------------------------------------ orbital controls on the view
+async function loadApp(query, size = 'width:1400px;height:1000px') {
+  const f = document.createElement('iframe');
+  f.style.cssText = `position:absolute;left:-10000px;${size}`;
+  f.src = `../index.html?${query}`;
+  document.body.append(f);
+  const t0 = performance.now();
+  while (!f.contentDocument?.querySelector('#vorbs button[data-key]')) {
+    if (performance.now() - t0 > 60000) throw new Error('app did not load');
+    await new Promise(r => setTimeout(r, 50));
+  }
+  return f;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+await testAsync('app: orbital chips solo, step up, add (shift), keys, panel stays in sync', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const shown = () => app.state.visible.flatMap((v, i) => (v && EL('Fe').occupancy[i] ? [ORBITALS[i].id] : [])).join(' ');
+  assert(q('#vorbs [data-key=core]') && q('#vorbs [data-key="3d"]') && q('#vorbs [data-key="4s"]'), 'Fe: [Ar] 3d 4s');
+  assert(q('#vorbs [data-act=all]').getAttribute('aria-pressed') === 'true', 'All pressed at start');
+  q('#vorbs [data-key="3d"]').click();
+  assert(shown() === '3dxy 3dyz 3dxz 3dx2-y2 3dz2', `3d: ${shown()}`);
+  assert(!q('#vorbs [data-fan="3d"]').hidden && q('#vorbs [data-key="3d"]').getAttribute('aria-pressed') === 'true', 'fan open, pressed');
+  assert(q('#vorbs [data-key="4s"]').dataset.shown === 'none' && q('#vorbs [data-key=valence]').dataset.shown === 'some', 'states');
+  assert(q('#vorbs [data-key="3dz2"]').title.length > 0 && !q('#vorbs [data-key="3dz2"]').disabled, 'z2 enabled');
+  q('#vorbs [data-key="3d"]').click();
+  assert(app.orbPick === null && q('#vorbs [data-fan="3d"]').hidden, 'again: all, fan closed');
+  q('#vorbs [data-key="3d"]').click();
+  q('#vorbs [data-key="4s"]').dispatchEvent(new f.contentWindow.MouseEvent('click', { bubbles: true, shiftKey: true }));
+  assert(shown() === '4s 3dxy 3dyz 3dxz 3dx2-y2 3dz2', `shift adds 4s: ${shown()}`);
+  // the panel legend follows: 3p unchecked, 3d checked
+  const legendChecked = () => [...q('#legend tbody').querySelectorAll('tr.sub')]
+    .filter(tr => tr.querySelector('input').checked).map(tr => tr.querySelector('.orb-label').textContent.replace(/[▸▾\s]/g, '')).join();
+  assert(legendChecked() === '3d,4s', `legend: ${legendChecked()}`);
+  const key = k => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: k }));
+  key('a');
+  assert(app.orbPick === null && app.state.visible.every(Boolean), 'a: all');
+  key('v');
+  assert(q('#vorbs [data-key=valence]').getAttribute('aria-pressed') === 'true' && shown() === '4s 3dxy 3dyz 3dxz 3dx2-y2 3dz2', 'v: valence');
+  // a panel checkbox makes a custom set: the pick is forgotten
+  q('#legend tbody tr.sub input:not(:checked):not(:disabled)').click();
+  assert(app.orbPick === null && q('#vorbs [data-key=valence]').getAttribute('aria-pressed') === 'false', 'panel: custom');
+  f.remove();
+});
+
+await testAsync('app: hovering previews without changing what is shown; holding unfolds', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  const W = f.contentWindow;
+  const over = (el, type) => el.dispatchEvent(new W.PointerEvent(type, { bubbles: true, pointerType: 'mouse' }));
+  over(q('#vorbs [data-key="3d"]'), 'pointerover');
+  await sleep(300);
+  assert(app.state.preview && app.state.preview.filter(Boolean).length === 5, 'preview: 3d');
+  assert(app.state.visible.every(Boolean) && app.orbPick === null, 'nothing changed');
+  await sleep(500);
+  assert(!q('#vorbs [data-fan="3d"]').hidden, 'held: fan open');
+  over(q('#vorbs [data-key="3d"]'), 'pointerout');
+  await sleep(500);
+  assert(app.state.preview === null && q('#vorbs [data-fan="3d"]').hidden, 'left: no preview, fan folded');
+  f.remove();
+});
+
+await testAsync('app: compare shows the union of chips with counts for both atoms', async () => {
+  const f = await loadApp('z=26&z2=36&paused=1&spin=0');
+  const q = sel => f.contentDocument.querySelector(sel);
+  assert(q('#vorbs [data-key="4p"]').textContent.startsWith('4p–|6') && q('#vorbs [data-key="3d"]').textContent.startsWith('3d6|10'),
+    `${q('#vorbs [data-key="4p"]').textContent} ${q('#vorbs [data-key="3d"]').textContent}`);
+  q('#vorbs [data-key="3d"]').click();
+  const pips = q('#vorbs [data-key="3dz2"] .vo-pips').innerHTML;
+  assert(pips === '↑<br>↑↓', `z2 pips Fe / Kr: ${pips}`);
+  f.remove();
+});
+
+await testAsync('app: shape layout: shells and shapes, empty ones disabled', async () => {
+  const f = await loadApp('z=46&paused=1&spin=0&orbs=shape');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
+  assert(q('#vorbs [data-key=n5]').disabled && q('#vorbs [data-key=f]').disabled, 'Pd: shell 5 and f empty');
+  q('#vorbs [data-key=d]').click();
+  q('#vorbs [data-key=n4]').click();
+  const on = app.state.visible.flatMap((v, i) => (v ? [ORBITALS[i].id] : [])).join(' ');
+  assert(on === '4dxy 4dyz 4dxz 4dx2-y2 4dz2', on);
+  f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { code: 'Digit4', key: '4' }));
+  assert(app.orbPick.shells === null, '4 again: all shells');
+  f.remove();
+});
+
+await testAsync('GPU: picking 3d on the view draws the same frame as hiding everything else', async () => {
+  const hide = ORBITALS.flatMap((o, i) => (o.subshell === '3d' ? [] : [i])).join(',');
+  const base = 'z=26&debug=1&paused=1&spin=0&res=full';
+  const size = 'width:600px;height:500px';
+  const a = await loadApp(`${base}&pick=3d`, size), b = await loadApp(`${base}&hide=${hide}`, size);
+  const pixels = f => {
+    const gl = f.contentDocument.getElementById('gl');
+    const c = document.createElement('canvas');
+    c.width = gl.width; c.height = gl.height;
+    const g = c.getContext('2d');
+    g.drawImage(gl, 0, 0);
+    return g.getImageData(0, 0, c.width, c.height).data;
+  };
+  const litCount = px => { let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 0) n++; return n; };
+  // Wait until both have drawn their (paused, seed = frame) frame.
+  let pa, pb;
+  for (let t0 = performance.now(); ; await sleep(100)) {
+    pa = pixels(a); pb = pixels(b);
+    if (litCount(pa) > 1000 && litCount(pb) > 1000) break;
+    if (performance.now() - t0 > 30000) throw new Error(`no frame drawn (${litCount(pa)}, ${litCount(pb)} lit pixels)`);
+  }
+  assert(pa.length === pb.length, 'same size');
+  let diff = 0;
+  for (let i = 0; i < pa.length; i += 4) {
+    if (pa[i] !== pb[i] || pa[i + 1] !== pb[i + 1] || pa[i + 2] !== pb[i + 2]) diff++;
+  }
+  assert(diff === 0, `${diff} pixels differ`);
+  a.remove(); b.remove();
 });
 
 // ------------------------------------------------------------ report

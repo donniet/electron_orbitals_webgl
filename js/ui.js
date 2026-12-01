@@ -6,6 +6,8 @@ import { SUBSHELLS, orbitalsOf, orbitalColor, L_HUE, SHELL_COLORS, PALETTE_COLOR
 import { atomsOf, occupiedAny, maxPeriod, collapsedRows, tableRow } from './selection.js';
 import { qToMat3, meanR2, hslCss } from './math.js';
 import { categoryClass, drawElementTile, renderTileCanvas, TILE_W } from './tile.js';
+import { onLongPress } from './press.js';
+import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 
 const BOHR_PM = 52.9177;
 export const CAPACITY = { 0: 2, 1: 6, 2: 10, 3: 14 };
@@ -120,6 +122,7 @@ export function buildUI(app) {
     r.addEventListener('change', () => r.checked && app.setResMode(r.value));
   }
   buildViewControls(app);
+  buildOrbitalControls(app);
   $('#pause').addEventListener('click', () => app.setPaused(!app.state.paused));
   $('#step').addEventListener('click', () => app.step());
   $('#debug-seed').addEventListener('change', e => app.setDebugSeed(e.target.checked));
@@ -153,6 +156,11 @@ export function buildUI(app) {
       const next = app.state.streaks ? false : 'local';
       if (next && app.state.color !== 'nearest') app.setColor('nearest');
       app.setStreaks(next);
+    }
+    else if (e.key === 'v') app.orbValence();
+    else if (e.key === 'a') app.setOrbPick(null);
+    else if (/^Digit[1-6]$/.test(e.code) && $(`#vorbs [data-key=n${e.code[5]}]`)?.disabled === false) {
+      app.tapOrb(`n${e.code[5]}`, e.shiftKey);       // shape layout: shells (shift adds)
     }
     else if (e.key === 'Escape') { if (app.pickingSecond) app.togglePicking(); else app.clearSecond(); }
   });
@@ -254,24 +262,6 @@ function syncViewControls(state) {
   $('#v-step').title = state.paused ? 'Step: draw one new frame' : 'Step: draw one new frame (pause first)';
 }
 
-// Long-press (touch: the equivalent of shift-click). Fires after `ms` unless
-// the pointer lifts or moves > 10 px first; the click that follows is
-// swallowed by the cell's click handler, and the browser's long-press menu
-// is suppressed.
-function onLongPress(el, fn, ms = 500) {
-  let timer = null, x0 = 0, y0 = 0;
-  const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
-  el.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
-    delete el.dataset.longpressed;
-    x0 = e.clientX; y0 = e.clientY;
-    timer = setTimeout(() => { timer = null; el.dataset.longpressed = '1'; fn(); }, ms);
-  });
-  el.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) cancel(); });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, cancel);
-  el.addEventListener('contextmenu', e => e.preventDefault());
-}
-
 // Exposure slider is logarithmic: value in [0, 100] -> density in [0.01, 3].
 export function sliderToDensity(v) { return 0.01 * Math.pow(300, v / 100); }
 export function densityToSlider(d) { return 100 * Math.log(d / 0.01) / Math.log(300); }
@@ -362,6 +352,7 @@ export function updateElement(app) {
   renderCard(app, A, B);
   renderLegend(app, atoms);
   renderNotes(atoms);
+  syncOrbitalControls(app);
 }
 
 // ------------------------------------------------------------ element card
