@@ -24,11 +24,9 @@
 //   ?orbs=shape   orbital controls on the view: config (default) | shape
 //                 (prototype layouts; see js/orbitalpick.js)
 //   ?pick=3d      pick on the view at start (keys, comma-separated: the first
-//                 is tapped, the rest added); ?unfold=3d opens an axis fan
-//                 as holding the hover does (for screenshots)
+//                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
+//                 a fan or menu as holding the hover does (for screenshots)
 //   ?icons=start  orbital icons drawn from the start view (default: down z)
-//   ?orbpos=edge  orbital controls at the right edge, centred (default: the
-//                 bottom-right corner, the scale bar moving above the gizmo)
 
 import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';

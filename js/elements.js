@@ -63,7 +63,7 @@ export function electronConfig(subshellOcc) {
 const AR = { '1s': 2, '2s': 2, '2p': 6, '3s': 2, '3p': 6 };
 const KR = { ...AR, '3d': 10, '4s': 2, '4p': 6 };
 const XE = { ...KR, '4d': 10, '5s': 2, '5p': 6 };
-const NOBLE_CORES = [
+export const NOBLE_CORES = [
   ['Xe', 54, XE],
   ['Kr', 36, KR],
   ['Ar', 18, AR],

@@ -210,24 +210,33 @@ body.mode-white {
 }
 .vtog:not([data-auto]) .v-badge { display: none; }
 
-/* Orbital controls (#vorbs, js/orbitalui.js): the view's right edge, centred
-   on the view (--view-mid, set from JS). Chips and axis fans are drawn like
-   the toggles: no box, a halo; pressed is a solid disc / pill. Shown items
-   are plain, hidden ones faded, partly shown ones carry a half-dot badge. */
+/* Orbital controls (#vorbs, js/orbitalui.js): the view's bottom-right
+   corner, on the bar's baseline; the configuration reads as a line
+   ([Ar] 3d⁶ 4s²), wrapping upward. Core menus and axis fans open in a stack
+   above it (.vo-pop), so nothing under the pointer moves. Chips are drawn
+   like the toggles: no box, a halo; pressed is a solid disc. Hidden items
+   are dashed, partly shown ones carry a half-dot badge. The scale bar moves
+   above the axes gizmo (drawn by the overlay). */
 .vorbs {
-  position: absolute; right: 8px; top: var(--view-mid, 50%); transform: translateY(-50%); z-index: 1;
+  position: absolute; right: 12px; bottom: 12px; z-index: 1; max-width: calc(36% - 20px);
   display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
   color: var(--ov-fg); font-size: 13px; pointer-events: none;
 }
+.vorbs ~ .vbar { right: calc(36% + 8px); }
 .vorbs button { pointer-events: auto; }
 #view.rendering ~ .vorbs { display: none; }
 .vo-presets { display: flex; gap: 2px; }
-.vo-list, .vo-sub, .vo-group, .vo-shapes { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.vo-sub { margin-right: 14px; }
-.vo-sub[hidden], .vo-fan[hidden] { display: none; }
-.vo-row { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
-.vo-cols { display: flex; align-items: center; gap: 8px; }
-.vo-shells { display: flex; flex-direction: column; gap: 2px; }
+.vo-list, .vo-menu, .vo-shapes, .vo-shells, .vo-fan {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px;
+}
+.vo-cols { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.vo-pop {
+  position: absolute; bottom: 100%; right: 0; width: max-content; max-width: 60vw;
+  display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 4px; padding-bottom: 4px;
+}
+.vo-menu[hidden], .vo-fan[hidden] { display: none; }
+/* A menu row: a thin rule under it ties it to the chips below. */
+.vo-menu { padding-bottom: 3px; border-bottom: 1px solid color-mix(in srgb, var(--ov-fg) 35%, transparent); }
 .vchip, .vo-txt, .vaxis {
   position: relative; border: 0; background: transparent; color: var(--ov-fg); font: inherit; cursor: pointer;
 }
@@ -244,7 +253,6 @@ body.mode-white {
   text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo), 0 0 9px var(--ov-halo);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.vo-fan { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); display: flex; gap: 2px; padding-right: 4px; }
 .vaxis {
   min-width: 40px; padding: 3px 3px 2px; border-radius: 10px;
   display: flex; flex-direction: column; align-items: center; gap: 1px;
@@ -258,7 +266,7 @@ body.mode-white {
   background: var(--ov-fg); color: var(--ov-bg);
   box-shadow: 0 0 0 2px var(--ov-halo), 0 0 8px var(--ov-halo);
 }
-.vorbs [aria-pressed=true] :is(.v-ico, .v-lobe, .vo-cnt, .vo-pips),
+.vorbs [aria-pressed=true] :is(.v-lobe, .vo-cnt, .vo-pips),
 .vo-txt[aria-pressed=true] { filter: none; text-shadow: none; }
 /* Pressed: the name keeps a halo, in the disc's color, over the outline. */
 .vorbs [aria-pressed=true] .v-lobe-label { stroke: var(--ov-fg); stroke-width: 2.2; }
@@ -275,25 +283,7 @@ body.mode-white {
   box-shadow: 0 0 0 1px var(--ov-halo);
 }
 .vorbs button:disabled { opacity: 0.35; cursor: not-allowed; }
-/* Corner placement (default; ?orbpos=edge for the right edge): bottom-right,
-   on the bar's baseline, laid out like the phone strip: the configuration
-   reads as a line ([Ar] 3d⁶ 4s²; the core unfolds in place into the full
-   configuration), wrapping upward. Fans open above the whole block. The
-   scale bar moves above the axes gizmo (drawn by the overlay). */
-@container (min-width: 620px) {
-  .vorbs.pos-corner {
-    top: auto; bottom: 12px; right: 12px; transform: none; max-width: calc(36% - 20px);
-    align-items: flex-end;
-  }
-  .pos-corner :is(.vo-list, .vo-group, .vo-sub, .vo-shapes, .vo-shells) {
-    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end;
-  }
-  .pos-corner .vo-cols { flex-direction: column; align-items: flex-end; }
-  .pos-corner .vo-sub { margin-right: 0; }
-  .pos-corner .vo-row { position: static; }
-  .pos-corner .vo-fan { top: auto; bottom: 100%; right: 0; transform: none; padding: 0 0 4px; }
-  .vorbs.pos-corner ~ .vbar { right: calc(36% + 8px); }
-}
+.vorbs button:focus-visible { outline: 2px solid var(--ov-fg); outline-offset: 2px; }
 /* Lobe icons (orbicons.js lobeIcon): the lobes' outline with the name set
    inside on a halo. Hidden: dashed outline, no fill (STYLE.md). */
 .v-lobe { flex: none; overflow: visible; filter: drop-shadow(0 0 1px var(--ov-halo)) drop-shadow(0 0 3px var(--ov-halo)); }
@@ -302,13 +292,6 @@ body.mode-white {
   fill: currentColor; stroke: var(--ov-halo); stroke-width: 1.6; paint-order: stroke;
   font-family: system-ui, sans-serif; font-weight: 700;
 }
-/* Too tall for the view (heavy atoms, the core unfolded): denser rows. */
-.vorbs.dense { gap: 2px; }
-.vorbs.dense :is(.vo-list, .vo-sub, .vo-group, .vo-row) { gap: 0; }
-.vorbs.dense .vchip { height: 36px; padding: 1px; }
-.vorbs.dense .vo-txt { height: 26px; }
-.vorbs button:focus-visible { outline: 2px solid var(--ov-fg); outline-offset: 2px; }
-
 /* Mid-width stages: shorter sliders keep the bar on one line. */
 @container (max-width: 1159px) { .vslider { width: 130px; } }
 /* Narrow stage (phones): the bar no longer fits beside the gizmo and scale
@@ -319,15 +302,17 @@ body.mode-white {
     flex-wrap: wrap; gap: 2px 20px;
   }
   .vslider { width: 140px; }
-  /* Orbital controls: a wrapped row in the strip; fans open in line. */
+  /* Orbital controls: a strip below the view; the stack of menus and fans
+     opens over the bottom of the view (so the view never resizes). */
   .vorbs {
-    position: static; transform: none; padding: 2px 10px 0; background: var(--ov-bg);
-    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
+    position: relative; right: auto; bottom: auto; max-width: none; padding: 2px 10px 0;
+    background: var(--ov-bg); flex-direction: row; flex-wrap: wrap; align-items: center;
   }
-  .vo-list, .vo-group, .vo-sub, .vo-shapes, .vo-shells { flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .vo-cols { flex-direction: column; align-items: flex-start; }
-  .vo-sub { margin-right: 0; }
-  .vo-fan { position: static; transform: none; order: 2; }
+  .vorbs ~ .vbar { right: auto; }
+  .vo-list, .vo-shapes, .vo-shells { justify-content: flex-start; }
+  .vo-cols { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .vo-pop { left: 10px; right: auto; max-width: calc(100% - 20px); align-items: flex-start; }
+  .vo-menu, .vo-fan { justify-content: flex-start; }
 }
 
 /* Recording controls: take the periodic-table strip's place, at the height

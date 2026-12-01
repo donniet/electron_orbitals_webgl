@@ -718,18 +718,22 @@ test('orbital pick: noble-gas cores shared by the atoms', () => {
 });
 
 test('orbital pick: configuration chips are the union, with counts per atom', () => {
-  const { core, subs } = configChips([EL('Fe'), EL('Kr')]);
-  assert(core.label === '[Ar]' && core.subshells.map(c => c.id).join() === '1s,2s,2p,3s,3p', core.label);
+  const { cores, subs } = configChips([EL('Fe'), EL('Kr')]);
+  // [Ar] is a menu of [Ne] 3s 3p; [Ne] of [He] 2s 2p; [He] of 1s.
+  const menus = cores.map(c => `${c.label}:${c.inner ?? ''}:${c.own.map(x => x.id).join(' ')}`).join(' / ');
+  assert(menus === '[Ar]:Ne:3s 3p / [Ne]:He:2s 2p / [He]::1s', menus);
   assert(JSON.stringify(subs.map(c => [c.id, ...c.counts])) === '[["3d",6,10],["4s",2,2],["4p",0,6]]', JSON.stringify(subs));
+  const rn = configChips([EL('Rn')]);
+  assert(rn.cores[0].own.map(x => x.id).join() === '4d,5s,5p' && rn.cores[0].inner === 'Kr', 'Rn: [Xe] = [Kr] 4d 5s 5p');
   const h = configChips([EL('H')]);
-  assert(h.core === null && h.subs.map(c => c.id).join() === '1s', 'H: 1s only');
+  assert(h.cores.length === 0 && h.subs.map(c => c.id).join() === '1s', 'H: 1s only');
 });
 
 test('orbital pick (config): solo, one level up, add, valence, core', () => {
   const m = configModel, fe = [EL('Fe')];
   let p = m.tap(null, '3d', fe);
   assert(ids(m.mask(p, fe)) === '3dxy 3dyz 3dxz 3dx2-y2 3dz2', ids(m.mask(p, fe)));
-  assert(m.unfolded(p).has('3d') && !m.coreOpen(p, fe), '3d unfolds, core does not');
+  assert(m.opens(p, fe).fans.has('3d') && m.opens(p, fe).menus.size === 0, '3d fans out, no menu');
   p = m.tap(p, '3dz2', fe);
   assert(ids(m.mask(p, fe)) === '3dz2', 'one orbital');
   p = m.tap(p, '3dz2', fe);
@@ -740,11 +744,16 @@ test('orbital pick (config): solo, one level up, add, valence, core', () => {
   assert(m.toggle(m.toggle(null, '4s'), '4s') === null, 'remove the last: everything');
   const v = valenceUnion(fe);
   assert(onIdx(m.mask(m.valence(), fe)).join() === [...v].sort((a, b) => a - b).join(), 'valence = valenceUnion');
-  p = m.tap(null, 'core', fe);
-  assert(ids(m.mask(p, fe)) === '1s 2s 2px 2py 2pz 3s 3px 3py 3pz' && m.coreOpen(p, fe), 'core: [Ar], unfolded');
+  p = m.tap(null, 'core:Ar', fe);
+  assert(ids(m.mask(p, fe)) === '1s 2s 2px 2py 2pz 3s 3px 3py 3pz', 'core: [Ar]');
+  assert([...m.opens(p, fe).menus].join() === 'Ar', '[Ar] opens its menu only');
   p = m.tap(p, '2p', fe);
-  assert(m.coreOpen(p, fe) && m.unfolded(p).has('2p'), '2p keeps the core open');
-  assert([...m.tap(p, '2p', fe).keys].join() === 'core', 'a core subshell steps up to the core');
+  assert([...m.opens(p, fe).menus].join() === 'Ar,Ne' && m.opens(p, fe).fans.has('2p'), '2p: menus [Ar] and [Ne], its fan');
+  p = m.tap(p, '2p', fe);
+  assert([...p.keys].join() === 'core:Ne', 'up from 2p: the core whose menu holds it');
+  p = m.tap(p, 'core:Ne', fe);
+  assert([...p.keys].join() === 'core:Ar', 'up from [Ne]: [Ar]');
+  assert(m.tap(p, 'core:Ar', fe) === null, 'up from the outer core: everything');
   assert(m.tap(m.tap(null, '4s', fe), '4s', fe) === null, 's subshell: up to everything');
 });
 
@@ -755,7 +764,7 @@ test('orbital pick (shape x shell): product of the two selectors', () => {
   p = m.tap(p, 'n2', fe);
   assert(ids(m.mask(p, fe)) === '2px 2py 2pz', 'p x shell 2');
   p = m.tap(p, 'p:x', fe);
-  assert(ids(m.mask(p, fe)) === '2px' && m.unfolded(p).has('p'), 'p_x of shell 2, fan open');
+  assert(ids(m.mask(p, fe)) === '2px' && m.opens(p).fans.has('p'), 'p_x of shell 2, fan open');
   p = m.tap(p, 'p:x', fe);
   assert(ids(m.mask(p, fe)) === '2px 2py 2pz', 'again: up to p');
   p = m.tap(p, 'p', fe);
@@ -1465,7 +1474,7 @@ await testAsync('app: orbital chips solo, step up, add (shift), keys, panel stay
   const f = await loadApp('z=26&paused=1&spin=0');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
   const shown = () => app.state.visible.flatMap((v, i) => (v && EL('Fe').occupancy[i] ? [ORBITALS[i].id] : [])).join(' ');
-  assert(q('#vorbs [data-key=core]') && q('#vorbs [data-key="3d"]') && q('#vorbs [data-key="4s"]'), 'Fe: [Ar] 3d 4s');
+  assert(q('#vorbs .vo-list').textContent === '[Ar]3d64s2', `Fe: ${q('#vorbs .vo-list').textContent}`);
   assert(q('#vorbs [data-act=all]').getAttribute('aria-pressed') === 'true', 'All pressed at start');
   q('#vorbs [data-key="3d"]').click();
   assert(shown() === '3dxy 3dyz 3dxz 3dx2-y2 3dz2', `3d: ${shown()}`);
@@ -1506,6 +1515,19 @@ await testAsync('app: hovering previews without changing what is shown; holding 
   over(q('#vorbs [data-key="3d"]'), 'pointerout');
   await sleep(500);
   assert(app.state.preview === null && q('#vorbs [data-fan="3d"]').hidden, 'left: no preview, fan folded');
+  // Holding on a core opens its menu above; the core's chip does not move.
+  const ar = q('#vorbs .vo-list [data-key="core:Ar"]');
+  const before = ar.getBoundingClientRect();
+  over(ar, 'pointerover');
+  await sleep(800);
+  const after = ar.getBoundingClientRect();
+  assert(!q('#vorbs [data-menu=Ar]').hidden && q('#vorbs [data-menu=Ne]').hidden, '[Ar] menu open');
+  assert(before.x === after.x && before.y === after.y, `the chip stays: ${before.x},${before.y} -> ${after.x},${after.y}`);
+  // ...and its [Ne] opens the next menu above, keeping [Ar]'s open.
+  over(ar, 'pointerout');
+  over(q('#vorbs [data-menu=Ar] [data-key="core:Ne"]'), 'pointerover');
+  await sleep(800);
+  assert(!q('#vorbs [data-menu=Ar]').hidden && !q('#vorbs [data-menu=Ne]').hidden, '[Ne] menu above [Ar]');
   f.remove();
 });
 
