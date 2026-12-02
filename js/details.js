@@ -7,8 +7,8 @@
 
 import { createRadialPlot, radialMode } from './radial.js';
 import { paneK, chartTop, topRightPane } from './overlaylayout.js';
+import { $ } from './dom.js';
 
-const $ = sel => document.querySelector(sel);
 let plot = null;
 
 export function buildDetails(app) {

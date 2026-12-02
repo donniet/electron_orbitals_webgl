@@ -5,21 +5,20 @@
 // Clementi & Raimondi 1963 / Clementi, Raimondi & Reinhardt 1967 effective
 // nuclear charges). Orbitals are hydrogen-like with these Z_eff, in a fixed
 // orientation in the atom frame. Within a p, d or f subshell orbitals fill
-// by Hund's rule in a fixed order (p: x, y, z; d: xy, yz, xz, x²−y², z²;
-// f: z³, xz², yz², xyz, z(x²−y²), x(x²−3y²), y(3x²−y²)): singly, then paired.
+// by Hund's rule in a fixed order (HUND_ORDER in orbitals.js): singly, then
+// paired.
 //
 // Elements whose ground state needs a Z_eff the tables don't have are kept
 // (so Z indexes stay simple) but marked `supported: false`; the UI greys
 // them out.
 
-import { ORBITALS, SUBSHELLS, AUFBAU, orbitalsOf } from './orbitals.js';
+import { ORBITALS, SUBSHELLS, AUFBAU, CAPACITY, orbitalsOf } from './orbitals.js';
 
 export { ORBITALS } from './orbitals.js';
 
 // Highest Z enabled in the app (the JSON may contain more).
 export const MAX_Z = 86;
 
-const CAPACITY = { 0: 2, 1: 6, 2: 10, 3: 14 };
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 const sup = n => String(n).split('').map(c => SUP[+c]).join('');
 

@@ -53,7 +53,7 @@ export function collapsedRows(allRows, fullRows) {
     .map(([row, peek], i) => ({ row, peek, gridRow: i + 1 }));
 }
 
-/** Periodic-table row of an element (the f-block has its own row, 8). */
+/** Periodic-table row of an element (the f-block has its own row, 8; row 7 is a gap). */
 export function tableRow(el) {
   return el.group == null ? 8 : el.period;
 }

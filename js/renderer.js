@@ -6,7 +6,7 @@ import { VERT, FRAG, STREAK_FRAG, SHADER_DEFINES, STREAK_DEFINES, STREAK_R } fro
 import { ORBITALS, NUM_ORBITALS, angularCoefs, orbitalColor, radialPolyRef, NEAREST_ONLY_SCHEMES,
   PALETTE_COLORS } from './orbitals.js';
 import { ELEMENTS } from './elements.js';
-import { viewToAtom, mat3ToGL, momentLookup, columnRef, angularMax2 } from './math.js';
+import { viewToAtom, mat3ToGL, momentLookup, columnRef, angularMax2, BOHR_PM } from './math.js';
 
 // Momentum streaks (prototype): streak half-length per unit of projected
 // scaled momentum q = p / kappa (render-buffer pixels); <q^2> = 1.
@@ -122,7 +122,6 @@ export function orbitalGains(tables, element, density, viewArea, equalize) {
 }
 
 // ------------------------------------------------------------ view
-const BOHR_PM = 52.9177;
 
 // The view is sized to the element's Rahm atomic radius (free-atom density
 // 0.001 e/bohr^3, in elements.json): that ring fills VIEW_FILL of the

@@ -16,28 +16,16 @@
 // The controls keep no state: what is shown is state.visible, what was
 // picked is app.orbPick. Only what the hover opened lives here.
 
-import { ORBITALS, SUBSHELL, orbitalsOf } from './orbitals.js';
+import { ORBITALS, SUBSHELL, HUND_ORDER, orbitalsOf } from './orbitals.js';
 import { atomsOf } from './selection.js';
 import { configChips, configModel, shownState } from './orbitalpick.js';
 import { NOBLE_CORES } from './elements.js';
 import { lobeIcon, axisLabel, FAMILY_SHAPE } from './orbicons.js';
-import { onLongPress } from './press.js';
+import { onLongPress, hoverPreview } from './press.js';
+import { $, h } from './dom.js';
 
-const PREVIEW_MS = 150, UNPREVIEW_MS = 120, UNFOLD_MS = 600, FOLD_MS = 400;
-const HUND = { 1: 'x, y, z', 2: 'xy, yz, xz, x²−y², z²', 3: 'z³, xz², yz², xyz, z(x²−y²), x(x²−3y²), y(3x²−y²)' };
+const UNFOLD_MS = 600, FOLD_MS = 400;
 
-const $ = sel => document.querySelector(sel);
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null) continue;
-    if (k === 'class') el.className = v;
-    else if (k === 'html') el.innerHTML = v;
-    else el.setAttribute(k, v);
-  }
-  for (const c of children) el.append(c);
-  return el;
-}
 const plain = html => html.replace(/<sup>(.*?)<\/sup>/g, '$1').replace(/<sub>(.*?)<\/sub>/g, '_$1');
 
 let built = '';             // what the DOM was built for (the atoms)
@@ -47,8 +35,7 @@ export function buildOrbitalControls(app) {
   const root = $('#vorbs');
   hoverOpen = new URLSearchParams(location.search).get('unfold');
 
-  let hovered = null, previewing = false;
-  let previewTimer = null, unpreviewTimer = null, holdTimer = null, foldTimer = null;
+  let holdTimer = null, foldTimer = null;
   const atoms = () => atomsOf(app.state);
   // What a click on this button would show.
   const previewMask = btn => {
@@ -57,35 +44,30 @@ export function buildOrbitalControls(app) {
     return m.mask(m.tap(app.orbPick, btn.dataset.key, atoms()), atoms());
   };
 
+  // Hovering a button previews what a click would show; holding the hover
+  // on a core or subshell opens its menu or axes.
   root.addEventListener('pointerover', e => {
-    if (e.pointerType !== 'mouse') return;
-    if (foldTimer) { clearTimeout(foldTimer); foldTimer = null; }     // back over the controls
-    const btn = e.target.closest('button');
-    if (!btn || btn === hovered || btn.disabled) return;
-    hovered = btn;
-    clearTimeout(previewTimer); clearTimeout(unpreviewTimer); clearTimeout(holdTimer);
-    const show = () => { if (hovered === btn) { previewing = true; app.previewOrbitals(previewMask(btn)); } };
-    if (previewing) show(); else previewTimer = setTimeout(show, PREVIEW_MS);   // scrubbing: no wait
-    const unfold = btn.dataset.unfold;
-    if (unfold && unfold !== hoverOpen) {
-      holdTimer = setTimeout(() => {
-        if (hovered !== btn) return;
-        hoverOpen = unfold;
-        syncOrbitalControls(app);
-      }, UNFOLD_MS);
-    }
+    if (e.pointerType === 'mouse' && foldTimer) { clearTimeout(foldTimer); foldTimer = null; }   // back over the controls
+  });
+  const preview = hoverPreview(root, 'button', {
+    show: btn => app.previewOrbitals(previewMask(btn)),
+    clear: () => app.previewOrbitals(null),
+    onEnter: btn => {
+      clearTimeout(holdTimer);
+      const unfold = btn.dataset.unfold;
+      if (unfold && unfold !== hoverOpen) {
+        holdTimer = setTimeout(() => {
+          if (preview.hovered !== btn) return;
+          hoverOpen = unfold;
+          syncOrbitalControls(app);
+        }, UNFOLD_MS);
+      }
+    },
+    onLeave: () => clearTimeout(holdTimer),
   });
   root.addEventListener('pointerout', e => {
     if (e.pointerType !== 'mouse') return;
     const to = e.relatedTarget;
-    const btn = e.target.closest('button');
-    if (btn && btn === hovered && !(to && btn.contains(to))) {
-      hovered = null;
-      clearTimeout(previewTimer); clearTimeout(holdTimer);
-      unpreviewTimer = setTimeout(() => {
-        if (!hovered) { previewing = false; app.previewOrbitals(null); }
-      }, UNPREVIEW_MS);
-    }
     // Leaving the controls (gaps between buttons count as leaving, but the
     // next button cancels this in time): what the hover opened closes.
     if (hoverOpen && !(to && to.closest?.('button') && root.contains(to)) && !foldTimer) {
@@ -96,8 +78,7 @@ export function buildOrbitalControls(app) {
     const btn = e.target.closest('button');
     if (!btn || btn.disabled) return;
     if (btn.dataset.longpressed) { delete btn.dataset.longpressed; return; }   // handled on press
-    previewing = false;
-    clearTimeout(previewTimer);
+    preview.cancel();
     if (btn.dataset.act === 'all') app.setOrbPick(null);
     else app.tapOrb(btn.dataset.key, e.shiftKey);
   });
@@ -223,7 +204,7 @@ function tooltip(key, st, pressed, atoms, names) {
   const name = sub ? key : plain(o.label);
   if (st === 'empty') {
     return `${name}: empty in ${names}. A partly filled subshell fills one electron per orbital, ` +
-      `in a fixed order (Hund's rule): ${HUND[l]}.`;
+      `in a fixed order (Hund's rule): ${HUND_ORDER[l]}.`;
   }
   const unfolds = sub && l > 0;
   return `${name}: ${SHOWN[st]}. Click to show only ${name}${unfolds ? ' and unfold its orbitals' : ''}.` +

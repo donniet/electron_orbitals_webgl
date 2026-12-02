@@ -7,8 +7,9 @@
 import { COLOR_SCHEMES, NEAREST_ONLY_SCHEMES } from './orbitals.js';
 import { paletteIcon } from './paletteicons.js';
 import { createPopover } from './popover.js';
+import { hoverPreview } from './press.js';
+import { $, h } from './dom.js';
 
-const PREVIEW_MS = 150, UNPREVIEW_MS = 120;
 const NAME = {
   shape: 'Shape', gray: 'Gray', subshell: 'Subshell', shell: 'Shell', valence: 'Valence',
   phase: 'Phase', momentum: 'Momentum',
@@ -24,48 +25,27 @@ const WHAT = {
 };
 const NEAREST_NOTE = 'It colors the nearest detection, so it needs X-ray off.';
 
-const $ = sel => document.querySelector(sel);
 let shownIcon = '';
 
 export function buildPaletteControl(app) {
   const btn = $('#v-palette'), pop = $('#v-palpop'), wrap = btn.parentElement;
   for (const s of COLOR_SCHEMES) {
-    const b = document.createElement('button');
-    b.className = 'vpal';
-    b.dataset.scheme = s;
-    b.setAttribute('aria-pressed', 'false');
-    const label = document.createElement('span');
-    label.textContent = NAME[s];
-    b.append(paletteIcon(s, 30), label);
-    pop.append(b);
+    pop.append(h('button', { class: 'vpal', 'data-scheme': s, 'aria-pressed': 'false' },
+      paletteIcon(s, 30), h('span', {}, NAME[s])));
   }
-  let hovered = null, previewing = false, previewTimer = null, unpreviewTimer = null;
+  const preview = hoverPreview(pop, '.vpal', {
+    show: b => app.previewScheme(b.dataset.scheme),
+    clear: () => app.previewScheme(null),
+  });
   const popover = createPopover({
     wrap, btn, pop,
-    onClose() { clearTimeout(previewTimer); previewing = false; hovered = null; app.previewScheme(null); },
+    onClose() { preview.reset(); app.previewScheme(null); },
   });
   pop.addEventListener('click', e => {
     const b = e.target.closest('.vpal');
     if (!b) return;
     app.setScheme(b.dataset.scheme);
     popover.close();
-  });
-  pop.addEventListener('pointerover', e => {
-    if (e.pointerType !== 'mouse') return;
-    const b = e.target.closest('.vpal');
-    if (!b || b === hovered) return;
-    hovered = b;
-    clearTimeout(previewTimer); clearTimeout(unpreviewTimer);
-    const show = () => { if (hovered === b) { previewing = true; app.previewScheme(b.dataset.scheme); } };
-    if (previewing) show(); else previewTimer = setTimeout(show, PREVIEW_MS);
-  });
-  pop.addEventListener('pointerout', e => {
-    if (e.pointerType !== 'mouse') return;
-    const b = e.target.closest('.vpal');
-    if (!b || b !== hovered || (e.relatedTarget && b.contains(e.relatedTarget))) return;
-    hovered = null;
-    clearTimeout(previewTimer);
-    unpreviewTimer = setTimeout(() => { if (!hovered) { previewing = false; app.previewScheme(null); } }, UNPREVIEW_MS);
   });
   if (new URLSearchParams(location.search).get('palettes') === 'open') requestAnimationFrame(() => popover.open(true));
 }

@@ -8,15 +8,9 @@
 //            Cluster per keyframe (Timestamp, SimpleBlocks), Cues
 // Timestamps are in milliseconds (TimestampScale 1e6 ns), the WebM norm.
 
-const enc = new TextEncoder();
+import { concat } from './bytes.js';
 
-function concat(parts) {
-  const n = parts.reduce((s, p) => s + p.length, 0);
-  const out = new Uint8Array(n);
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
-}
+const enc = new TextEncoder();
 
 // Element size as an EBML variable-length integer (shortest form).
 function vint(n) {

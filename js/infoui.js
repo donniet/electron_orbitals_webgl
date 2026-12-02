@@ -5,21 +5,14 @@
 // side panel's notes and footer.)
 
 import { createPopover } from './popover.js';
+import { $, h } from './dom.js';
 
-const $ = sel => document.querySelector(sel);
 const KEYS = [
   ['drag', 'rotate'], ['scroll / pinch', 'zoom'], ['← →', 'element'], ['space', 'pause'],
   ['r', 'reset'], ['s', 'save PNG'], ['p', 'print'], ['o', 'labels: shown, details, hidden'],
   ['c', 'cut away'], ['n', 'X-ray'], ['m', 'momentum lines'], ['f', 'depth fog'],
   ['v', 'valence orbitals'], ['a', 'all orbitals'], ['shift-click / long-press', 'compare'], ['Esc', 'stop comparing'],
 ];
-
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  el.append(...children);
-  return el;
-}
 
 export function buildInfo() {
   const pop = $('#v-info-pop');

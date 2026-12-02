@@ -48,9 +48,11 @@ export function drawElementTile(ctx, el, x, y, scale = 1) {
   ctx.restore();
 }
 
-/** Size `canvas` for the device pixel ratio and draw the tile into it. */
-export function renderTileCanvas(canvas, el, scale = 1) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+/**
+ * Size `canvas` (TILE_W × TILE_H CSS px times scale, at dpr canvas pixels
+ * per CSS px) and draw the tile into it.
+ */
+export function renderTileCanvas(canvas, el, scale = 1, dpr = Math.min(window.devicePixelRatio || 1, 2)) {
   canvas.width = Math.round(TILE_W * scale * dpr);
   canvas.height = Math.round(TILE_H * scale * dpr);
   canvas.style.width = `${TILE_W * scale}px`;

@@ -9,7 +9,10 @@ export const COMPACT_W = 520;
 /** Tile and margin scale for a pane this wide (CSS px). */
 export const paneK = wCss => (wCss < COMPACT_W ? 0.7 : 1);
 
-const tileBottom = k => (16 + TILE_H) * k;
+/** The element tile's inset from the pane's top-left corner (scaled by k). */
+export const TILE_INSET = 16;
+/** Bottom of the element tile. */
+export const tileBottom = k => (TILE_INSET + TILE_H) * k;
 /** Bottom of the element steppers under the tile. */
 export const steppersBottom = k => tileBottom(k) + 4 + 24;
 

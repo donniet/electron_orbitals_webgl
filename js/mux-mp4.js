@@ -13,17 +13,9 @@
 //         minf: vmhd, dinf/dref, stbl: stsd(avc1/avcC), stts, [ctts], stss, stsc, stsz, stco
 //   mdat
 
-const enc = new TextEncoder();
+import { concat } from './bytes.js';
 
-// DT: concat is repeated in mux-mp4.js and mux.webm.js
-// Concatenate byte arrays.
-function concat(parts) {
-  const n = parts.reduce((s, p) => s + p.length, 0);
-  const out = new Uint8Array(n);
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
-}
+const enc = new TextEncoder();
 
 // Big-endian fields: [bits, value] pairs (8, 16, 32 bit unsigned or signed).
 function fields(...pairs) {

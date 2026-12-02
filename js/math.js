@@ -2,6 +2,9 @@
 
 import { radialPolyRef } from './orbitals.js';
 
+/** Picometres per Bohr radius. */
+export const BOHR_PM = 52.9177;
+
 // ------------------------------------------------------------ quaternions
 // q = [x, y, z, w]; represents the atom's orientation in view space:
 // v_view = rotate(q, v_atom).

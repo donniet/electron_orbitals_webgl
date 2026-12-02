@@ -7,9 +7,10 @@
 // drawn.
 
 import { stepElement, elementByZ } from './elements.js';
-import { TILE_W, TILE_H } from './tile.js';
+import { TILE_W } from './tile.js';
+import { paneK, TILE_INSET, tileBottom } from './overlaylayout.js';
+import { $, h } from './dom.js';
 
-const $ = sel => document.querySelector(sel);
 const ICON = {
   prev: '<path d="M10.5 2.5 5 8l5.5 5.5"/>',
   next: '<path d="M5.5 2.5 11 8l-5.5 5.5"/>',
@@ -26,13 +27,7 @@ const NAVS = ['#vnav-a', '#vnav-b'];
 export function buildAtomNav(app) {
   NAVS.forEach((sel, i) => {
     const nav = $(sel);
-    const button = (cls, path, onclick) => {
-      const b = document.createElement('button');
-      b.className = `vt ${cls}`;
-      b.innerHTML = icon(path);
-      b.addEventListener('click', onclick);
-      return b;
-    };
+    const button = (cls, path, onclick) => h('button', { class: `vt ${cls}`, html: icon(path), onclick });
     nav.append(
       button('vnav-prev', ICON.prev, () => app.stepAtom(i, -1)),
       button('vnav-next', ICON.next, () => app.stepAtom(i, +1)));
@@ -89,10 +84,10 @@ export function syncAtomNav(app) {
 export function navSpots(rects, canvas) {
   const dpr = canvas.width / canvas.clientWidth || 1;
   return rects.map(r => {
-    const k = r.w / dpr < 520 ? 0.7 : 1;    // drawPane's compact overlay
+    const k = paneK(r.w / dpr);
     return {
-      x: (r.x + 16 * k * dpr) / canvas.width,
-      y: (canvas.height - r.y - r.h + (16 + TILE_H) * k * dpr) / canvas.height,
+      x: (r.x + TILE_INSET * k * dpr) / canvas.width,
+      y: (canvas.height - r.y - r.h + tileBottom(k) * dpr) / canvas.height,
       w: (TILE_W * k * dpr) / canvas.width,
     };
   });

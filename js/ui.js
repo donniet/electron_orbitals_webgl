@@ -3,21 +3,21 @@
 // WebGL canvas (labels, atomic-radius ring, axes, scale bar).
 
 import { ELEMENTS, ORBITALS } from './elements.js';
-import { SUBSHELLS, orbitalColor } from './orbitals.js';
+import { SUBSHELLS, CAPACITY, HUND_ORDER, orbitalColor } from './orbitals.js';
 import { atomsOf, collapsedRows, tableRow } from './selection.js';
-import { qToMat3, meanR2, hslCss } from './math.js';
+import { qToMat3, meanR2, hslCss, BOHR_PM } from './math.js';
 import { categoryClass, drawElementTile, TILE_W } from './tile.js';
 import { onLongPress } from './press.js';
 import { createPopover } from './popover.js';
-import { paneK, scaleBarY, detailLines, topRightPane } from './overlaylayout.js';
+import { paneK, scaleBarY, detailLines, topRightPane, TILE_INSET } from './overlaylayout.js';
 import { buildAtomNav, syncAtomNav } from './atomnav.js';
 import { buildInfo, syncInfo } from './infoui.js';
 import { buildDetails, syncPerf } from './details.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
+import { $, h } from './dom.js';
 
-const BOHR_PM = 52.9177;
-export const CAPACITY = { 0: 2, 1: 6, 2: 10, 3: 14 };
+export { CAPACITY };
 
 // Swatch color for an orbital in a color scheme: paler for low-chroma
 // (inner-shell) orbitals, approximating how they read in the render.
@@ -29,19 +29,6 @@ export function orbitalCss(o, el, scheme = 'shape') {
 export const SHELL_LETTER = { 1: 'K', 2: 'L', 3: 'M', 4: 'N', 5: 'O', 6: 'P' };
 
 
-const $ = sel => document.querySelector(sel);
-
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') el.className = v;
-    else if (k === 'html') el.innerHTML = v;
-    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v);
-  }
-  for (const c of children) el.append(c);
-  return el;
-}
 
 
 export function buildUI(app) {
@@ -50,10 +37,9 @@ export function buildUI(app) {
   // behind a "57–71" marker in group 3. Every cell records its row so the
   // strip can collapse to the current element's row.
   const pt = $('#ptable');
-  const F_ROW = 8;                                   // row 7 is a visual gap
   for (const el of ELEMENTS) {
     const fBlock = el.group == null;
-    const row = fBlock ? F_ROW : el.period;
+    const row = tableRow(el);                        // the f-block's row is 8: row 7 is a visual gap
     const col = fBlock ? 3 + (el.z - 57) : el.group;
     const cell = h('button', {
       class: `pt-cell ${categoryClass(el.category)}` + (el.supported ? '' : ' unsupported') +
@@ -347,8 +333,6 @@ export function rmsPm(el, sh) {
 // subshells: which orbitals hold the electrons is one of several equivalent
 // (degenerate) choices; say which convention is shown.
 export function modelNotes(atoms) {
-  const HUND_ORDER = { 1: 'p: x, y, z', 2: 'd: xy, yz, xz, x²−y², z²',
-    3: 'f: z³, xz², yz², xyz, z(x²−y²), x(x²−3y²), y(3x²−y²)' };
   const notes = [];
   const partial = [];
   for (const el of atoms) {
@@ -359,7 +343,7 @@ export function modelNotes(atoms) {
   }
   if (partial.length) {
     const names = partial.map(({ el, sh }) => (atoms.length > 1 ? `${el.symbol} ${sh.id}` : sh.id));
-    const order = [...new Set(partial.map(({ sh }) => HUND_ORDER[sh.l]))].join('; ');
+    const order = [...new Set(partial.map(({ sh }) => `${'spdf'[sh.l]}: ${HUND_ORDER[sh.l]}`))].join('; ');
     notes.push(`Partly filled ${names.join(', ')}: shown is one of several ` +
       `equivalent fillings (Hund's rule in the order ${order}).`);
   }
@@ -530,7 +514,7 @@ function drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw }) {
 // Element tile (as on the print page) with name, category
 // and configuration beside it, top-left of the pane.
 function drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, compact }) {
-  const tx = box.left + 16 * k * dpr, ty = box.top + 16 * k * dpr;
+  const tx = box.left + TILE_INSET * k * dpr, ty = box.top + TILE_INSET * k * dpr;
   drawElementTile(ctx, el, tx, ty, k * dpr);
   if (badge) {                              // A / B, matching the periodic table
     const r = 9 * k * dpr, bx = tx + TILE_W * k * dpr, by = ty;

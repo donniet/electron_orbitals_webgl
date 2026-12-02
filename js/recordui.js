@@ -11,19 +11,8 @@ import {
   RESOLUTIONS, FPS_CHOICES, QUALITY, evenSize, paneCrops, rotationPeriod, framePlan,
   supportedFormats, estimateBytes, record, videoSupported,
 } from './record.js';
+import { $, h } from './dom.js';
 
-const $ = sel => document.querySelector(sel);
-
-function h(tag, attrs = {}, ...children) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (k === 'className') e.className = v;
-    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
-  }
-  for (const c of children.flat()) if (c != null) e.append(c);
-  return e;
-}
 
 function formatBytes(b) {
   if (b >= 1e9) return `${(b / 1e9).toFixed(1)} GB`;
@@ -126,7 +115,7 @@ export function createRecorderUI(ctx) {
 
   // ---------------------------------------------------------------- DOM
   function field(label, control) {
-    return h('label', { className: 'rb-field' }, h('span', {}, label), control);
+    return h('label', { class: 'rb-field' }, h('span', {}, label), control);
   }
 
   function select(options, value, onchange) {
@@ -148,33 +137,33 @@ export function createRecorderUI(ctx) {
       h('input', { type: 'radio', name: 'rb-dur', checked: settings.durMode === 'rotation' && !!period, disabled: !period,
         onchange: () => { settings.durMode = 'rotation'; render(); } }),
       period ? ` 1 rotation (${period.toFixed(1)} s)` : ' 1 rotation');
-    const secs = h('input', { type: 'number', min: 0.5, max: 600, step: 0.5, value: settings.seconds, className: 'rb-num',
+    const secs = h('input', { type: 'number', min: 0.5, max: 600, step: 0.5, value: settings.seconds, class: 'rb-num',
       onchange: e => { settings.seconds = Math.min(600, Math.max(0.5, +e.target.value || 5)); settings.durMode = 'seconds'; render(); } });
     const durSeconds = h('label', {},
       h('input', { type: 'radio', name: 'rb-dur', checked: settings.durMode === 'seconds' || !period,
         onchange: () => { settings.durMode = 'seconds'; render(); } }), ' ', secs, ' s');
 
-    const grain = h('span', { className: 'rb-radios', title: 'Output pixels per noise sample. 2 px keeps each detection\'s color exact in compressed video and makes smaller files.' },
+    const grain = h('span', { class: 'rb-radios', title: 'Output pixels per noise sample. 2 px keeps each detection\'s color exact in compressed video and makes smaller files.' },
       [1, 2].map(g => h('label', {}, h('input', { type: 'radio', name: 'rb-grain', checked: settings.grain === g,
         onchange: () => { settings.grain = g; render(); } }), ` ${g} px`)));
 
     const formatSel = formats.length
       ? select(formats.map(f => [f.id, f.label]), settings.format, val => { settings.format = val; render(); })
-      : h('span', { className: 'rb-muted' }, 'none available at this size');
+      : h('span', { class: 'rb-muted' }, 'none available at this size');
 
     return [
-      h('span', { className: 'rb-title' }, 'Render video'),
+      h('span', { class: 'rb-title' }, 'Render video'),
       field('Resolution', select([['current', `Current view (${cw} × ${ch})`], ...RESOLUTIONS.map(r => [r.id, r.label])],
         settings.res, set('res'))),
-      field('Duration', h('span', { className: 'rb-radios' }, durRotation, durSeconds)),
+      field('Duration', h('span', { class: 'rb-radios' }, durRotation, durSeconds)),
       field('FPS', select(FPS_CHOICES.map(f => [f, String(f)]), settings.fps, set('fps', Number))),
       field('Grain', grain),
       field('Quality', select(Object.entries(QUALITY).map(([k, q]) => [k, q.label]), settings.quality, set('quality'))),
       field('Format', formatSel),
-      h('span', { className: 'rb-muted' + (bytes > LARGE_BYTES ? ' rb-warn' : '') },
+      h('span', { class: 'rb-muted' + (bytes > LARGE_BYTES ? ' rb-warn' : '') },
         `${n} frames · ≈ ${formatBytes(bytes)}` + (bytes > LARGE_BYTES ? ' (may not fit in memory)' : '')),
-      h('span', { className: 'rb-actions' },
-        h('button', { className: 'rb-primary', disabled: !settings.format, onclick: start, title: 'Render every frame and encode the video' }, '▶ Render'),
+      h('span', { class: 'rb-actions' },
+        h('button', { class: 'rb-primary', disabled: !settings.format, onclick: start, title: 'Render every frame and encode the video' }, '▶ Render'),
         h('button', { onclick: close, title: 'Close the render controls' }, '✕')),
     ];
   }
@@ -198,22 +187,22 @@ export function createRecorderUI(ctx) {
     bar.replaceChildren();
     if (phase === 'setup') bar.append(...setupControls());
     else if (phase === 'rendering') {
-      bar.append(h('span', { className: 'rb-title' }, 'Rendering'),
+      bar.append(h('span', { class: 'rb-title' }, 'Rendering'),
         h('progress', { max: progress[1] || 1, value: progress[0] }),
-        h('span', { className: 'rb-progress-text rb-muted' }),
-        h('span', { className: 'rb-actions' }, h('button', { onclick: () => abort?.abort() }, 'Cancel')));
+        h('span', { class: 'rb-progress-text rb-muted' }),
+        h('span', { class: 'rb-actions' }, h('button', { onclick: () => abort?.abort() }, 'Cancel')));
       updateProgress();
     } else if (phase === 'done') {
-      bar.append(h('span', { className: 'rb-title' }, 'Video ready'),
-        h('a', { className: 'rb-primary rb-download', href: url, download: result.filename },
+      bar.append(h('span', { class: 'rb-title' }, 'Video ready'),
+        h('a', { class: 'rb-primary rb-download', href: url, download: result.filename },
           `⬇ Download ${result.filename} (${formatBytes(result.bytes)})`),
-        h('span', { className: 'rb-actions' },
+        h('span', { class: 'rb-actions' },
           h('button', { onclick: () => { URL.revokeObjectURL(url); url = null; result = null; open(); } }, 'Render again'),
           h('button', { onclick: close }, 'Close')));
     } else if (phase === 'error') {
-      bar.append(h('span', { className: 'rb-title' }, 'Rendering failed'),
-        h('span', { className: 'rb-warn' }, error),
-        h('span', { className: 'rb-actions' }, h('button', { onclick: open }, 'Back'), h('button', { onclick: close }, 'Close')));
+      bar.append(h('span', { class: 'rb-title' }, 'Rendering failed'),
+        h('span', { class: 'rb-warn' }, error),
+        h('span', { class: 'rb-actions' }, h('button', { onclick: open }, 'Back'), h('button', { onclick: close }, 'Close')));
     }
     fit();
     ctx.changed();

@@ -2,10 +2,8 @@
 // in electrons per Bohr radius, always physical (never equalized).
 
 import { ELEMENTS } from './elements.js';
-import { radialDensity } from './math.js';
+import { radialDensity, BOHR_PM } from './math.js';
 import { SUBSHELLS, orbitalsOf, SHELL_COLORS } from './orbitals.js';
-
-const BOHR_PM = 52.9177;
 
 // Color = shell n, validated on the dark panel (#151922) in shell order,
 // i.e. neighbouring shells, which overlap in r (n5/n6 sit in the CVD

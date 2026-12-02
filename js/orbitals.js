@@ -26,6 +26,9 @@ export const SUBSHELLS = [
 ];
 export const SUBSHELL = Object.fromEntries(SUBSHELLS.map(s => [s.id, s]));
 
+// Electrons a subshell holds, by l.
+export const CAPACITY = { 0: 2, 1: 6, 2: 10, 3: 14 };
+
 // Aufbau filling order. It is also the orbitals' canonical (shader) order:
 // see ORBITALS.
 export const AUFBAU = ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p', '5s', '4d', '5p', '6s', '4f', '5d', '6p'];
@@ -76,6 +79,11 @@ const F_SHAPES = [
   { m: 'x(x2-3y2)', label: 'x(x²−3y²)', C: cubicTensor([[[3, 0, 0], FE], [[1, 2, 0], -3 * FE]]) },
   { m: 'y(3x2-y2)', label: 'y(3x²−y²)', C: cubicTensor([[[2, 1, 0], 3 * FE], [[0, 3, 0], -FE]]) },
 ];
+
+// The fixed order in which a partly filled p, d or f subshell fills its
+// orbitals (Hund's rule: singly, then paired), by l, as text: 'x, y, z'.
+export const HUND_ORDER = Object.fromEntries([P_SHAPES, D_SHAPES, F_SHAPES]
+  .map((shapes, i) => [i + 1, shapes.map(s => s.label).join(', ')]));
 
 // Render colors. Hue encodes the angular shape (chroma, the weight of the
 // hue, depends on the element: see orbitalChroma below).

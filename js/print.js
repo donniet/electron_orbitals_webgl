@@ -22,12 +22,12 @@ import { createRenderer, baseHalf, viewGeometry, splitViews, streakParam } from 
 import { defaultOrientation } from './view.js';
 import { qNormalize } from './math.js';
 import { drawOverlay, orbitalCss, periodGroup, en, rmsPm, modelNotes, CAPACITY, SHELL_LETTER } from './ui.js';
-import { drawElementTile, TILE_W, TILE_H } from './tile.js';
+import { renderTileCanvas } from './tile.js';
 import { createRadialPlot, radialMode } from './radial.js';
 import { paneViews } from './selection.js';
+import { $, h } from './dom.js';
 
 const params = new URLSearchParams(location.search);
-const $ = sel => document.querySelector(sel);
 
 // Paper sizes and margins (inches). The image is 300 pixels per inch. A
 // pair fills the content width at 4:3 (two side-by-side panes); a single
@@ -183,24 +183,9 @@ function caption(W, H) {
 }
 
 // ------------------------------------------------------------ details
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [key, v] of Object.entries(attrs)) {
-    if (key === 'class') el.className = v;
-    else if (key === 'html') el.innerHTML = v;
-    else el.setAttribute(key, v);
-  }
-  for (const c of children) el.append(c);
-  return el;
-}
-
 function tile(el, scale = 1) {
   const c = h('canvas', { class: 'tile', role: 'img', 'aria-label': `${el.name}, atomic number ${el.z}, mass ${el.mass}` });
-  c.width = Math.round(TILE_W * scale * TILE_SCALE);
-  c.height = Math.round(TILE_H * scale * TILE_SCALE);
-  c.style.width = `${TILE_W * scale}px`;
-  c.style.height = `${TILE_H * scale}px`;
-  drawElementTile(c.getContext('2d'), el, 0, 0, scale * TILE_SCALE);
+  renderTileCanvas(c, el, scale, TILE_SCALE);
   return c;
 }
 
