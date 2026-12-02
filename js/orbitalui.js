@@ -143,11 +143,13 @@ function buildChips(atoms) {
       key: ORBITALS[i].id, shape: `${c.l}:${ORBITALS[i].m}`,
       pips: atoms.map(el => pip(el.occupancy[i])).join('<br>'),
     })))));
+  // The chips, then Valence and All under them, so the stack of menus
+  // sits right on the chips: each core's menu on the chip it unfolds.
   return [pop,
+    h('div', { class: 'vo-list' }, ...(cores.length ? [coreChip(cores[0].symbol)] : []), ...subs.map(subChip)),
     h('div', { class: 'vo-presets' },
       textButton({ 'data-key': 'valence' }, 'Valence'),
-      textButton({ 'data-act': 'all' }, 'All')),
-    h('div', { class: 'vo-list' }, ...(cores.length ? [coreChip(cores[0].symbol)] : []), ...subs.map(subChip))];
+      textButton({ 'data-act': 'all' }, 'All'))];
 }
 
 // ------------------------------------------------------------ state

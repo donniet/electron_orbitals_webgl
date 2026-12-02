@@ -205,9 +205,10 @@ body.mode-white {
 .vtog:not([data-auto]) .v-badge { display: none; }
 
 /* Orbital controls (#vorbs, js/orbitalui.js): the view's bottom-right
-   corner, on the bar's baseline; the configuration reads as a line
-   ([Ar] 3d⁶ 4s²), wrapping upward. Core menus and axis fans open in a stack
-   above it (.vo-pop), so nothing under the pointer moves. Chips are drawn
+   corner; the configuration reads as a line ([Ar] 3d⁶ 4s²), wrapping
+   upward, with Valence and All under it on the bar's baseline. Core menus
+   and axis fans open in a stack right above the chips (.vo-pop), so the
+   core hierarchy stacks chip on chip and nothing under the pointer moves. Chips are drawn
    like the toggles: no box, a halo; pressed is a solid disc. Hidden items
    are dashed, partly shown ones carry a half-dot badge. The scale bar moves
    above the axes gizmo (drawn by the overlay). */

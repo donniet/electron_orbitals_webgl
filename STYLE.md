@@ -52,9 +52,9 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
 │        (Period / group, χ · IE)       │ legend  ╱╲__     │  │  facts, chart
 │  ‹ › ⇆ ×                              └──────────────────┘  │  and frame rate
 │                       (electron cloud)          60 fps · …   │
-│                                                 Valence  All │
+│                                                 [Ar] 3d⁶ 4s² │
 │  y                                                           │
-│  └x   ◰    ◿    ◺     ◐  ◎  ⁙  ◑  ▦  ◕        [Ar] 3d⁶ 4s² │
+│  └x   ◰    ◿    ◺     ◐  ◎  ⁙  ◑  ▦  ◕         Valence  All │
 │      1.00 γ0.50 off                                          │
 └──────────────────────────────────────────────────────────────┘
    gizmo Exp. Tone Fog   toggles      palette      orbital chips
@@ -84,8 +84,10 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
   (`wrap-reverse`) rather than run into them.
 - **Bottom-right:** the orbital controls (`#vorbs`), on the bar's baseline,
   right-aligned and at most 32% of the view wide. The configuration chips
-  sit on the bottom line (a long one wraps, and the block grows upward);
-  *Valence* and *All* sit above them. Menus and axis fans open in a stack above all of it.
+  read as one line (a long one wraps, and the block grows upward), with
+  *Valence* and *All* under them, on the baseline. Menus and axis fans open in a stack
+  right above the chips, so the core menus stack chip on chip (`[Xe]`'s menu
+  `[Kr] 4d 5s 5p` on the chip row, `[Kr]`'s above that).
 - **Narrow stage (< 620 px, phones):** the orbital controls and then the
   bar become strips directly below the view, on the view's background
   color, left-aligned and wrapping. They never cover the image there. The bar's buttons
@@ -274,7 +276,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 - **A p, d or f subshell** fans out its orbitals above the chips: one
   icon per orientation, named by its axes (x, xy, z², …), with occupancy
   pips (↑↓, ↑, · for empty; one row per atom when comparing).
-- **Valence** and **All** are text buttons above the chips (`v`, `a`).
+- **Valence** and **All** are text buttons under the chips (`v`, `a`).
 - **Tap** shows only that item and opens its menu or fan. **Tap the
   selection again** to go one level up: orbital → subshell → the core whose
   menu holds it → the core around that → everything.

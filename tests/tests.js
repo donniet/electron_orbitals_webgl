@@ -1492,6 +1492,11 @@ await testAsync('app: orbital chips solo, step up, add (shift), keys', async () 
   q('#vorbs [data-key="3d"]').click();
   assert(shown() === '3dxy 3dyz 3dxz 3dx2-y2 3dz2', `3d: ${shown()}`);
   assert(!q('#vorbs [data-fan="3d"]').hidden && q('#vorbs [data-key="3d"]').getAttribute('aria-pressed') === 'true', 'fan open, pressed');
+  // Valence and All sit under the chips; the stack opens right on the chip row.
+  const rect = sel => q(sel).getBoundingClientRect();
+  assert(rect('#vorbs .vo-presets').top >= rect('#vorbs .vo-list').bottom, 'Valence and All under the chips');
+  assert(Math.abs(rect('#vorbs [data-fan="3d"]').bottom + 4 - rect('#vorbs .vo-list').top) <= 6,
+    `the 3d fan sits on the chips (${rect('#vorbs [data-fan="3d"]').bottom} vs ${rect('#vorbs .vo-list').top})`);
   assert(q('#vorbs [data-key="4s"]').dataset.shown === 'none' && q('#vorbs [data-key=valence]').dataset.shown === 'some', 'states');
   assert(q('#vorbs [data-key="3dz2"]').title.length > 0 && !q('#vorbs [data-key="3dz2"]').disabled, 'z2 enabled');
   q('#vorbs [data-key="3d"]').click();

@@ -45,7 +45,7 @@ The server lets the browser cache files. If you edit the code, hard-reload
   to step back out (orbital → subshell → core → everything). Shift-click
   (long-press on touch) adds or removes one. A p, d or f subshell opens its
   separate orbitals (x, y, z, xy, …); a noble-gas core such as `[Ar]` opens
-  what it is made of (`[Ne] 3s 3p`). *Valence* and *All* are above. With a
+  what it is made of (`[Ne] 3s 3p`). *Valence* and *All* are below. With a
   mouse, hovering previews what a click would show, and holding the hover
   opens a core or subshell without changing anything. When two atoms are
   compared, the buttons cover both, with one electron count per atom.
