@@ -28,7 +28,7 @@ The server lets the browser cache files. If you edit the code, hard-reload
 
 ## Using it
 
-- **Choose an element** in the periodic table below the view, or step through
+- **Choose an element** in the periodic table above the view, or step through
   them with ‹ › under the element's tile on the view (or ← / →). Stepping
   keeps the orbitals you picked, so you can follow, say, 3d along a period.
   La, Ce and Gd are greyed out (see *Limits* below).
@@ -61,8 +61,8 @@ The server lets the browser cache files. If you edit the code, hard-reload
   dims each detection by how far behind the front of the atom it is, as a
   depth cue (not physics); the slider's left end is off. It needs X-ray
   off.
-- **The tools** sit beside the periodic table, below the view (on a phone,
-  in a row just above it): ↻ reset, pause and step, ⤓ save PNG, print, the
+- **The tools** sit beside the periodic table, above the view (on a phone,
+  in a row just above the table): ↻ reset, pause and step, ⤓ save PNG, print, the
   red render dot, the eye and the table's ▴/▾.
 - **ⓘ** opens the model notes for the atoms shown (an amber dot marks
   when there are any), the keys, and the links to this page and the
@@ -95,7 +95,7 @@ The server lets the browser cache files. If you edit the code, hard-reload
   line along a momentum the electron could have there; needs X-ray off),
   *Background* (dark or white), *Resolution* (noise resolution: Auto, full
   or half), and the *Palette*.
-- **Render a video:** click the red dot among the tools below the view. The
+- **Render a video:** click the red dot among the tools above the view. The
   periodic table makes way for the render controls:
   - *Resolution:* the current view, 720p to 4K, square or portrait. Parts of
     the view outside the video's frame are dimmed (one frame per atom when

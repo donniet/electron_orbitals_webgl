@@ -43,6 +43,8 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
 ## Layout
 
 ```
+ ┌─ periodic table (or render bar) ─────────┐ ↻  ▶ ▶|  ⤓ ⎙ ●  👁  ▾
+ └──────────────────────────────────────────┘   the tools dock
 ┌──────────────────────────────────────────────────────────────┐
 │ [tile] Name                     Rahm atomic radius = … (a₀)  │
 │        category                                     ├─1 Å─┤  │  scale bar
@@ -56,8 +58,6 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
 │      1.00 γ0.50 off                                          │
 └──────────────────────────────────────────────────────────────┘
    gizmo Exp. Tone Fog   toggles      palette      orbital chips
- ┌─ periodic table (or render bar) ─────────┐ ↻  ▶ ▶|  ⤓ ⎙ ●  👁  ▴
- └──────────────────────────────────────────┘   the tools dock
 ```
 
 - **Top-left:** element tile and labels (canvas), and under the tile the
@@ -69,7 +69,7 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
   holds these positions for the canvas and the DOM alike). On a compact
   pane the scale bar sits below the steppers instead (the labels span the
   pane there).
-- **Below the view, the dock** (`#dock`): the periodic table (or, while a
+- **Above the view, the dock** (`#dock`): the periodic table (or, while a
   video is set up, the render bar in its place) and, at its top-right,
   the tools (`#vtools`): reset, play/pause, step, save PNG, print, the
   record dot, the eye (labels: shown, details, hidden), ⓘ and the table's
@@ -229,7 +229,7 @@ that shows its value, with its slider in a popover row above it.
 - Hidden with the eye (labels off) and while a video renders.
 
 ### ⓘ sheet (`#v-info`, `js/infoui.js`)
-- Opens above the dock (a popover, click only): the model notes for the
+- Opens below the dock, over the view's top-right (a popover, click only): the model notes for the
   atoms shown, a line on what the picture is, the keys, and the About and
   Source code (AGPL-3.0) links. In the panel's colors. The key list is the
   `help` lines of `js/commands.js`: a key added there is listed here.

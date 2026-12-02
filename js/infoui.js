@@ -1,4 +1,4 @@
-// ⓘ in the tools dock (#v-info; STYLE.md): a sheet above it with the model
+// ⓘ in the tools dock (#v-info; STYLE.md): a sheet below it with the model
 // notes for the atoms shown (which AGENTS.md asks the UI to surface), what
 // the picture is, the keys, and the About and Source code (AGPL) links.
 // The button carries a dot while a note applies. (These were the old

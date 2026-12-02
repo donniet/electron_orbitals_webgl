@@ -107,7 +107,7 @@ export function updateTable(app) {
     c.style.gridRow = layout ? (info ? info.gridRow : 1) : row;
   }
   const t = $('#ptable-toggle');
-  t.textContent = app.tableCollapsed ? '▴' : '▾';     // the table sits below the view: it opens upward
+  t.textContent = app.tableCollapsed ? '▾' : '▴';     // the table sits above the view: it opens downward
   t.title = app.tableCollapsed ? 'Show the whole periodic table' : 'Collapse to the current row';
   t.setAttribute('aria-expanded', String(!app.tableCollapsed));
   $('#ptable').classList.toggle('collapsed', app.tableCollapsed);

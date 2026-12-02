@@ -9,8 +9,48 @@
 </head>
 <body>
   <main id="stage">
+    <!-- Above the view: the periodic table (or, while setting up a video, the
+         render bar) and the tools dock: always there, whatever is shown on
+         the view (STYLE.md). -->
+    <div id="dock" class="dock">
+      <nav id="ptable" class="ptable" aria-label="Periodic table"></nav>
+      <div id="recbar" class="recbar" hidden aria-label="Video rendering"></div>
+      <div id="vtools" class="vtools" role="toolbar" aria-label="Tools">
+        <div class="vtransport">
+          <button id="v-reset" class="vt" aria-label="Reset" title="Reset: back to the start view, with every setting at its default and every orbital shown (orientation, zoom, spin, exposure, tone, cut away, X-ray, momentum lines, palette, resolution, Equalize, Fixed scale, fog). Keeps the atoms, the background and play/pause. (r)">
+            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M11.91 4.72A5.1 5.1 0 1 1 5.84 3.38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8.56 2.11L4.69 1.6L6.46 5.41Z" fill="currentColor" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="v-play" class="vt" aria-label="Pause" title="Pause (space)">
+            <svg class="v-ico v-when-off" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/><rect x="9.4" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/></svg>
+            <svg class="v-ico v-when-on" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 1.5v13l11-6.5Z" fill="currentColor"/></svg>
+          </button>
+          <button id="v-step" class="vt" aria-label="Step one frame" title="Step: draw one new frame (pause first)">
+            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 1.5v13l9-6.5Z" fill="currentColor"/><rect x="11.4" y="1.5" width="3.1" height="13" rx="0.8" fill="currentColor"/></svg>
+          </button>
+          <button id="v-save" class="vt" aria-label="Save PNG" title="Save PNG: download this frame as a picture, with the labels if they are shown. (s)">
+            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.6v8.6M4.3 6.6 8 10.3l3.7-3.7M2 11v3h12v-3"/></svg>
+          </button>
+          <button id="v-print" class="vt" aria-label="Print" title="Print: open a printable page of this view, on white and boxed, with space for notes and the element's details. (p)">
+            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4.3 5.2V1.6h7.4v3.6"/><path d="M4.3 11.6H2.2a.8.8 0 0 1-.8-.8V6a.8.8 0 0 1 .8-.8h11.6a.8.8 0 0 1 .8.8v4.8a.8.8 0 0 1-.8.8h-2.1"/><path d="M4.3 9.2h7.4v5.2H4.3Z"/></svg>
+          </button>
+        </div>
+        <button id="rec-dot" class="rec-dot" title="Render a video" aria-label="Render a video" aria-pressed="false"></button>
+        <button id="v-overlay" class="vt" aria-label="Labels and controls on the view" data-labels="shown">
+          <svg class="v-ico v-eye-shown" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M1 8s2.6-4.8 7-4.8S15 8 15 8s-2.6 4.8-7 4.8S1 8 1 8Z"/><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none"/></svg>
+          <svg class="v-ico v-eye-details" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M1 9.5s2.6-4.4 7-4.4 7 4.4 7 4.4-2.6 4.4-7 4.4S1 9.5 1 9.5Z"/><circle cx="8" cy="9.5" r="2.1" fill="currentColor" stroke="none"/><path d="M3.4 5.9 2.3 4.2M6 4.9l-.5-2M10 4.9l.5-2M12.6 5.9l1.1-1.7" stroke-width="1.4"/></svg>
+          <svg class="v-ico v-eye-hidden" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M1 8s2.6-4.8 7-4.8S15 8 15 8s-2.6 4.8-7 4.8S1 8 1 8Z" opacity="0.55"/><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none" opacity="0.55"/><path d="M2.5 13.5 13.5 2.5"/></svg>
+        </button>
+        <div class="vpop-wrap" id="v-info-wrap">
+          <div id="v-info-pop" class="vpop vinfo" role="dialog" aria-label="About" hidden></div>
+          <button id="v-info" class="vt" aria-label="About and keys" aria-expanded="false">
+            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6.6"/><path d="M8 7.2v4.4" stroke-width="1.9"/><circle cx="8" cy="4.7" r="1.1" fill="currentColor" stroke="none"/></svg>
+          </button>
+        </div>
+        <button id="ptable-toggle"></button>
+      </div>
+    </div>
     <!-- The view and its controls (placed over it, or in strips below it on
-         narrow stages); the periodic table (or the video render bar) below. -->
+         narrow stages), under the periodic table (or the video render bar). -->
     <div id="viewport">
     <div id="view">
       <canvas id="gl"></canvas>
@@ -66,46 +106,6 @@
         </div>
       </div>
     </div>
-    </div>
-    <!-- Below the view: the periodic table (or, while setting up a video, the
-         render bar) and the tools dock: always there, whatever is shown on
-         the view (STYLE.md). -->
-    <div id="dock" class="dock">
-      <nav id="ptable" class="ptable" aria-label="Periodic table"></nav>
-      <div id="recbar" class="recbar" hidden aria-label="Video rendering"></div>
-      <div id="vtools" class="vtools" role="toolbar" aria-label="Tools">
-        <div class="vtransport">
-          <button id="v-reset" class="vt" aria-label="Reset" title="Reset: back to the start view, with every setting at its default and every orbital shown (orientation, zoom, spin, exposure, tone, cut away, X-ray, momentum lines, palette, resolution, Equalize, Fixed scale, fog). Keeps the atoms, the background and play/pause. (r)">
-            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M11.91 4.72A5.1 5.1 0 1 1 5.84 3.38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8.56 2.11L4.69 1.6L6.46 5.41Z" fill="currentColor" stroke="currentColor" stroke-width="0.6" stroke-linejoin="round"/></svg>
-          </button>
-          <button id="v-play" class="vt" aria-label="Pause" title="Pause (space)">
-            <svg class="v-ico v-when-off" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/><rect x="9.4" y="1.5" width="3.6" height="13" rx="0.8" fill="currentColor"/></svg>
-            <svg class="v-ico v-when-on" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 1.5v13l11-6.5Z" fill="currentColor"/></svg>
-          </button>
-          <button id="v-step" class="vt" aria-label="Step one frame" title="Step: draw one new frame (pause first)">
-            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 1.5v13l9-6.5Z" fill="currentColor"/><rect x="11.4" y="1.5" width="3.1" height="13" rx="0.8" fill="currentColor"/></svg>
-          </button>
-          <button id="v-save" class="vt" aria-label="Save PNG" title="Save PNG: download this frame as a picture, with the labels if they are shown. (s)">
-            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.6v8.6M4.3 6.6 8 10.3l3.7-3.7M2 11v3h12v-3"/></svg>
-          </button>
-          <button id="v-print" class="vt" aria-label="Print" title="Print: open a printable page of this view, on white and boxed, with space for notes and the element's details. (p)">
-            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4.3 5.2V1.6h7.4v3.6"/><path d="M4.3 11.6H2.2a.8.8 0 0 1-.8-.8V6a.8.8 0 0 1 .8-.8h11.6a.8.8 0 0 1 .8.8v4.8a.8.8 0 0 1-.8.8h-2.1"/><path d="M4.3 9.2h7.4v5.2H4.3Z"/></svg>
-          </button>
-        </div>
-        <button id="rec-dot" class="rec-dot" title="Render a video" aria-label="Render a video" aria-pressed="false"></button>
-        <button id="v-overlay" class="vt" aria-label="Labels and controls on the view" data-labels="shown">
-          <svg class="v-ico v-eye-shown" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M1 8s2.6-4.8 7-4.8S15 8 15 8s-2.6 4.8-7 4.8S1 8 1 8Z"/><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none"/></svg>
-          <svg class="v-ico v-eye-details" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M1 9.5s2.6-4.4 7-4.4 7 4.4 7 4.4-2.6 4.4-7 4.4S1 9.5 1 9.5Z"/><circle cx="8" cy="9.5" r="2.1" fill="currentColor" stroke="none"/><path d="M3.4 5.9 2.3 4.2M6 4.9l-.5-2M10 4.9l.5-2M12.6 5.9l1.1-1.7" stroke-width="1.4"/></svg>
-          <svg class="v-ico v-eye-hidden" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M1 8s2.6-4.8 7-4.8S15 8 15 8s-2.6 4.8-7 4.8S1 8 1 8Z" opacity="0.55"/><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none" opacity="0.55"/><path d="M2.5 13.5 13.5 2.5"/></svg>
-        </button>
-        <div class="vpop-wrap" id="v-info-wrap">
-          <div id="v-info-pop" class="vpop vinfo" role="dialog" aria-label="About" hidden></div>
-          <button id="v-info" class="vt" aria-label="About and keys" aria-expanded="false">
-            <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6.6"/><path d="M8 7.2v4.4" stroke-width="1.9"/><circle cx="8" cy="4.7" r="1.1" fill="currentColor" stroke="none"/></svg>
-          </button>
-        </div>
-        <button id="ptable-toggle"></button>
-      </div>
     </div>
   </main>
 

@@ -35,7 +35,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 
 | Path | Role |
 |---|---|
-| `index.html`, `css/style.css` | Page and styles: the view with its controls, and below it the dock (periodic table or render bar, and the tools). Narrow stages put the view's controls in strips below it; the table collapses to one row on phones and short windows. `css/categories.css`: element-category colors, shared with the print page. |
+| `index.html`, `css/style.css` | Page and styles: the dock (periodic table or render bar, and the tools), and below it the view with its controls. Narrow stages put the view's controls in strips below it; the table collapses to one row on phones and short windows. `css/categories.css`: element-category colors, shared with the print page. |
 | `STYLE.md` | Style guide for the controls on the view and in the dock (bar, orbital chips, popovers, tools, the eye, ⓘ): halo legibility, both themes, toggle/slider anatomy, tap/hover behaviour, icons, tooltips. Follow it when moving a panel control onto the view. |
 | `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme) and model notes. State comes in the URL (`js/settings.js`, as the app reads its own). |
 | `js/main.js` | App state, frame loop, resize, render scale (Auto/Full/Half), spin, selection actions. |

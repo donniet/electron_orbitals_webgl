@@ -1642,7 +1642,15 @@ await testAsync('app: download and print in the tools dock, as s and p', async (
   const row = [...q('.vtransport').children].map(b => b.id).join(' ');
   assert(row === 'v-reset v-play v-step v-save v-print', row);
   assert(q('#dock #vtools .vtransport') && q('#vtools #rec-dot') && q('#vtools #v-overlay') && q('#vtools #ptable-toggle'),
-    'the tools live in the dock below the view');
+    'the tools live in the dock');
+  const dock = q('#dock').getBoundingClientRect(), view = q('#view').getBoundingClientRect();
+  assert(dock.bottom <= view.top + 0.5, `the dock sits above the view (${dock.bottom} vs ${view.top})`);
+  const toggle = q('#ptable-toggle');
+  assert(toggle.textContent === (app.tableCollapsed ? '▾' : '▴'), `the table's toggle points the way it opens: ${toggle.textContent}`);
+  q('#v-info').click();
+  const sheet = q('#v-info-pop').getBoundingClientRect(), btn = q('#v-info').getBoundingClientRect();
+  assert(!q('#v-info-pop').hidden && sheet.top >= btn.bottom, `ⓘ opens below its button (${sheet.top} vs ${btn.bottom})`);
+  q('#v-info').click();
   f.remove();
 });
 
