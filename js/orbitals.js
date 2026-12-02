@@ -26,7 +26,8 @@ export const SUBSHELLS = [
 ];
 export const SUBSHELL = Object.fromEntries(SUBSHELLS.map(s => [s.id, s]));
 
-// Aufbau filling order.
+// Aufbau filling order. It is also the orbitals' canonical (shader) order:
+// see ORBITALS.
 export const AUFBAU = ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p', '5s', '4d', '5p', '6s', '4f', '5d', '6p'];
 
 const P_NORM = Math.sqrt(3 / (4 * Math.PI));
@@ -126,13 +127,11 @@ export function angularCoefs(o) {
   return out;
 }
 
-// DT: Why is this different from Aufbau filling order (AUFBAU constant above)?
-//     Do we need both?
-// Canonical (shader) order. Periods 1-4 keep their original order and new
-// subshells are appended, so frames for H-Kr consume random numbers in the
-// same order as before.
-export const ORBITALS = ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p',
-  '5s', '4d', '5p', '6s', '4f', '5d', '6p'].flatMap(makeOrbitals);
+// Canonical (shader) order: the subshells in Aufbau order. Subshells are
+// only ever appended (as periods 5-6 were), never reordered, so frames for
+// earlier elements consume random numbers in the same order as before and
+// the moment-table rows keep their place.
+export const ORBITALS = AUFBAU.flatMap(makeOrbitals);
 export const NUM_ORBITALS = ORBITALS.length;   // 43
 
 export function orbitalIndex(id) {

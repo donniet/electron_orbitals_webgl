@@ -6,8 +6,6 @@ import { radialPolyRef } from './orbitals.js';
 // q = [x, y, z, w]; represents the atom's orientation in view space:
 // v_view = rotate(q, v_atom).
 
-export function qIdentity() { return [0, 0, 0, 1]; }
-
 export function qAxisAngle(axis, angle) {
   const n = Math.hypot(axis[0], axis[1], axis[2]) || 1;
   const s = Math.sin(angle / 2) / n;

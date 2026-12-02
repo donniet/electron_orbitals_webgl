@@ -1,4 +1,4 @@
-// Radial electron density inset: occ * P(r) per subshell plus the total,
+// Radial electron density chart: occ * P(r) per subshell plus the total,
 // in electrons per Bohr radius, always physical (never equalized).
 
 import { ELEMENTS } from './elements.js';

@@ -3,7 +3,7 @@
 // (and therefore in saved PNGs) and on the print page.
 //
 // Category colors stay defined once, as CSS custom properties
-// (--cat-<slug> in css/style.css); this module reads them from there.
+// (--cat-<slug> in css/categories.css); this module reads them from there.
 
 export const TILE_W = 84;   // CSS px at scale 1
 export const TILE_H = 96;

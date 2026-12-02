@@ -238,8 +238,7 @@ function renderCard() {
         row('Atomic radius (Rahm)', radius))));
 }
 
-// Occupied subshells (of either atom), grouped by shell n, as in the app's
-// legend fully expanded to subshells. Subshells hidden from the image are
+// Occupied subshells (of either atom), grouped by shell n. Subshells hidden from the image are
 // marked; a note lists them (and single hidden orbitals).
 function renderLegend() {
   const cmp = !!B;
@@ -295,7 +294,7 @@ function renderRadial() {
   const { W, H } = imageSize(opts.paper);
   const plot = createRadialPlot($('#radial'), null, $('#radial-legend'), { theme: 'light', dpr: 4 });
   // x range: A's view radius (the shorter half-dimension of a view at this
-  // zoom), as in the app's inset, whatever the box's shape.
+  // zoom), as in the app's details chart, whatever the box's shape.
   const side = Math.min(W, H);
   plot.draw(state, viewGeometry(A, side, side, state.zoom, state.fixedScale));
   if (radialMode(state, A) === 'compare') $('#radial').setAttribute('aria-label',

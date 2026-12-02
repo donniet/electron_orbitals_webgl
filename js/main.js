@@ -95,8 +95,8 @@ const state = {
   seed: 0,
 };
 
-// After A or B changes: expand the selection's shells, re-try full
-// resolution for the new workload, refresh the controls and redraw.
+// After A or B changes: re-apply the orbital pick to the new atoms, re-try
+// full resolution for the new workload, refresh the controls and redraw.
 function selectionChanged() {
   if (app.orbPick) state.visible = configModel.mask(app.orbPick, atomsOf(state));   // e.g. a new common core
   if (state.resMode === 'auto') { renderK = 1; slowSince = null; }
@@ -229,7 +229,6 @@ const app = {
   setRadialMode(m) { state.radialMode = m; dirty = true; },   // the details chart: shell | subshell | compare
   setMode(m) { state.mode = m; syncControls(state); dirty = true; },
   setPaused(p) { state.paused = p; syncControls(state); },
-  setOverlay(b) { state.overlay = b; if (!b) state.details = false; syncControls(state); dirty = true; },
   // The eye: 'shown' (labels and controls), 'details' (and the element
   // facts, radial chart and frame rate), 'hidden' (a clean picture).
   setLabels(mode) {
@@ -366,8 +365,6 @@ const recorder = createRecorderUI({
   }),
   views: () => paneViews(state),
   changed: () => { dirty = true; },
-  // Lay the strip out collapsed for a moment (no paint happens in between)
-  // to measure it, whatever its current state.
   // While a video renders, the view shows each finished frame, scaled to
   // fit and letterboxed, on the overlay canvas (the live view is paused
   // underneath; it is redrawn when rendering ends). Smoothing averages the
@@ -385,6 +382,8 @@ const recorder = createRecorderUI({
     g.drawImage(frame, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h);
     g.restore();
   },
+  // Lay the strip out collapsed for a moment (no paint happens in between)
+  // to measure it, whatever its current state.
   tableHeight: () => {
     const pt = document.getElementById('ptable');
     const hidden = pt.hidden, collapsed = app.tableCollapsed;

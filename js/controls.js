@@ -75,7 +75,8 @@ export function attachControls(el, {
 
   });
 
-  // DT: do we need to process pointermove events if the pointer is not 'down'?
+  // Mice also send pointermove without a button down (hover); those find no
+  // tracked pointer and return at once.
   el.addEventListener('pointermove', e => {
     const last = pointers.get(e.pointerId);
 

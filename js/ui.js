@@ -121,8 +121,8 @@ export function buildUI(app) {
 }
 
 // ------------------------------------------------------------ view controls
-// The controls drawn on the view (#vbar, #v-play, #v-step; see STYLE.md).
-// syncControls() updates them from the state.
+// The controls on the view (#vbar) and in the tools dock (#vtools; see
+// STYLE.md). syncControls() updates them from the state.
 
 // Exposure moves in third-stops: value n -> density 2^(n/3), within the
 // model's range [0.01, 3]; 0 is the default (1).
@@ -414,9 +414,8 @@ export function drawOverlay(canvas, state, views, scale = null) {
   // Canvas text/line state persists between frames, so isolate this draw
   // and start from known settings.
   ctx.save();
-  // The scale is shared between panes, so only the last pane (bottom-right
-  // of the canvas) draws a scale bar.
-  // Each pane's ring, labels and tile are clipped to the pane, so a ring
+  // The scale is shared between panes, so one scale bar is drawn, in the
+  // top-right pane (overlaylayout.js). Each pane's ring, labels and tile are clipped to the pane, so a ring
   // larger than its pane (zoomed in, or sized for the bigger atom) never
   // spills into the neighbouring pane.
   const tr = topRightPane(views.map(v => v.geo.rect));    // the scale bar goes there, under the radius label

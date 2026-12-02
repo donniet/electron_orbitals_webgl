@@ -18,7 +18,7 @@ import { radialRefR } from '../js/orbitals.js';
 import { STREAK_R } from '../js/shaders.js';
 import { createRenderer, viewGeometry, orbitalPeak, orbitalGains, MAX_VIEW_RADIUS, shapePeak, splitViews, STREAK_LEN, momentumRange } from '../js/renderer.js';
 import { loadTables } from '../js/tables.js';
-import { atomsOf, paneViews, subshellUnion, occupiedAny, valenceUnion, defaultExpandedShells, collapsedRows, tableRow } from '../js/selection.js';
+import { atomsOf, paneViews, valenceUnion, collapsedRows, tableRow } from '../js/selection.js';
 import { createScaleAnimator } from '../js/view.js';
 import { pinchZoom, ZOOM_MIN, ZOOM_MAX, flingSpin, FLING_MIN_SPEED, SPIN_MAX_RATE } from '../js/controls.js';
 import { navSpots } from '../js/atomnav.js';
@@ -718,16 +718,11 @@ test('GPU: Nd 4f_xyz viewed down z is a four-leaf clover', () => {
 
 test('selection: unions over A and B', () => {
   const E = sym => ELEMENTS.find(e => e.symbol === sym);
-  const fe = E('Fe'), kr = E('Kr'), h = E('H');
+  const fe = E('Fe'), kr = E('Kr');
   assert(atomsOf({ element: fe, second: null }).length === 1 && atomsOf({ element: fe, second: kr }).length === 2);
-  const u = subshellUnion([fe, kr]);
-  assert(u.has('3d') && u.has('4p') && !u.has('4d'), [...u].join());
-  assert(occupiedAny([fe, kr], orbitalIndex('4pz')) && !occupiedAny([fe], orbitalIndex('4pz')));
   const v = valenceUnion([fe, kr]);
   assert(v.has(orbitalIndex('3dxy')) && v.has(orbitalIndex('4px')) && v.has(orbitalIndex('4s')), 'Fe 3d + Kr 4p + 4s');
   assert(!v.has(orbitalIndex('2px')), 'core 2p is not valence');
-  const sh = defaultExpandedShells([h, fe]);
-  assert(sh.has(1) && sh.has(3) && sh.has(4), [...sh].join());     // H valence 1s, Fe valence 3d + 4s
 });
 
 // ------------------------------------------------------------ orbital picks (view controls)
