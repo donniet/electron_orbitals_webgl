@@ -8,21 +8,25 @@ import { createPopover } from './popover.js';
 import { keyHelp } from './commands.js';
 import { $, h } from './dom.js';
 
+// from Claude: "with Clementi–Raimondi effective nuclear charges"
 export function buildInfo() {
   const pop = $('#v-info-pop');
   pop.append(
     h('div', { id: 'v-info-notes' }),
-    h('p', {}, 'Each frame samples electron detections along every line of sight from |ψ|² of ' +
-      'hydrogen-like orbitals, with Clementi–Raimondi effective nuclear charges; the noise is the ' +
-      'quantum randomness of where an electron is found.'),
+    h('p', {}, 'Each frame samples electron detections along every line ' +
+      'sight from the wavefunction (|ψ|²) of hydrogen-like orbitals. ' + 
+      'The noise represents the quantum randomness of where an electron ' +
+      'may be found.'),
     h('dl', { class: 'vinfo-keys' }, ...keyHelp().flatMap(([k, what]) => [h('dt', {}, k), h('dd', {}, what)])),
     h('p', { class: 'vinfo-links' },
-      h('a', { href: 'https://github.com/donniet/electron_orbitals_webgl#readme', target: '_blank', rel: 'noopener' },
+      h('a', { 
+        href: 'https://github.com/donniet/electron_orbitals_webgl#readme',
+        target: '_blank', rel: 'noopener' },
         'About, data sources and limits'),
       ' · ',
       h('a', { href: 'https://github.com/donniet/electron_orbitals_webgl', target: '_blank', rel: 'noopener' },
-        'Source code'),
-      ' (AGPL-3.0)'));
+        'Source code'), ' (AGPL-3.0)'));
+
   const popover = createPopover({ wrap: $('#v-info-wrap'), btn: $('#v-info'), pop });
   if (new URLSearchParams(location.search).get('open') === 'info') requestAnimationFrame(() => popover.open(true));
 }

@@ -28,12 +28,18 @@ export function modelNotes(atoms) {
   if (partial.length) {
     const names = partial.map(({ el, sh }) => (atoms.length > 1 ? `${el.symbol} ${sh.id}` : sh.id));
     const order = [...new Set(partial.map(({ sh }) => `${'spdf'[sh.l]}: ${HUND_ORDER[sh.l]}`))].join('; ');
+    // TODO: consider showing other fillings per atom via a next/prev type
+    //       interface
     notes.push(`Partly filled ${names.join(', ')}: shown is one of several ` +
       `equivalent fillings (Hund's rule in the order ${order}).`);
   }
+
+  // Claude:
+  //  Non-relativistic hydrogen-like model: relativistic contraction /
+  //  expansion of heavy-atom orbitals (e.g. 6s, 5d) is not included.
+
   if (atoms.some(el => el.z >= 55)) {
-    notes.push('Non-relativistic hydrogen-like model: relativistic contraction / expansion of ' +
-      'heavy-atom orbitals (e.g. 6s, 5d) is not included.');
+    notes.push('Non-relativistic heavy-atom orbitals for atomic numbers 55+');
   }
   return notes;
 }
