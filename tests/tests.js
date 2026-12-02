@@ -1068,8 +1068,9 @@ await testAsync('print page: boxed 300 dpi image on white, details for both atom
   assert(subs.join() === '1s,2s,2p', `subshells ${subs}`);
   const hiddenNote = doc.getElementById('hidden-note');
   assert(!hiddenNote.hidden && hiddenNote.textContent.includes('2px'), `hidden note: ${hiddenNote.textContent}`);
-  assert(doc.getElementById('radial').width > 0 && doc.querySelectorAll('#radial-legend .rl-item').length === 2,
-    'radial A vs B');
+  // The chart compares the totals (its legend, A and B, is drawn in the canvas).
+  assert(doc.getElementById('radial').width > 0 &&
+    /Carbon and Oxygen/.test(doc.getElementById('radial').getAttribute('aria-label')), 'radial A vs B');
   f.remove();
 });
 

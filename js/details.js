@@ -12,7 +12,7 @@ import { $ } from './dom.js';
 let plot = null;
 
 export function buildDetails(app) {
-  plot = createRadialPlot($('#vradial'), $('#vradial-tip'), null, { theme: 'auto', backing: true });
+  plot = createRadialPlot($('#vradial'), $('#vradial-tip'), { theme: 'auto', backing: true });
   $('#vradial').addEventListener('click', () => {
     const { state } = app;
     const modes = state.second ? ['shell', 'subshell', 'compare'] : ['shell', 'subshell'];

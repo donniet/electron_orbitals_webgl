@@ -36,7 +36,7 @@ export function radialMode(state, el) {
 const COMPARE_COLORS = ['#0f91bd', '#b88b05'];
 const COMPARE_DASH = [[], [6, 3]];
 
-// Small inline line sample for legends/tooltips (same color + dash as the plot).
+// Small inline line sample for the tooltip (same color + dash as the plot).
 function lineSample(color, dash = []) {
   const da = dash.length ? ` stroke-dasharray="${dash.join(' ')}"` : '';
   return `<svg width="18" height="6" aria-hidden="true"><line x1="0" y1="3" x2="18" y2="3" ` +
@@ -112,27 +112,12 @@ function niceStep(range, target) {
 // theme: 'dark' | 'light' | 'auto' (from the view's background, state.mode);
 // dpr: canvas pixels per CSS pixel (default: the screen's, capped at 2; the
 // print page asks for more). Without a tooltip element there is no hover.
-// Without a legend element the legend is drawn in the canvas, above the
-// plot. backing: a rounded card in the surface color behind it all, so the
-// chart reads over the view's speckle (the view's details).
-export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dpr: fixedDpr = null, backing = false } = {}) {
+// The legend is drawn in the canvas, above the plot. backing: a rounded
+// card in the surface color behind it all, so the chart reads over the
+// view's speckle (the view's details).
+export function createRadialPlot(canvas, tooltip, { theme = 'dark', dpr: fixedDpr = null, backing = false } = {}) {
   let INK = INKS[theme === 'auto' ? 'dark' : theme];
   let model = null;   // last drawn data, for hover
-
-  let legendFor = null;
-  function updateLegend(active, showTotal) {
-    if (!legendEl) return;
-    const key = active.map(s => s.key + s.label).join() + showTotal;
-    if (key === legendFor) return;
-    legendFor = key;
-    const items = showTotal ? [...active, { label: 'total', color: INK.total }] : active;
-    legendEl.replaceChildren(...items.map(s => {
-      const item = document.createElement('span');
-      item.className = 'rl-item';
-      item.innerHTML = `${lineSample(s.color, s.dash)}${s.label}`;
-      return item;
-    }));
-  }
 
   function draw(state, geo, hoverX = null) {
     if (theme === 'auto') INK = INKS[state.mode === 'white' ? 'light' : 'dark'];
@@ -165,9 +150,8 @@ export function createRadialPlot(canvas, tooltip, legendEl, { theme = 'dark', dp
       : occupiedSeries(mode === 'shell' ? SHELL_SERIES : SERIES, el)
           .map(sr => ({ ...sr, f: r => seriesDensity(el, sr, r) }));
     const showTotal = mode !== 'compare' && active.length > 1;
-    updateLegend(active, showTotal);
-    // In-canvas legend (no legend element): rows of samples above the plot.
-    const top = legendEl ? M.t : M.t + drawLegend(ctx, cw, showTotal ? [...active, { label: 'total', color: INK.total }] : active, INK);
+    // Legend: rows of samples above the plot.
+    const top = M.t + drawLegend(ctx, cw, showTotal ? [...active, { label: 'total', color: INK.total }] : active, INK);
     const pw = cw - M.l - M.r, ph = ch - top - M.b;
     const X = r => M.l + (r / rMax) * pw;
     const Y = v => top + ph - (v / yMax) * ph;

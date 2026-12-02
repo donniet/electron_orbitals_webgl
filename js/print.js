@@ -250,7 +250,7 @@ function renderLegend() {
 
 function renderRadial() {
   const { W, H } = imageSize(opts.paper);
-  const plot = createRadialPlot($('#radial'), null, $('#radial-legend'), { theme: 'light', dpr: 4 });
+  const plot = createRadialPlot($('#radial'), null, { theme: 'light', dpr: 4 });
   // x range: A's view radius (the shorter half-dimension of a view at this
   // zoom), as in the app's details chart, whatever the box's shape.
   const side = Math.min(W, H);
