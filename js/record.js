@@ -14,7 +14,7 @@
 
 import { createRenderer, splitViews } from './renderer.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
-import { drawOverlay } from './ui.js';
+import { drawOverlay } from './overlay.js';
 import { muxMp4 } from './mux-mp4.js';
 import { muxWebm } from './mux-webm.js';
 

@@ -16,12 +16,13 @@
 //   seed=n              fixed random seed (default: a fresh sample)
 
 import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
-import { SUBSHELLS, orbitalsOf, schemeParam, SCHEME_LABELS, NEAREST_ONLY_SCHEMES } from './orbitals.js';
+import { SUBSHELLS, CAPACITY, orbitalsOf, orbitalColor, schemeParam, SCHEME_LABELS, NEAREST_ONLY_SCHEMES } from './orbitals.js';
 import { loadTables } from './tables.js';
 import { createRenderer, baseHalf, viewGeometry, splitViews, streakParam } from './renderer.js';
 import { defaultOrientation } from './view.js';
-import { qNormalize } from './math.js';
-import { drawOverlay, orbitalCss, periodGroup, en, rmsPm, modelNotes, CAPACITY, SHELL_LETTER } from './ui.js';
+import { qNormalize, hslCss } from './math.js';
+import { drawOverlay } from './overlay.js';
+import { periodGroup, en, rmsPm, modelNotes } from './facts.js';
 import { renderTileCanvas } from './tile.js';
 import { createRadialPlot, radialMode } from './radial.js';
 import { paneViews } from './selection.js';
@@ -183,6 +184,15 @@ function caption(W, H) {
 }
 
 // ------------------------------------------------------------ details
+const SHELL_LETTER = { 1: 'K', 2: 'L', 3: 'M', 4: 'N', 5: 'O', 6: 'P' };
+
+// Swatch color for an orbital in a color scheme: paler for low-chroma
+// (inner-shell) orbitals, approximating how they read in the render.
+function orbitalCss(o, el, scheme = 'shape') {
+  const { hue, chroma: c } = orbitalColor(o, el, scheme);
+  return hslCss(hue, Math.round(90 * c), Math.round(55 + 25 * (1 - c)));
+}
+
 function tile(el, scale = 1) {
   const c = h('canvas', { class: 'tile', role: 'img', 'aria-label': `${el.name}, atomic number ${el.z}, mass ${el.mass}` });
   renderTileCanvas(c, el, scale, TILE_SCALE);

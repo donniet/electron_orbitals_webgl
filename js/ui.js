@@ -1,32 +1,19 @@
 // The page's UI: the periodic table, the controls on the view and in the dock
-// (built here or in their own modules), keys, and the 2D overlay drawn over the
-// WebGL canvas (labels, atomic-radius ring, axes, scale bar).
+// (built here or in their own modules) and the keys. The 2D overlay drawn
+// over the WebGL canvas is js/overlay.js.
 
-import { ELEMENTS, ORBITALS } from './elements.js';
-import { SUBSHELLS, CAPACITY, HUND_ORDER, orbitalColor } from './orbitals.js';
+import { ELEMENTS } from './elements.js';
 import { atomsOf, collapsedRows, tableRow } from './selection.js';
-import { qToMat3, meanR2, hslCss, BOHR_PM } from './math.js';
-import { categoryClass, drawElementTile, TILE_W } from './tile.js';
+import { categoryClass } from './tile.js';
 import { onLongPress } from './press.js';
 import { createPopover } from './popover.js';
-import { paneK, scaleBarY, detailLines, topRightPane, TILE_INSET } from './overlaylayout.js';
+import { modelNotes } from './facts.js';
 import { buildAtomNav, syncAtomNav } from './atomnav.js';
 import { buildInfo, syncInfo } from './infoui.js';
 import { buildDetails, syncPerf } from './details.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
 import { $, h } from './dom.js';
-
-export { CAPACITY };
-
-// Swatch color for an orbital in a color scheme: paler for low-chroma
-// (inner-shell) orbitals, approximating how they read in the render.
-export function orbitalCss(o, el, scheme = 'shape') {
-  const { hue, chroma: c } = orbitalColor(o, el, scheme);
-  return hslCss(hue, Math.round(90 * c), Math.round(55 + 25 * (1 - c)));
-}
-
-export const SHELL_LETTER = { 1: 'K', 2: 'L', 3: 'M', 4: 'N', 5: 'O', 6: 'P' };
 
 
 
@@ -320,40 +307,6 @@ export function updateElement(app) {
   syncAtomNav(app);
 }
 
-export const periodGroup = el => `${el.period} / ${el.group ?? 'f-block'}`;
-export const en = el => (el.electronegativity == null ? '—' : el.electronegativity.toFixed(2));
-
-// RMS radius of a subshell in pm ('' if the atom has no such electrons).
-export function rmsPm(el, sh) {
-  const z = el.zeffBySubshell[sh.id];
-  return el.subshells[sh.id] ? (Math.sqrt(meanR2(sh.n, sh.l, z)) * BOHR_PM).toFixed(0) : '';
-}
-
-// Model caveats for these atoms, as sentences. Partly filled p/d/f
-// subshells: which orbitals hold the electrons is one of several equivalent
-// (degenerate) choices; say which convention is shown.
-export function modelNotes(atoms) {
-  const notes = [];
-  const partial = [];
-  for (const el of atoms) {
-    for (const sh of SUBSHELLS) {
-      const c = el.subshells[sh.id] || 0;
-      if (sh.l > 0 && c > 0 && c < CAPACITY[sh.l]) partial.push({ el, sh });
-    }
-  }
-  if (partial.length) {
-    const names = partial.map(({ el, sh }) => (atoms.length > 1 ? `${el.symbol} ${sh.id}` : sh.id));
-    const order = [...new Set(partial.map(({ sh }) => `${'spdf'[sh.l]}: ${HUND_ORDER[sh.l]}`))].join('; ');
-    notes.push(`Partly filled ${names.join(', ')}: shown is one of several ` +
-      `equivalent fillings (Hund's rule in the order ${order}).`);
-  }
-  if (atoms.some(el => el.z >= 55)) {
-    notes.push('Non-relativistic hydrogen-like model: relativistic contraction / expansion of ' +
-      'heavy-atom orbitals (e.g. 6s, 5d) is not included.');
-  }
-  return notes;
-}
-
 // Frame rate and render resolution: the eye's details (js/details.js).
 export function updatePerf(fps, renderK = 1, paused = false) {
   const res = renderK > 1 ? `1/${renderK} resolution` : 'full resolution';
@@ -362,209 +315,6 @@ export function updatePerf(fps, renderK = 1, paused = false) {
   // The resolution icon shows what is drawn (Auto may have dropped to half).
   const v = $('#v-res'), k = String(renderK > 1 ? 2 : 1);
   if (v.dataset.k !== k) v.dataset.k = k;
-}
-
-// ------------------------------------------------------------ overlay
-// Fill text with a halo in the background color so labels stay legible
-// over the atomic-radius ring and the speckle.
-function haloText(ctx, text, x, y, halo, width) {
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = halo;
-  ctx.lineWidth = width;
-  ctx.strokeText(text, x, y);
-  ctx.restore();
-  ctx.fillText(text, x, y);
-}
-
-// views: [{ element, geo }] with geo.rect in device px, GL origin
-// (bottom-left), from renderer.renderViews. Each pane gets its own atomic-radius
-// ring, element tile and scale bar; the axes marker (shared orientation) is
-// drawn once, and two panes are separated by a thin divider.
-// `scale`: device pixels per CSS pixel. Defaults to the canvas' on-screen
-// ratio; give it for canvases that are not in the page (video frames).
-// The scale bar sits top-right, under the radius label (overlaylayout.js).
-export function drawOverlay(canvas, state, views, scale = null) {
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width, hgt = canvas.height;
-  ctx.clearRect(0, 0, w, hgt);
-  if (!state.overlay) return;
-  const dpr = scale ?? (w / canvas.clientWidth || 1);
-  const cssWidth = w / dpr;
-  const fg = state.mode === 'white' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)';
-  const halo = state.mode === 'white' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.9)';
-  const hw = 4 * dpr;
-
-  // Canvas text/line state persists between frames, so isolate this draw
-  // and start from known settings.
-  ctx.save();
-  // The scale is shared between panes, so one scale bar is drawn, in the
-  // top-right pane (overlaylayout.js). Each pane's ring, labels and tile are clipped to the pane, so a ring
-  // larger than its pane (zoomed in, or sized for the bigger atom) never
-  // spills into the neighbouring pane.
-  const tr = topRightPane(views.map(v => v.geo.rect));    // the scale bar goes there, under the radius label
-  views.forEach(({ element, geo }, i) => {
-    const r = geo.rect;
-    const box = { left: r.x, top: hgt - r.y - r.h, w: r.w, h: r.h };
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(box.left, box.top, box.w, box.h);
-    ctx.clip();
-    drawPane(ctx, state, element, geo, box,
-      { dpr, fg, halo, hw, badge: views.length > 1 ? 'AB'[i] : null,
-        scaleBar: i === tr });
-    ctx.restore();
-  });
-
-  // Divider between two panes.
-  if (views.length > 1) {
-    const r = views[1].geo.rect;
-    ctx.strokeStyle = fg;
-    ctx.lineWidth = 1 * dpr;
-    ctx.beginPath();
-    if (r.x > 0) { ctx.moveTo(r.x + 0.5, 0); ctx.lineTo(r.x + 0.5, hgt); }
-    else { const yTop = hgt - r.h; ctx.moveTo(0, yTop + 0.5); ctx.lineTo(w, yTop + 0.5); }
-    ctx.stroke();
-  }
-
-  // Axes gizmo (atom frame axes projected to the screen), bottom-left.
-  const k = paneK(cssWidth);
-  const m = qToMat3(state.orientation);   // atom -> view
-  const gx = 50 * k * dpr, gy = hgt - 50 * k * dpr, gl = 34 * k * dpr;
-  ctx.font = `${12 * dpr}px system-ui, sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  const axes = [0, 1, 2]
-    .map(a => ({ a, v: [m[0][a], m[1][a], m[2][a]] }))
-    .sort((p, q) => p.v[2] - q.v[2]);      // draw back-to-front
-  for (const { a, v } of axes) {
-    const o = ORBITALS.find(orb => orb.subshell === '2p' && orb.axis === a);
-    ctx.strokeStyle = ctx.fillStyle = hslCss(o.hue, 90, state.mode === 'white' ? 40 : 60);
-    ctx.lineWidth = 2 * dpr;
-    ctx.beginPath();
-    ctx.moveTo(gx, gy);
-    ctx.lineTo(gx + v[0] * gl, gy - v[1] * gl);
-    ctx.stroke();
-    ctx.fillText('xyz'[a], gx + v[0] * (gl + 9 * dpr) - 3 * dpr, gy - v[1] * (gl + 9 * dpr) + 4 * dpr);
-  }
-  ctx.restore();
-}
-
-// One pane: atomic-radius ring, scale bar and element tile within `box`
-// (device px, top-left origin).
-function drawPane(ctx, state, el, geo, box, { dpr, fg, halo, hw, scaleBar = true, badge = null }) {
-  const pxPerBohr = box.h / (2 * geo.halfExtent[1]);
-  const cx = box.left + box.w / 2, cy = box.top + box.h / 2;
-  // Compact overlay on narrow panes (phones in portrait, split views).
-  const k = paneK(box.w / dpr);           // tile and margins
-  const compact = k < 1;
-  const kt = compact ? 0.8 : 1;           // label text
-
-  ctx.font = `${12 * dpr}px system-ui, sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.lineWidth = 1 * dpr;
-
-  // Ring at the element's Rahm atomic radius (free-atom density 0.001
-  // e/bohr^3); the view itself is still sized to fit the model's cloud.
-  const r = (el.atomicRadius / BOHR_PM) * pxPerBohr;
-  ctx.strokeStyle = fg;
-  ctx.setLineDash([6 * dpr, 6 * dpr]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, 2 * Math.PI);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = fg;
-  haloText(ctx, `${Math.round(el.atomicRadius)} pm`, cx + r * 0.707 + 4 * dpr, cy - r * 0.707 - 4 * dpr, halo, hw);
-
-  // Scale bar: 1 Å, or 1 a0 if that is too long; top-right, under the
-  // radius label (overlaylayout.js).
-  if (scaleBar) drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw });
-  drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, compact });
-
-  // An atom with none of the shown orbitals occupied draws nothing: say so,
-  // rather than leave an empty pane that looks broken.
-  const visible = state.preview ?? state.visible;
-  if (visible && !el.occupancy.some((c, i) => c > 0 && visible[i])) {
-    ctx.font = `${13 * kt * dpr}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = fg;
-    haloText(ctx, `${el.name} has no electrons in the orbitals shown`, cx, cy, halo, hw);
-  }
-}
-
-function drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw }) {
-  let len = 100 / BOHR_PM, label = '1 Å';
-  if (len * pxPerBohr > box.w * 0.3) { len = 1; label = '1 a₀'; }
-  const bx = box.left + box.w - 12 * dpr - len * pxPerBohr;
-  const by = box.top + scaleBarY(k) * dpr;
-  ctx.strokeStyle = ctx.fillStyle = fg;
-  ctx.lineWidth = 2 * dpr;
-  ctx.beginPath();
-  ctx.moveTo(bx, by); ctx.lineTo(bx + len * pxPerBohr, by);
-  ctx.moveTo(bx, by - 4 * dpr); ctx.lineTo(bx, by + 4 * dpr);
-  ctx.moveTo(bx + len * pxPerBohr, by - 4 * dpr); ctx.lineTo(bx + len * pxPerBohr, by + 4 * dpr);
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'bottom';
-  haloText(ctx, label, bx + (len * pxPerBohr) / 2, by - 7 * dpr, halo, hw);   // centred above the bar
-}
-
-// Element tile (as on the print page) with name, category
-// and configuration beside it, top-left of the pane.
-function drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, compact }) {
-  const tx = box.left + TILE_INSET * k * dpr, ty = box.top + TILE_INSET * k * dpr;
-  drawElementTile(ctx, el, tx, ty, k * dpr);
-  if (badge) {                              // A / B, matching the periodic table
-    const r = 9 * k * dpr, bx = tx + TILE_W * k * dpr, by = ty;
-    ctx.beginPath();
-    ctx.arc(bx, by, r, 0, 2 * Math.PI);
-    ctx.fillStyle = '#fff';
-    ctx.fill();
-    ctx.fillStyle = '#111';
-    ctx.font = `700 ${11 * k * dpr}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(badge, bx, by + 0.5 * dpr);
-  }
-  const lx = tx + (TILE_W * k + 10) * dpr;
-  ctx.fillStyle = state.mode === 'white' ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.85)';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.font = `600 ${18 * kt * dpr}px system-ui, sans-serif`;
-  haloText(ctx, el.name, lx, ty + 4 * kt * dpr, halo, hw);
-  ctx.fillStyle = fg;
-  ctx.font = `${12 * kt * dpr}px system-ui, sans-serif`;
-  haloText(ctx, el.category, lx, ty + 28 * kt * dpr, halo, hw);
-  haloText(ctx, el.configShort, lx, ty + 46 * kt * dpr, halo, hw);
-
-  // Rahm atomic radius of this pane's atom: top-right of the pane, or (on
-  // compact panes, where it would collide with the name) a fourth line
-  // under the configuration.
-  const pm = Math.round(el.atomicRadius), a0 = (el.atomicRadius / BOHR_PM).toFixed(2);
-  ctx.fillStyle = state.mode === 'white' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)';
-  if (compact) {
-    ctx.font = `${10 * dpr}px ui-monospace, monospace`;
-    haloText(ctx, `Rahm radius ${pm} pm`, lx, ty + 64 * kt * dpr, halo, hw);
-  } else {
-    ctx.font = `${12 * dpr}px ui-monospace, monospace`;
-    ctx.textAlign = 'right';
-    haloText(ctx, `Rahm atomic radius = ${pm} pm (${a0} a₀)`, box.left + box.w - 12 * dpr, box.top + 10 * dpr, halo, hw);
-  }
-
-  // The eye's details: period / group, electronegativity and first
-  // ionization energy, beside the tile (or under the steppers, compact).
-  if (state.details) {
-    const d = detailLines(k);
-    const x = compact ? tx : lx;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.font = `${12 * kt * dpr}px system-ui, sans-serif`;
-    ctx.fillStyle = fg;
-    [`Period / group ${periodGroup(el)}`, `χ ${en(el)} · IE ${el.ionizationEnergy.toFixed(2)} eV`]
-      .forEach((line, n) => haloText(ctx, line, x, box.top + (d.top + n * d.pitch) * dpr, halo, hw));
-  }
 }
 
 // Depth fog on the view: a value button whose slider starts at Off. It needs
