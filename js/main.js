@@ -1,39 +1,26 @@
 // App bootstrap and animation loop.
 //
-// URL parameters (handy for debugging / screenshots):
-//   ?z=6          element (1..86)
-//   ?z2=8         second element, shown side by side
+// URL parameters (handy for debugging / screenshots). The view's settings
+// (z, z2, q, zoom, density, kmax, gamma, equalize, scale=fixed, cut,
+// color=blend, streaks, fog, scheme, res, overlay=0|details, radial, hide)
+// are read by js/settings.js, as on the print page. Only the app has:
 //   ?debug=1      seed = frame number (reproducible frames)
 //   ?mode=white   background mode ('dark' | 'white')
 //   ?paused=1     start paused
-//   ?density=0.2  exposure (mean detections per pixel; peak/20 if equalized)
-//   ?equalize=1   equalize orbital brightness (default: true relative densities)
-//   ?scale=fixed  same view scale for every element (compare sizes)
-//   ?cut=1        cut-away: show only the half of the cloud behind the nucleus
-//   ?color=blend    mix every orbital's colors (default: nearest, the orbital
-//                    whose detection is nearest the viewer)
 //   ?spin=0       start without the slow default rotation
-//   ?res=full     noise canvas resolution: auto (default) | full | half
-//   ?kmax=4       counts for full brightness
-//   ?scheme=gray  color scheme: shape (default) | gray | subshell | shell | valence |
-//                 phase | momentum (the last two: nearest color)
-//   ?fog=0.6      depth fog on, at this strength (nearest color)
-//   ?gamma=0.5    tone gamma
 //   ?record=1     open the video recording controls
-//   ?hide=3,4     orbital indices hidden (as on the print page)
 //   ?pick=3d      pick on the view at start (keys, comma-separated: the first
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
 //   ?palettes=open  open the palette picker's row (for screenshots)
-//   ?overlay=0    start with the labels and controls on the view hidden (the eye);
-//                 ?overlay=details with the details shown
 //   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider, or ?open=info the ⓘ sheet
 //                 (for screenshots)
 
-import { elementByZ, ELEMENTS, ORBITALS, stepElement } from './elements.js';
+import { elementByZ, ORBITALS, stepElement } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
-import { createRenderer, baseHalf, viewGeometry, splitViews, streakParam } from './renderer.js';
-import { schemeParam, NEAREST_ONLY_SCHEMES } from './orbitals.js';
+import { createRenderer, baseHalf, viewGeometry, splitViews } from './renderer.js';
+import { NEAREST_ONLY_SCHEMES } from './orbitals.js';
+import { DEFAULTS, readSettings, settingsParams } from './settings.js';
 import { createScaleAnimator, prefersReducedMotion, defaultOrientation } from './view.js';
 import { loadTables } from './tables.js';
 import { attachControls } from './controls.js';
@@ -56,42 +43,19 @@ function defaultSpin() {
   return { axis: [0, 1, 0], rate: 0.0025 };            // rad/ms (~14 deg/s)
 }
 
-// The settings Reset (↻, r) returns to: the page with no
-// URL options. URL options start from these too.
-const DEFAULTS = {
-  density: 1, gamma: 0.5, kMax: 4, equalize: false, fixedScale: false,
-  cut: false, color: 'nearest', streaks: false, scheme: 'shape',
-  fogOn: false, fogStrength: 0.6, resMode: 'auto',
-};
-
+// The view's settings (js/settings.js) plus what only the live app has.
+// element / second: atom A and the optional B shown beside it; radialMode:
+// the details chart ('auto' | 'shell' | 'subshell' | 'compare'); overlay /
+// details: the eye (labels and controls on the view, and the details).
 const state = {
-  element: elementByZ(clampInt(params.get('z'), 1, ELEMENTS.length, 6)),
-  second: null,                  // optional second atom, shown side by side (shift-click)
-  orientation: defaultOrientation(),
-  zoom: 1,
-  density: +params.get('density') || DEFAULTS.density,
-  equalize: params.get('equalize') === '1',
-  fixedScale: params.get('scale') === 'fixed',
-  cut: params.get('cut') === '1',  // cut-away: only the cloud behind the nucleus
-  color: params.get('color') === 'blend' ? 'blend' : 'nearest',
-  // momentum streaks (nearest color only): false | 'local' | 'global' (URL only)
-  streaks: streakParam(params.get('streaks')),
-  scheme: schemeParam(params.get('scheme')),   // color scheme: what hue encodes
-  radialMode: 'auto',            // 'auto' | 'shell' | 'subshell'
-  spin: defaultSpin(),           // { axis, rate } in view space, or null
-  kMax: +params.get('kmax') || DEFAULTS.kMax,
-  fogOn: +params.get('fog') > 0,             // depth fog (nearest color)
-  fogStrength: Math.min(1, +params.get('fog') || DEFAULTS.fogStrength),
+  ...readSettings(params),
   get fog() { return this.fogOn ? this.fogStrength : 0; },   // what the renderer reads
-  gamma: +params.get('gamma') || DEFAULTS.gamma,
+  spin: defaultSpin(),           // { axis, rate } in view space, or null
   mode: params.get('mode') === 'white' ? 'white' : 'dark',
-  visible: hiddenParam(params.get('hide')),
   preview: null,                 // orbitals shown while hovering an orbital control
+  schemePreview: null,           // palette shown while hovering the palette picker
   paused: params.get('paused') === '1',
-  resMode: ['full', 'half'].includes(params.get('res')) ? params.get('res') : 'auto',
   debugSeed: params.get('debug') === '1',
-  overlay: params.get('overlay') !== '0',   // labels and controls on the view (the eye)
-  details: params.get('overlay') === 'details',   // ...and the details: element facts, radial chart, fps
   frame: 0,
   seed: 0,
 };
@@ -105,11 +69,6 @@ function selectionChanged() {
   dirty = true;
 }
 
-function hiddenParam(v) {
-  const hidden = new Set((v || '').split(',').filter(Boolean).map(Number));
-  return ORBITALS.map((o, i) => !hidden.has(i));
-}
-
 function loadCollapsed() {
   try {
     const v = localStorage.getItem('orbitals.tableCollapsed');
@@ -117,11 +76,6 @@ function loadCollapsed() {
   } catch { /* storage unavailable */ }
   // Starts collapsed where the full table would crowd the view: phones (either way up) and short windows.
   return matchMedia('(max-width: 640px), (orientation: portrait) and (max-width: 1024px), (max-height: 600px)').matches;
-}
-
-function clampInt(v, lo, hi, dflt) {
-  const n = parseInt(v, 10);
-  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
 }
 
 const glCanvas = document.getElementById('gl');
@@ -311,37 +265,11 @@ const app = {
   },
   // Printable page (print.html) in a new tab: this view on white, with
   // the element details. Everything it needs is in the URL (see
-  // printParams), so the page can be reloaded or bookmarked.
+  // settingsParams in js/settings.js), so the page can be reloaded or bookmarked.
   openPrintPage() {
-    window.open(`print.html?${printParams(state)}`, '_blank', 'noopener');
+    window.open(`print.html?${settingsParams(state)}`, '_blank', 'noopener');
   },
 };
-
-// URL parameters for print.html: the view (atoms, orientation, zoom), the
-// exposure and tone settings and which orbitals are hidden. The background
-// is always white there; the seed is not passed (the page draws a fresh
-// sample, re-rollable; ?seed= fixes it).
-function printParams(s) {
-  const p = new URLSearchParams({ z: s.element.z });
-  if (s.second) p.set('z2', s.second.z);
-  p.set('q', s.orientation.map(c => +c.toFixed(6)).join(','));
-  if (s.zoom !== 1) p.set('zoom', +s.zoom.toFixed(4));
-  p.set('density', +s.density.toFixed(4));
-  p.set('kmax', s.kMax);
-  p.set('gamma', s.gamma);
-  if (s.equalize) p.set('equalize', '1');
-  if (s.fixedScale) p.set('scale', 'fixed');
-  if (s.cut) p.set('cut', '1');
-  if (s.color !== 'nearest') p.set('color', s.color);
-  if (s.scheme !== 'shape') p.set('scheme', s.scheme);
-  if (s.streaks) p.set('streaks', s.streaks);
-  if (s.fogOn) p.set('fog', s.fogStrength);
-  if (!s.overlay) p.set('overlay', '0');
-  if (s.radialMode !== 'auto') p.set('radial', s.radialMode);
-  const hidden = s.visible.flatMap((v, i) => (v ? [] : [i]));
-  if (hidden.length) p.set('hide', hidden.join(','));
-  return p.toString();
-}
 
 attachControls(glCanvas, {
   getOrientation: () => state.orientation,
@@ -399,7 +327,6 @@ const recorder = createRecorderUI({
 let detailsKey = '';
 syncControls(state);
 updateElement(app);
-if (params.get('z2')) app.toggleSecond(clampInt(params.get('z2'), 1, ELEMENTS.length, 0));
 if (params.get('record') === '1') recorder.open();
 if (params.get('pick')) {
   params.get('pick').split(',').forEach((key, i) => app.tapOrb(key, i > 0));

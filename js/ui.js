@@ -14,6 +14,7 @@ import { buildDetails, syncPerf } from './details.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
 import { $, h } from './dom.js';
+import { DEFAULTS, exposureText } from './settings.js';
 
 
 
@@ -119,7 +120,7 @@ function buildViewControls(app) {
   exposure.addEventListener('input', () => app.setDensity(exposureToDensity(+exposure.value)));
   gamma.addEventListener('input', () => app.setGamma(+gamma.value));
   // Double-click a slider's name to reset it.
-  const defaults = { exposure: () => app.setDensity(1), gamma: () => app.setGamma(0.5), fog: () => app.setFog(false) };
+  const defaults = { exposure: () => app.setDensity(DEFAULTS.density), gamma: () => app.setGamma(DEFAULTS.gamma), fog: () => app.setFog(false) };
   const fog = $('#v-fog');
   fog.addEventListener('input', () => {
     const n = +fog.value;
@@ -186,7 +187,7 @@ function syncViewControls(state) {
   };
   const d = state.density;
   $('#v-exposure').value = densityToExposure(d);
-  const dText = d.toFixed(d < 0.1 ? 3 : 2);
+  const dText = exposureText(d);
   $('#v-exposure-val').textContent = dText;
   $('#v-exposure-cap').textContent = dText;
   const exposureWhat = state.equalize

@@ -24,6 +24,7 @@ import { pinchZoom, ZOOM_MIN, ZOOM_MAX, flingSpin, FLING_MIN_SPEED, SPIN_MAX_RAT
 import { navSpots } from '../js/atomnav.js';
 import { topRightPane, chartTop, scaleBarY, steppersBottom } from '../js/overlaylayout.js';
 import { radialMode } from '../js/radial.js';
+import { readSettings, settingsParams, DEFAULTS } from '../js/settings.js';
 
 const TABLES = await loadTables();
 const P = id => orbitalIndex(id);
@@ -714,6 +715,30 @@ test('GPU: Nd 4f_xyz viewed down z is a four-leaf clover', () => {
     }
   }
   assert(diag > 3 * axes, `diagonals ${diag} vs axes ${axes}`);
+});
+
+test('settings: URL round trip, defaults for missing or invalid values', () => {
+  const read = q => readSettings(new URLSearchParams(q));
+  const d = read('');
+  assert(d.element.z === 6 && !d.second && d.zoom === 1 && d.radialMode === 'auto' && d.overlay && !d.details, 'defaults');
+  for (const k of Object.keys(DEFAULTS)) assert(d[k] === DEFAULTS[k], `default ${k}`);
+  assert(d.visible.every(Boolean), 'everything shown');
+  const bad = read('z=57&z2=999&density=-1&gamma=0&kmax=x&fog=-2&res=huge&radial=nope&q=1,2,3');
+  assert(bad.element.z === 6 && !bad.second, 'unsupported or out-of-range atoms fall back');
+  assert(bad.density === DEFAULTS.density && bad.gamma === DEFAULTS.gamma && bad.kMax === DEFAULTS.kMax, 'invalid numbers');
+  assert(!bad.fogOn && bad.fogStrength === DEFAULTS.fogStrength && bad.resMode === 'auto' && bad.radialMode === 'auto');
+  assert(read('z=26&z2=26').second === null, 'B must differ from A');
+  const q = 'z=26&z2=36&q=0.1,0.2,0.3,0.927&zoom=1.5&density=0.25&kmax=6&gamma=0.7&equalize=1&scale=fixed' +
+    '&cut=1&scheme=phase&streaks=local&fog=0.4&overlay=0&radial=compare&hide=3,4';
+  const s = read(q);
+  assert(s.element.symbol === 'Fe' && s.second.symbol === 'Kr' && s.zoom === 1.5 && s.density === 0.25 && s.kMax === 6);
+  assert(s.equalize && s.fixedScale && s.cut && s.scheme === 'phase' && s.streaks === 'local' && s.fogOn && s.fogStrength === 0.4);
+  assert(!s.overlay && s.radialMode === 'compare' && !s.visible[3] && !s.visible[4] && s.visible[5], 'eye, chart, hidden');
+  const back = read(settingsParams(s));
+  for (const k of ['density', 'kMax', 'gamma', 'zoom', 'equalize', 'fixedScale', 'cut', 'color', 'scheme', 'streaks',
+    'fogOn', 'fogStrength', 'overlay', 'radialMode']) assert(back[k] === s[k], `round trip ${k}: ${back[k]} vs ${s[k]}`);
+  assert(back.element === s.element && back.second === s.second && back.visible.join() === s.visible.join(), 'atoms, hidden');
+  assert(back.orientation.every((c, i) => Math.abs(c - s.orientation[i]) < 1e-6), 'orientation');
 });
 
 test('selection: unions over A and B', () => {

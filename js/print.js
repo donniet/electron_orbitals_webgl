@@ -3,24 +3,18 @@
 // with ruled space for notes above and below and the element's details
 // (element card, orbital table, radial density, model notes) underneath.
 //
-// The app's Print button passes the view in the URL (see printParams in
-// main.js):
-//   z, z2               atom A and optional atom B (side by side)
-//   q=w,x,y,z | zoom    orientation quaternion and zoom (default: the app's)
-//   density, kmax, gamma, equalize=1, scale=fixed, cut=1, color=blend,
-//   streaks=local|global, fog=strength, scheme=gray|subshell|shell|valence|phase|momentum,
-//   overlay=0, radial=shell|subshell|compare   as in the app
-//   hide=i,j,...        orbital indices hidden (in both panes, like the app)
+// The app's Print button passes the view in the URL, read as the app reads
+// its own (js/settings.js: z, z2, q, zoom, density, … hide).
 // Print-page options (also in its toolbar):
 //   paper=letter|a4     grain=1|2|4 (image pixels per noise sample at 300/in)
 //   seed=n              fixed random seed (default: a fresh sample)
 
-import { elementByZ, ELEMENTS, ORBITALS } from './elements.js';
-import { SUBSHELLS, CAPACITY, orbitalsOf, orbitalColor, schemeParam, SCHEME_LABELS, NEAREST_ONLY_SCHEMES } from './orbitals.js';
+import { ORBITALS } from './elements.js';
+import { SUBSHELLS, CAPACITY, orbitalsOf, orbitalColor, SCHEME_LABELS, NEAREST_ONLY_SCHEMES } from './orbitals.js';
 import { loadTables } from './tables.js';
-import { createRenderer, baseHalf, viewGeometry, splitViews, streakParam } from './renderer.js';
-import { defaultOrientation } from './view.js';
-import { qNormalize, hslCss } from './math.js';
+import { createRenderer, baseHalf, viewGeometry, splitViews } from './renderer.js';
+import { hslCss } from './math.js';
+import { readSettings, exposureText } from './settings.js';
 import { drawOverlay } from './overlay.js';
 import { periodGroup, en, rmsPm, modelNotes } from './facts.js';
 import { renderTileCanvas } from './tile.js';
@@ -44,48 +38,17 @@ const CSS_DPI = 96;             // CSS px per inch
 const ASPECT = 3 / 4;           // box height / width
 const TILE_SCALE = 3;           // tile canvas pixels per CSS px (print-sharp)
 
-function num(name, dflt) {
-  const v = parseFloat(params.get(name));
-  return Number.isFinite(v) ? v : dflt;
-}
-
-function atomParam(name) {
-  const z = parseInt(params.get(name), 10);
-  const el = Number.isFinite(z) && z >= 1 && z <= ELEMENTS.length ? elementByZ(z) : null;
-  return el && el.supported ? el : null;
-}
-
-function orientationParam() {
-  const q = (params.get('q') || '').split(',').map(Number);
-  return q.length === 4 && q.every(Number.isFinite) && Math.hypot(...q) > 0
-    ? qNormalize(q) : defaultOrientation();
-}
-
-const A = atomParam('z') || elementByZ(6);
-const Bel = atomParam('z2');
-const B = Bel && Bel !== A ? Bel : null;
+const settings = readSettings(params);
+const A = settings.element;
+const B = settings.second;
 const atoms = B ? [A, B] : [A];
-const hidden = new Set((params.get('hide') || '').split(',').filter(Boolean).map(Number));
+const hidden = new Set(settings.visible.flatMap((v, i) => (v ? [] : [i])));
 
 const state = {
-  element: A,
-  second: B,
-  orientation: orientationParam(),
-  zoom: num('zoom', 1) > 0 ? num('zoom', 1) : 1,
-  density: num('density', 1) > 0 ? num('density', 1) : 1,
-  kMax: num('kmax', 4),
-  gamma: num('gamma', 0.5),
-  equalize: params.get('equalize') === '1',
-  fixedScale: params.get('scale') === 'fixed',
-  cut: params.get('cut') === '1',
-  color: params.get('color') === 'blend' ? 'blend' : 'nearest',
-  streaks: streakParam(params.get('streaks')),
-  scheme: schemeParam(params.get('scheme')),
-  fog: Math.min(1, Math.max(0, num('fog', 0))),
-  overlay: params.get('overlay') !== '0',
-  radialMode: ['shell', 'subshell', 'compare'].includes(params.get('radial')) ? params.get('radial') : 'auto',
+  ...settings,
+  get fog() { return this.fogOn ? this.fogStrength : 0; },
+  details: false,              // the eye's details are the app's; this page has its own
   mode: 'white',
-  visible: ORBITALS.map((o, i) => !hidden.has(i)),
   seed: 0,
 };
 // A pair shares one scale (the larger atom's), as in the app.
@@ -157,7 +120,7 @@ function caption(W, H) {
   const k = opts.grain;
   const parts = [
     'One frame',
-    `exposure ${state.density.toFixed(state.density < 0.1 ? 3 : 2)}` + (state.equalize ? ' (equalized, not to scale)' : ''),
+    `exposure ${exposureText(state.density)}` + (state.equalize ? ' (equalized, not to scale)' : ''),
     `full brightness at ${state.kMax} counts`,
     `gamma ${state.gamma.toFixed(2)}`,
     state.color === 'nearest' ? 'nearest color' : 'blended color',
