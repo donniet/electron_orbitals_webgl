@@ -73,42 +73,6 @@ body.mode-white #view { background: #fff; }
   font-family: ui-monospace, monospace;
 }
 
-/* ---------------------------------------------------------------- panel */
-#panel[hidden] { display: none; }
-#panel {
-  width: 340px;
-  flex: none;
-  overflow-y: auto;
-  background: var(--panel);
-  border-left: 1px solid var(--border);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-h1 { font-size: 18px; margin: 0; }
-h2 {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  margin: 0 0 6px;
-}
-.sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-
-footer { color: var(--muted); font-size: 11px; margin-top: auto; }
-footer p { margin: 0 0 4px; }
-footer a { color: var(--accent); }
-
-/* Rendering controls, set apart from the physical data above by a
-   full-width divider (bleeds through the panel's 16px side padding). */
-.controls {
-  border-top: 1px solid var(--border);
-  margin: 4px -16px 0;
-  padding: 16px 16px 0;
-}
-
 /* ---------------------------------------------------------------- recording */
 /* Red dot (in the tools dock). It blinks while the recording controls are
    open and is hidden while a video renders. */
@@ -526,21 +490,6 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   pointer-events: none;
 }
 .pick-hint[hidden] { display: none; }
-.stepper .step.on { border-color: var(--accent); color: var(--accent); }
-/* comparison card */
-.card.cmp { display: block; }
-.cmp-head { display: flex; align-items: flex-start; gap: 10px; }
-.cmp-atom { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cmp-atom .badge {
-  position: absolute; top: -6px; left: 42px; width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; color: #111; font: 700 10px/16px system-ui, sans-serif; text-align: center;
-}
-.cmp-name { font-weight: 600; font-size: 14px; }
-.cmp-actions { flex-wrap: wrap; justify-content: flex-end; max-width: 64px; }
-.cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
-.cmp-table th { color: var(--muted); font-weight: 400; text-align: left; padding: 2px 4px 2px 0; }
-.cmp-table thead th { font-weight: 600; color: var(--fg); }
-.cmp-table td { padding: 2px 4px; text-align: right; }
 .pt-cell[hidden] { display: none; }
 /* Collapsed table: neighbouring rows as thin, faded slivers (click expands). */
 .pt-cell.peek {
@@ -586,83 +535,8 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 .cat-post-transition-metal { background: var(--cat-post-transition-metal); }
 .cat-transition-metal { background: var(--cat-transition-metal); }
 
-/* ---------------------------------------------------------------- element card */
-.card {
-  display: flex;
-  gap: 12px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px;
-}
-.card-symbol {
-  width: 84px;
-  height: 96px;
-  flex: none;
-  display: block;
-}
-.card-info { flex: 1; min-width: 0; }
-.card-name { font-size: 17px; font-weight: 600; }
-.card-name-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.stepper { display: flex; gap: 4px; flex: none; }
-.stepper .step {
-  width: 28px; height: 28px; padding: 0;
-  background: var(--panel); color: var(--fg);
-  border: 1px solid var(--border); border-radius: 5px;
-  font: 600 16px/1 system-ui, sans-serif; cursor: pointer;
-}
-.stepper .step:hover:not(:disabled) { border-color: var(--accent); }
-.stepper .step:disabled { opacity: 0.35; cursor: default; }
-.card-cat { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
-.info-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
-.info-row .k { color: var(--muted); }
-
-/* ---------------------------------------------------------------- legend */
-.h2-row { display: flex; align-items: baseline; justify-content: space-between; }
-.seg { display: flex; gap: 0; }
-.seg button {
-  background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
-  font: 11px system-ui, sans-serif; padding: 2px 8px; cursor: pointer;
-}
-.seg button:first-child { border-radius: 4px 0 0 4px; }
-.seg button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
-.seg button:hover { color: var(--fg); border-color: var(--accent); }
-.seg button.on { color: var(--fg); background: var(--panel); border-color: var(--accent); }
-#legend .caret {
-  background: none; border: 0; color: var(--muted); cursor: pointer;
-  font-size: 10px; padding: 0 4px 0 0; width: 14px;
-}
-#legend tr.child td { font-size: 12px; }
-#legend tr.shell td { border-top: 1px solid var(--border); padding-top: 4px; font-weight: 600; }
-#legend .orb-label { white-space: nowrap; }
-#legend tr.shell .shell-letter { color: var(--muted); font-weight: 400; }
-#legend tr.sub .orb-label { padding-left: 12px; }
-#legend tr.child .orb-label { padding-left: 30px; }
-.note { color: var(--muted); font-size: 11px; margin: 6px 0 0; }
-#legend .swatches { white-space: nowrap; }
-#legend .swatches .swatch { width: 9px; height: 9px; margin-right: 1px; }
-#legend { width: 100%; border-collapse: collapse; font-size: 13px; }
-#legend th { font-weight: 500; color: var(--muted); text-align: left; font-size: 11px; }
-#legend td, #legend th { padding: 3px 4px; }
-#legend .num { text-align: right; font-variant-numeric: tabular-nums; }
-#legend tr.empty { opacity: 0.35; }
-#legend .pips { letter-spacing: -2px; }
-.swatch {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  vertical-align: middle;
-}
-
-/* ---------------------------------------------------------------- radial inset */
-.h2-unit { text-transform: none; letter-spacing: 0; font-size: 11px; margin-left: 6px; }
-.h2-row .h2-unit { display: block; margin: 2px 0 0; }
-.radial-legend { display: flex; gap: 12px; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-.rl-item svg, .radial-tip svg { vertical-align: middle; margin-right: 4px; }
-.radial-legend { flex-wrap: wrap; row-gap: 2px; }
-.radial-wrap { position: relative; }
-#radial { display: block; width: 100%; height: 140px; cursor: crosshair; }
+/* ---------------------------------------------------------------- radial tooltip (the details chart) */
+.radial-tip svg { vertical-align: middle; margin-right: 4px; }
 .radial-tip {
   position: absolute;
   pointer-events: none;
@@ -678,62 +552,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 .radial-tip .tt-head { color: var(--muted); margin-bottom: 2px; }
 .radial-tip b { font-weight: 500; margin-left: 10px; float: right; font-variant-numeric: tabular-nums; }
 
-/* ---------------------------------------------------------------- controls */
-.slider { display: block; margin-bottom: 8px; }
-.perf { color: var(--muted); font: 11px ui-monospace, monospace; margin: -2px 0 8px; min-height: 1em; }
-.slider span { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-.slider output { color: var(--fg); font-variant-numeric: tabular-nums; }
-.slider input { width: 100%; accent-color: var(--accent); }
-.row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 13px; }
-.row > span { color: var(--muted); font-size: 12px; }
-.row .hint { color: var(--muted); font-size: 11px; margin-left: -8px; }
-.row.disabled label { opacity: 0.45; }
-.buttons button {
-  flex: 1;
-  background: var(--panel-2);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 5px 8px;
-  font: inherit;
-  cursor: pointer;
-}
-.buttons button:hover:not(:disabled) { border-color: var(--accent); }
-.buttons button:disabled { opacity: 0.4; cursor: default; }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
-
-/* ---------------------------------------------------------------- portrait / narrow */
-/* Stack the panel below the canvas; the stage stays pinned at the top while
-   the panel scrolls underneath it. */
-@media (orientation: portrait) and (max-width: 1024px), (max-width: 640px) {
-  body {
-    flex-direction: column;
-    overflow-y: auto;
-    height: auto;
-    min-height: 100%;
-  }
-  #stage {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    flex: none;
-  }
-  #view {
-    flex: none;
-    height: min(100vw, 58svh);
-  }
-  #panel {
-    width: auto;
-    overflow: visible;
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
-  /* No panel below: the stage fills the screen and the view takes what the
-     strips and the table leave. */
-  body.no-panel { height: 100%; overflow: hidden; }
-  body.no-panel #stage { position: relative; flex: 1; min-height: 0; }
-  body.no-panel #view { flex: 1; height: auto; }
-}
 
 /* Compact strip on narrow or short screens. */
 @media (orientation: portrait) and (max-width: 1024px), (max-width: 640px), (max-height: 520px) {
@@ -752,11 +571,3 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
   .ptable { grid-template-columns: repeat(18, minmax(0, 22px)); padding: 4px 6px; }
   .pt-sym { font-size: 10px; }
 }
-#streak-note { margin: -2px 0 10px; }
-#fog-row input[type=range] { flex: 1; min-width: 0; }
-.palette-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: -2px 0 8px; font-size: 12px; color: var(--muted); }
-.palette-key .chip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
-.palette-key .ramp { display: inline-block; width: 90px; height: 10px; border-radius: 5px; vertical-align: -1px; }
-#palette-note { margin: -2px 0 8px; }
-#fog-row output { min-width: 2.5em; text-align: right; font-size: 12px; color: var(--muted); }
-.row.disabled output, .row.disabled input[type=range] { opacity: 0.45; }

@@ -1,6 +1,6 @@
 // The eye's details on the view (#vdetails; STYLE.md): the radial density
 // chart and the frame rate, right-aligned under the scale bar of the
-// top-right pane (overlaylayout.js). The chart is the panel's (radial.js)
+// top-right pane (overlaylayout.js). The chart is radial.js's
 // with its legend drawn in and a backing card, in the view's theme;
 // clicking it cycles Shells -> Subshells (-> A vs B when comparing);
 // hovering reads values. The element facts are drawn by the overlay.

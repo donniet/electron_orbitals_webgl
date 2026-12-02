@@ -76,32 +76,25 @@ The server lets the browser cache files. If you edit the code, hard-reload
   clean view to project or capture (saved pictures and videos then leave
   the labels out too).
 - **⤓ Save PNG** downloads the current frame as a picture (with the
-  labels, if shown), as the panel's *Save PNG* and the `s` key do. The
-  printer next to it opens the print page, as *Print…* and `p` do.
+  labels, if shown), as the `s` key does. The printer next to it opens the
+  print page (`p`), which also has the element card, the orbital table
+  (electron counts, Z<sub>eff</sub>, RMS radius) and the radial density.
 - **↻ Reset** starts over with the same atoms: the start orientation, zoom and spin,
   every setting at its default and every orbital shown. The
-  background and play/pause stay as they are. The `r` key and the panel's
-  *Reset* button do the same.
-- **The side panel** is hidden: everything above is on the view and in the
-  dock. Add `?panel=1` to the address to show it with the items below.
-- **Orbitals table:** show or hide whole shells, subshells, or single orbitals.
-  Click ▸ to expand a row. *Valence* shows only the outer shell (plus an open
-  d subshell). The table also lists each subshell's electron count,
-  effective nuclear charge Z<sub>eff</sub> and RMS radius.
-- **Radial density chart:** electrons per bohr radius against distance from
-  the nucleus, per shell or per subshell. When two atoms are shown, *A vs B*
-  compares their totals. Hover the chart to read values.
-- **Rendering controls:** exposure (mean detections per pixel), *Equalize
-  orbitals* (brightens faint outer orbitals; densities are then no longer to
-  scale), *Fixed scale* (the same zoom for every element, so sizes can be
-  compared), *Cut away front half* (only the cloud behind a plane through the
-  nucleus, parallel to the screen, at double brightness: rotate the atom to
-  see which lobes point toward or away from you), *Color: Nearest / Blend*
-  (Nearest, the default, shows each pixel only in the color of the orbital
-  whose detection is nearest to you, like an opaque surface; with the
-  cut-away this gives a colored cross-section. Blend mixes the colors of
-  every detection along the line of sight), the tone curve, a dark or white
-  background, and noise resolution.
+  background and play/pause stay as they are. The `r` key does the same.
+- **The toggles** in the bar at the bottom left, after Exposure, Tone and
+  Depth fog: *Equalize* (every orbital at the same peak brightness, which
+  brings out faint outer orbitals; brightness is then no longer to scale),
+  *Fixed scale* (the same scale for every element, so sizes compare), *Cut
+  away* (only the cloud behind a plane through the nucleus, parallel to the
+  screen, at double brightness: rotate the atom to see which lobes point
+  toward or away from you), *X-ray* (mixes the colors of every detection
+  along the line of sight; off, the default, shows each pixel in the color
+  of the nearest detection, like an opaque surface, and with the cut-away a
+  colored cross-section), *Momentum lines* (each detection drawn as a short
+  line along a momentum the electron could have there; needs X-ray off),
+  *Background* (dark or white), *Resolution* (noise resolution: Auto, full
+  or half), and the *Palette*.
 - **Render a video:** click the red dot among the tools below the view. The
   periodic table makes way for the render controls:
   - *Resolution:* the current view, 720p to 4K, square or portrait. Parts of
@@ -155,7 +148,6 @@ for reproducible screenshots:
 | `density=0.5` | Exposure. |
 | `kmax=4`, `gamma=0.5` | Tone curve: counts for full brightness, and gamma. |
 | `fog=0.6` | Depth fog on, at this strength (0.1–1). |
-| `panel=1` | Show the side panel (hidden by default). |
 | `overlay=0` | Hide the labels and controls on the view (the eye); `overlay=details` shows the details. |
 | `res=full` | Noise resolution: `auto` (default), `full` or `half`. |
 | `record=1` | Open the video render controls. |

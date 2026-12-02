@@ -1,4 +1,4 @@
-// Pointer gestures shared by the panel and the view controls.
+// Pointer gestures shared by the periodic table and the view controls.
 
 // Long-press (touch: the equivalent of shift-click). Fires after `ms` unless
 // the pointer lifts or moves > 10 px first; the click that follows is

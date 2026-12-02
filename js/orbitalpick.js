@@ -1,7 +1,7 @@
 // Which orbitals to show, picked on the view (STYLE.md). Pure logic, no
 // DOM: the controls in js/orbitalui.js call it, and the result is written to
-// state.visible, which stays the one source of truth (the panel legend,
-// print page and URL read it).
+// state.visible, which stays the one source of truth (the print page and
+// the URL read it).
 //
 // A pick is what the viewer chose, kept only to know what "tap again" steps
 // out to and which axis fans are open; null means everything is shown.

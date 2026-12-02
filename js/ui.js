@@ -1,11 +1,12 @@
-// Side panel (periodic table, element card, orbital legend, controls) and the
-// 2D overlay drawn over the WebGL canvas (atomic-radius ring, axes, scale bar).
+// The page's UI: the periodic table, the controls on the view and in the dock
+// (built here or in their own modules), keys, and the 2D overlay drawn over the
+// WebGL canvas (labels, atomic-radius ring, axes, scale bar).
 
-import { ELEMENTS, ORBITALS, stepElement } from './elements.js';
-import { SUBSHELLS, orbitalsOf, orbitalColor, L_HUE, SHELL_COLORS, PALETTE_COLORS, NEAREST_ONLY_SCHEMES } from './orbitals.js';
-import { atomsOf, occupiedAny, maxPeriod, collapsedRows, tableRow } from './selection.js';
+import { ELEMENTS, ORBITALS } from './elements.js';
+import { SUBSHELLS, orbitalColor } from './orbitals.js';
+import { atomsOf, collapsedRows, tableRow } from './selection.js';
 import { qToMat3, meanR2, hslCss } from './math.js';
-import { categoryClass, drawElementTile, renderTileCanvas, TILE_W } from './tile.js';
+import { categoryClass, drawElementTile, TILE_W } from './tile.js';
 import { onLongPress } from './press.js';
 import { createPopover } from './popover.js';
 import { paneK, scaleBarY, detailLines, topRightPane } from './overlaylayout.js';
@@ -23,24 +24,6 @@ export const CAPACITY = { 0: 2, 1: 6, 2: 10, 3: 14 };
 export function orbitalCss(o, el, scheme = 'shape') {
   const { hue, chroma: c } = orbitalColor(o, el, scheme);
   return hslCss(hue, Math.round(90 * c), Math.round(55 + 25 * (1 - c)));
-}
-
-// Color key under the Palette menu: [css color, label] chips, or a ramp
-// for momentum. Shape and gray need none (the legend swatches show shape).
-const keyCss = ([hue, c]) => hslCss(hue, Math.round(90 * c), Math.round(55 + 25 * (1 - c)));
-function paletteKey(scheme) {
-  const chip = (css, label) => h('span', {}, h('span', { class: 'chip', style: `background:${css}` }), label);
-  const P = PALETTE_COLORS;
-  switch (scheme) {
-    case 'subshell': return ['s', 'p', 'd', 'f'].map((x, l) => chip(keyCss([L_HUE[l], 1]), x));
-    case 'shell': return Object.entries(SHELL_COLORS).map(([n, css]) => chip(css, `n=${n}`));
-    case 'valence': return [chip(keyCss(P.valence.core), 'core'), chip(keyCss(P.valence.valence), 'valence')];
-    case 'phase': return [chip(keyCss(P.phase.plus), 'ψ > 0'), chip(keyCss(P.phase.minus), 'ψ < 0')];
-    case 'momentum': return [h('span', {}, 'slow '), h('span', { class: 'ramp',
-      style: `background:linear-gradient(to right, ${keyCss(P.momentum.slow)}, hsl(0 0% 70%), ${keyCss(P.momentum.fast)})` }),
-      h('span', {}, ' fast')];
-    default: return [];
-  }
 }
 
 export const SHELL_LETTER = { 1: 'K', 2: 'L', 3: 'M', 4: 'N', 5: 'O', 6: 'P' };
@@ -102,48 +85,12 @@ export function buildUI(app) {
   $('#ptable-toggle').addEventListener('click', () => app.setTableCollapsed(!app.tableCollapsed));
   pt.append(h('div', { id: 'pick-hint', class: 'pick-hint', hidden: '' }, 'Tap an element to compare'));
 
-  // ---------------------------------------------------- controls
-  const exposure = $('#exposure');
-  exposure.addEventListener('input', () => app.setDensity(sliderToDensity(+exposure.value)));
-  const gamma = $('#gamma');
-  gamma.addEventListener('input', () => app.setGamma(+gamma.value));
-  $('#equalize').addEventListener('change', e => app.setEqualize(e.target.checked));
-  $('#fixed-scale').addEventListener('change', e => app.setFixedScale(e.target.checked));
-  $('#cut').addEventListener('change', e => app.setCut(e.target.checked));
-  for (const r of document.querySelectorAll('input[name=colormode]')) {
-    r.addEventListener('change', e => { if (e.target.checked) app.setColor(e.target.value); });
-  }
-  $('#scheme').addEventListener('change', e => app.setScheme(e.target.value));
-  for (const r of document.querySelectorAll('input[name=streakmode]')) {
-    r.addEventListener('change', () => r.checked && app.setStreaks(r.value === 'off' ? false : r.value));
-  }
-  $('#fog').addEventListener('change', e => app.setFog(e.target.checked));
-  const fogStrength = $('#fog-strength');
-  fogStrength.addEventListener('input', () => app.setFogStrength(+fogStrength.value));
-  for (const r of document.querySelectorAll('input[name=bgmode]')) {
-    r.addEventListener('change', () => r.checked && app.setMode(r.value));
-  }
-  for (const r of document.querySelectorAll('input[name=resmode]')) {
-    r.addEventListener('change', () => r.checked && app.setResMode(r.value));
-  }
   buildViewControls(app);
   buildOrbitalControls(app);
   buildPaletteControl(app);
   buildAtomNav(app);
   buildInfo();
   buildDetails(app);
-  $('#pause').addEventListener('click', () => app.setPaused(!app.state.paused));
-  $('#step').addEventListener('click', () => app.step());
-  $('#debug-seed').addEventListener('change', e => app.setDebugSeed(e.target.checked));
-  $('#show-overlay').addEventListener('change', e => app.setOverlay(e.target.checked));
-  $('#reset-view').addEventListener('click', () => app.reset());
-  $('#save-png').addEventListener('click', () => app.savePng());
-  $('#print-page').addEventListener('click', () => app.openPrintPage());
-  $('#show-all').addEventListener('click', () => app.showAll());
-  $('#show-valence').addEventListener('click', () => app.showValence());
-  $('#radial-shells').addEventListener('click', () => app.setRadialMode('shell'));
-  $('#radial-subshells').addEventListener('click', () => app.setRadialMode('subshell'));
-  $('#radial-compare').addEventListener('click', () => app.setRadialMode('compare'));
 
   window.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
@@ -175,8 +122,7 @@ export function buildUI(app) {
 
 // ------------------------------------------------------------ view controls
 // The controls drawn on the view (#vbar, #v-play, #v-step; see STYLE.md).
-// They call the same app setters as the panel, and syncControls() updates
-// both, so the two stay in step while the panel copies remain.
+// syncControls() updates them from the state.
 
 // Exposure moves in third-stops: value n -> density 2^(n/3), within the
 // model's range [0.01, 3]; 0 is the default (1).
@@ -337,48 +283,7 @@ function syncViewControls(state) {
   $('#v-step').title = state.paused ? 'Step: draw one new frame' : 'Step: draw one new frame (pause first)';
 }
 
-// Exposure slider is logarithmic: value in [0, 100] -> density in [0.01, 3].
-export function sliderToDensity(v) { return 0.01 * Math.pow(300, v / 100); }
-export function densityToSlider(d) { return 100 * Math.log(d / 0.01) / Math.log(300); }
-
 export function syncControls(state) {
-  $('#exposure').value = densityToSlider(state.density);
-  $('#exposure-val').textContent = state.density.toFixed(state.density < 0.1 ? 3 : 2);
-  $('#gamma').value = state.gamma;
-  $('#gamma-val').textContent = state.gamma.toFixed(2);
-  $('#equalize').checked = state.equalize;
-  $('#fixed-scale').checked = state.fixedScale;
-  $('#cut').checked = state.cut;
-  $('#exposure').title = state.equalize
-    ? 'Peak expected detections per pixel = exposure x 20'
-    : 'Mean detections per pixel per frame (if the whole atom were in view)';
-  for (const r of document.querySelectorAll('input[name=colormode]')) r.checked = r.value === state.color;
-  $('#scheme').value = state.scheme;
-  const key = paletteKey(state.scheme);
-  $('#palette-key').replaceChildren(...key);
-  $('#palette-key').hidden = key.length === 0;
-  $('#palette-note').hidden = !(state.color !== 'nearest' && NEAREST_ONLY_SCHEMES.has(state.scheme));
-  // Momentum lines exist only in nearest color.
-  const nearest = state.color === 'nearest';
-  for (const r of document.querySelectorAll('input[name=streakmode]')) {
-    r.checked = r.value === (state.streaks || 'off');
-    r.disabled = !nearest;
-  }
-  $('#streak-row').classList.toggle('disabled', !nearest);
-  // Depth fog likewise (a blended pixel has no single depth).
-  $('#fog').checked = state.fogOn;
-  $('#fog').disabled = !nearest;
-  $('#fog-strength').value = state.fogStrength;
-  $('#fog-strength').disabled = !nearest || !state.fogOn;
-  $('#fog-val').textContent = state.fogStrength.toFixed(2);
-  $('#fog-row').classList.toggle('disabled', !nearest);
-  $('#streak-note').hidden = !(nearest && state.streaks);
-  for (const r of document.querySelectorAll('input[name=bgmode]')) r.checked = r.value === state.mode;
-  for (const r of document.querySelectorAll('input[name=resmode]')) r.checked = r.value === state.resMode;
-  $('#pause').textContent = state.paused ? 'Play' : 'Pause';
-  $('#step').disabled = !state.paused;
-  $('#debug-seed').checked = state.debugSeed;
-  $('#show-overlay').checked = state.overlay;
   document.body.classList.toggle('mode-white', state.mode === 'white');
   syncViewControls(state);
   syncPaletteControl(state);
@@ -423,186 +328,19 @@ export function updateTable(app) {
 export function updateElement(app) {
   const { state } = app;
   const atoms = atomsOf(state);
-  const [A, B] = atoms;
   updateTable(app);
-  renderCard(app, A, B);
-  renderLegend(app, atoms);
-  renderNotes(atoms);
+  syncInfo(modelNotes(atoms));
   syncOrbitalControls(app);
   syncAtomNav(app);
 }
 
-// ------------------------------------------------------------ element card
-// One atom: the tile and its data, with prev/next and Compare (⇄) buttons.
-// Two atoms: both tiles (A, B) with swap / remove, and a two-column table.
-function renderCard(app, A, B) {
-  const card = $('#element-card');
-  card.classList.toggle('cmp', !!B);
-  const steppers = [
-    stepButton('‹', `${B ? 'A: p' : 'P'}revious element (←)`, -1, stepElement(A.z, -1, B?.z), app),
-    stepButton('›', `${B ? 'A: n' : 'N'}ext element (→)`, +1, stepElement(A.z, +1, B?.z), app),
-  ];
-  if (!B) {
-    const cmp = h('button', { class: 'step' + (app.pickingSecond ? ' on' : ''),
-      title: 'Compare with another element: then tap it in the periodic table ' +
-        '(or shift-click / long-press an element)', 'aria-pressed': String(!!app.pickingSecond),
-      onclick: () => app.togglePicking() }, '⇄');
-    card.replaceChildren(
-      tileCanvas(A),
-      h('div', { class: 'card-info' },
-        h('div', { class: 'card-name-row' },
-          h('div', { class: 'card-name' }, A.name),
-          h('span', { class: 'stepper' }, ...steppers, cmp)),
-        h('div', { class: 'card-cat' }, A.category),
-        infoRow('Configuration', A.configShort, A.config),
-        infoRow('Period / Group', periodGroup(A)),
-        infoRow('Electronegativity', en(A)),
-        infoRow('1st ionization', `${A.ionizationEnergy.toFixed(3)} eV`),
-        infoRow('Atomic radius', `${A.atomicRadius.toFixed(0)} pm`, RADIUS_TITLE)),
-    );
-    return;
-  }
-  const side = (el, badge) => h('div', { class: 'cmp-atom' },
-    h('span', { class: 'badge' }, badge), tileCanvas(el, 0.6),
-    h('div', { class: 'cmp-name' }, el.name), h('div', { class: 'card-cat' }, el.category));
-  const row = (k, a, b, titleA, titleB) => h('tr', {},
-    h('th', {}, k), h('td', { title: titleA || '' }, a), h('td', { title: titleB || '' }, b));
-  card.replaceChildren(
-    h('div', { class: 'cmp-head' },
-      side(A, 'A'), side(B, 'B'),
-      h('span', { class: 'stepper cmp-actions' }, ...steppers,
-        h('button', { class: 'step', title: 'Swap A and B', onclick: () => app.swapAtoms() }, '⇆'),
-        h('button', { class: 'step', title: 'Stop comparing (Esc)', onclick: () => app.clearSecond() }, '×'))),
-    h('table', { class: 'cmp-table' },
-      h('thead', {}, h('tr', {}, h('th', {}), h('th', {}, `A · ${A.symbol}`), h('th', {}, `B · ${B.symbol}`))),
-      h('tbody', {},
-        row('Configuration', A.configShort, B.configShort, A.config, B.config),
-        row('Period / Group', periodGroup(A), periodGroup(B)),
-        row('Electronegativity', en(A), en(B)),
-        row('1st ionization', `${A.ionizationEnergy.toFixed(3)} eV`, `${B.ionizationEnergy.toFixed(3)} eV`),
-        row('Atomic radius', `${A.atomicRadius.toFixed(0)} pm`, `${B.atomicRadius.toFixed(0)} pm`, RADIUS_TITLE, RADIUS_TITLE))),
-  );
-}
-
-function tileCanvas(el, scale = 1) {
-  const c = h('canvas', { class: 'card-symbol', role: 'img',
-    'aria-label': `${el.name}, atomic number ${el.z}, mass ${el.mass}` });
-  renderTileCanvas(c, el, scale);
-  return c;
-}
 export const periodGroup = el => `${el.period} / ${el.group ?? 'f-block'}`;
-export const RADIUS_TITLE = 'Rahm atomic radius: where the free atom\'s electron density falls to ' +
-  '0.001 e/bohr³ (Rahm, Hoffmann & Ashcroft 2016)';
 export const en = el => (el.electronegativity == null ? '—' : el.electronegativity.toFixed(2));
-
-// ------------------------------------------------------------ orbital legend
-// The union of the selected atoms' subshells, grouped by shell (n). Shell
-// rows collapse; p/d/f rows expand to single orbitals. Visibility is shared:
-// hiding an orbital hides it in every pane. With two atoms the numeric
-// columns are per atom (electrons and r_rms for A and for B).
-function renderLegend(app, atoms) {
-  const { state } = app;
-  const cmp = atoms.length > 1;
-  const [A, B] = atoms;
-  $('#legend thead').replaceChildren(cmp
-    ? h('tr', {}, h('th', {}), h('th', {}), h('th', {}, 'Subshell'),
-      h('th', { class: 'num' }, `e⁻ ${A.symbol}`), h('th', { class: 'num' }, `e⁻ ${B.symbol}`),
-      h('th', { class: 'num', html: `r<sub>rms</sub> ${A.symbol}` }), h('th', { class: 'num', html: `r<sub>rms</sub> ${B.symbol}` }))
-    : h('tr', {}, h('th', {}), h('th', {}), h('th', {}, 'Subshell'), h('th', {}, 'e⁻'),
-      h('th', { class: 'num', html: 'Z<sub>eff</sub>' }),
-      h('th', { class: 'num', title: 'RMS radius √⟨r²⟩', html: 'r<sub>rms</sub> pm' })));
-
-  const occOf = (el, idx) => idx.reduce((a, i) => a + el.occupancy[i], 0);
-  // Swatch color (depth-based chroma) from the first atom that has it.
-  const owner = i => atoms.find(el => el.occupancy[i] > 0) || A;
-  const checkbox = (title, idx, onChange) => {
-    const occupied = idx.filter(i => occupiedAny(atoms, i));
-    const vis = occupied.filter(i => state.visible[i]).length;
-    const cb = h('input', { type: 'checkbox', title });
-    cb.checked = occupied.length > 0 && vis === occupied.length;
-    cb.indeterminate = vis > 0 && vis < occupied.length;
-    cb.disabled = occupied.length === 0;
-    cb.addEventListener('change', () => onChange(cb.checked));
-    return cb;
-  };
-
-  const rows = [];
-  const shown = SUBSHELLS.filter(x => x.period <= Math.max(2, maxPeriod(atoms)));
-  for (const n of [...new Set(shown.map(x => x.n))].sort((a, b) => a - b)) {
-    const shells = shown.filter(x => x.n === n);
-    const idxAll = shells.flatMap(sh => orbitalsOf(sh.id));
-    const totals = atoms.map(el => occOf(el, idxAll));
-    const any = totals.some(t => t > 0);
-    const openShell = app.expandedShells.has(n);
-    const scb = checkbox(`Show / hide shell n = ${n}`, idxAll, on => app.setVisibleMany(idxAll, on));
-    const label = h('td', { class: 'orb-label', colspan: '2' },
-      h('button', { class: 'caret', title: openShell ? 'Collapse shell' : 'Show subshells',
-        'aria-expanded': String(openShell), onclick: () => app.toggleShell(n) }, openShell ? '▾' : '▸'),
-      `n = ${n}`, h('span', { class: 'shell-letter' }, ` ${SHELL_LETTER[n]}`));
-    rows.push(h('tr', { class: 'shell' + (any ? '' : ' empty') },
-      h('td', {}, scb), label,
-      ...(cmp
-        ? [h('td', { class: 'num' }, totals[0] ? String(totals[0]) : '—'),
-          h('td', { class: 'num' }, totals[1] ? String(totals[1]) : '—'), h('td', {}), h('td', {})]
-        : [h('td', { class: 'num' }, totals[0] ? String(totals[0]) : '—'), h('td', {}), h('td', {})])));
-    if (!openShell) continue;
-
-    for (const sh of shells) {
-      const idx = orbitalsOf(sh.id);
-      const occs = atoms.map(el => occOf(el, idx));
-      const any = occs.some(o => o > 0);
-      const cb = checkbox('Show / hide this subshell', idx, on => app.setVisibleMany(idx, on));
-      const expandable = sh.l > 0 && any;
-      const open = expandable && app.expanded.has(sh.id);
-      const caret = expandable
-        ? h('button', { class: 'caret', title: open ? 'Collapse' : 'Show individual orbitals',
-            'aria-expanded': String(open), onclick: () => app.toggleExpanded(sh.id) }, open ? '▾' : '▸')
-        : h('span', { class: 'caret' });
-      const cap = CAPACITY[sh.l];
-      const numbers = cmp
-        ? [h('td', { class: 'num' }, occs[0] ? String(occs[0]) : '—'),
-          h('td', { class: 'num' }, occs[1] ? String(occs[1]) : '—'),
-          h('td', { class: 'num' }, rmsPm(A, sh)), h('td', { class: 'num' }, rmsPm(B, sh))]
-        : [h('td', { class: 'num' }, occs[0] ? `${occs[0]}/${cap}` : '—'),
-          h('td', { class: 'num' }, occs[0] ? A.zeffBySubshell[sh.id].toFixed(3) : ''),
-          h('td', { class: 'num' }, rmsPm(A, sh))];
-      rows.push(h('tr', { class: 'sub' + (any ? '' : ' empty') },
-        h('td', {}, cb),
-        h('td', { class: 'swatches' }, ...idx.map(i =>
-          h('span', { class: 'swatch', style: `background:${orbitalCss(ORBITALS[i], owner(i), app.state.scheme)}` }))),
-        h('td', { class: 'orb-label' }, caret, sh.id), ...numbers));
-
-      if (open) {
-        for (const i of idx) {
-          const o = ORBITALS[i];
-          const pips = el => (el.occupancy[i] === 0 ? '—' : (el.occupancy[i] === 2 ? '↑↓' : '↑'));
-          const ocb = checkbox('Show / hide this orbital', [i], on => app.setVisible(i, on));
-          rows.push(h('tr', { class: 'child' + (occupiedAny(atoms, i) ? '' : ' empty') },
-            h('td', {}, ocb),
-            h('td', { class: 'swatches' }, h('span', { class: 'swatch', style: `background:${orbitalCss(o, owner(i), app.state.scheme)}` })),
-            h('td', { class: 'orb-label', html: o.label }),
-            ...(cmp
-              ? [h('td', { class: 'pips num' }, pips(A)), h('td', { class: 'pips num' }, pips(B)), h('td', {}), h('td', {})]
-              : [h('td', { class: 'pips' }, pips(A)), h('td', {}), h('td', {})])));
-        }
-      }
-    }
-  }
-  $('#legend tbody').replaceChildren(...rows);
-}
 
 // RMS radius of a subshell in pm ('' if the atom has no such electrons).
 export function rmsPm(el, sh) {
   const z = el.zeffBySubshell[sh.id];
   return el.subshells[sh.id] ? (Math.sqrt(meanR2(sh.n, sh.l, z)) * BOHR_PM).toFixed(0) : '';
-}
-
-function renderNotes(atoms) {
-  const notes = modelNotes(atoms);
-  syncInfo(notes);
-  const note = $('#fill-note');
-  note.hidden = notes.length === 0;
-  note.textContent = notes.join(' ');
 }
 
 // Model caveats for these atoms, as sentences. Partly filled p/d/f
@@ -632,25 +370,10 @@ export function modelNotes(atoms) {
   return notes;
 }
 
-// Panel ‹ ›: step atom A (as ← → do), past B.
-function stepButton(label, title, dir, z, app) {
-  const b = h('button', { class: 'step', title, 'aria-label': title }, label);
-  if (!z) b.disabled = true;
-  else b.addEventListener('click', () => app.stepAtom(0, dir));
-  return b;
-}
-
-function infoRow(k, v, title) {
-  const val = h('span', { class: 'v' }, v);
-  if (title) val.title = title;
-  return h('div', { class: 'info-row' }, h('span', { class: 'k' }, k), val);
-}
-
-// Frame rate and render resolution, under the Resolution selector.
+// Frame rate and render resolution: the eye's details (js/details.js).
 export function updatePerf(fps, renderK = 1, paused = false) {
   const res = renderK > 1 ? `1/${renderK} resolution` : 'full resolution';
   const perf = (paused ? 'paused' : `${fps.toFixed(0)} fps`) + ` · ${res}`;
-  $('#perf').textContent = perf;
   syncPerf(perf);
   // The resolution icon shows what is drawn (Auto may have dropped to half).
   const v = $('#v-res'), k = String(renderK > 1 ? 2 : 1);
@@ -805,7 +528,7 @@ function drawScaleBar(ctx, box, pxPerBohr, k, { dpr, fg, halo, hw }) {
   haloText(ctx, label, bx + (len * pxPerBohr) / 2, by - 7 * dpr, halo, hw);   // centred above the bar
 }
 
-// Element tile (same rendering as the side-panel card) with name, category
+// Element tile (as on the print page) with name, category
 // and configuration beside it, top-left of the pane.
 function drawPaneLabel(ctx, state, el, box, k, kt, { dpr, fg, halo, hw, badge, compact }) {
   const tx = box.left + 16 * k * dpr, ty = box.top + 16 * k * dpr;

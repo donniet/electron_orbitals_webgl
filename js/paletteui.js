@@ -1,9 +1,8 @@
 // Palette picker on the view (#v-palette in the bar; STYLE.md): one button
 // showing the current palette's icon; clicking it opens every palette in a
 // row above it. Hovering one previews it on the view (state.schemePreview,
-// never the palette itself); clicking picks it (app.setScheme, the panel
-// menu's setter). Phase and Momentum color the nearest detection, so
-// picking them turns X-ray off, as the panel menu does.
+// never the palette itself); clicking picks it (app.setScheme). Phase and
+// Momentum color the nearest detection, so picking them turns X-ray off.
 
 import { COLOR_SCHEMES, NEAREST_ONLY_SCHEMES } from './orbitals.js';
 import { paletteIcon } from './paletteicons.js';

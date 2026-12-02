@@ -25,7 +25,6 @@
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
 //   ?palettes=open  open the palette picker's row (for screenshots)
-//   ?panel=1      show the side panel (hidden by default)
 //   ?overlay=0    start with the labels and controls on the view hidden (the eye);
 //                 ?overlay=details with the details shown
 //   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider, or ?open=info the ⓘ sheet
@@ -39,20 +38,14 @@ import { createScaleAnimator, prefersReducedMotion, defaultOrientation } from '.
 import { loadTables } from './tables.js';
 import { attachControls } from './controls.js';
 import { buildUI, syncControls, updateElement, updateTable, updatePerf, drawOverlay } from './ui.js';
-import { atomsOf, paneViews, defaultExpandedShells } from './selection.js';
+import { atomsOf, paneViews } from './selection.js';
 import { configModel } from './orbitalpick.js';
-import { createRadialPlot, radialMode } from './radial.js';
 import { placeAtomNav } from './atomnav.js';
 import { placeDetails, drawDetails, detailsShown, detailsImage } from './details.js';
 import { createRecorderUI } from './recordui.js';
 
 const params = new URLSearchParams(location.search);
 
-// The side panel is hidden: everything it held is on the view or in the
-// dock. ?panel=1 shows it again.
-const panelEl = document.getElementById('panel');
-panelEl.hidden = params.get('panel') !== '1';
-document.body.classList.toggle('no-panel', panelEl.hidden);
 
 // Default orientation: see view.js. Gentle spin at start (about view +y),
 // unless the viewer prefers reduced motion or ?spin=0. A fling replaces it;
@@ -62,7 +55,7 @@ function defaultSpin() {
   return { axis: [0, 1, 0], rate: 0.0025 };            // rad/ms (~14 deg/s)
 }
 
-// The settings Reset (↻, r, the panel button) returns to: the page with no
+// The settings Reset (↻, r) returns to: the page with no
 // URL options. URL options start from these too.
 const DEFAULTS = {
   density: 1, gamma: 0.5, kMax: 4, equalize: false, fixedScale: false,
@@ -103,9 +96,8 @@ const state = {
 };
 
 // After A or B changes: expand the selection's shells, re-try full
-// resolution for the new workload, refresh the panel and redraw.
+// resolution for the new workload, refresh the controls and redraw.
 function selectionChanged() {
-  app.expandedShells = defaultExpandedShells(atomsOf(state));
   if (app.orbPick) state.visible = configModel.mask(app.orbPick, atomsOf(state));   // e.g. a new common core
   if (state.resMode === 'auto') { renderK = 1; slowSince = null; }
   updateElement(app);
@@ -117,22 +109,13 @@ function hiddenParam(v) {
   return ORBITALS.map((o, i) => !hidden.has(i));
 }
 
-function syncRadialButtons() {
-  const mode = radialMode(state, state.element);
-  document.getElementById('radial-compare').hidden = !state.second;
-  for (const [id, m] of [['radial-shells', 'shell'], ['radial-subshells', 'subshell'], ['radial-compare', 'compare']]) {
-    const b = document.getElementById(id);
-    b.classList.toggle('on', mode === m);
-    b.setAttribute('aria-pressed', String(mode === m));
-  }
-}
-
 function loadCollapsed() {
   try {
     const v = localStorage.getItem('orbitals.tableCollapsed');
     if (v === '1' || v === '0') return v === '1';
   } catch { /* storage unavailable */ }
-  return matchMedia('(max-width: 640px), (orientation: portrait) and (max-width: 1024px)').matches;
+  // Starts collapsed where the full table would crowd the view: phones (either way up) and short windows.
+  return matchMedia('(max-width: 640px), (orientation: portrait) and (max-width: 1024px), (max-height: 600px)').matches;
 }
 
 function clampInt(v, lo, hi, dflt) {
@@ -198,7 +181,7 @@ const app = {
     state.second = null;
     if (had) selectionChanged();
   },
-  // ‹ › (on the view and the panel, ← →): step atom A (which = 0) or B (1)
+  // ‹ › (on the view, ← →): step atom A (which = 0) or B (1)
   // to the next selectable element, past the other atom, so a pair stays a
   // pair. What is shown carries over (a pick is re-applied to the new
   // atoms), so one subshell can be followed along a period.
@@ -243,10 +226,9 @@ const app = {
   setStreaks(m) { state.streaks = m; syncControls(state); dirty = true; },
   setFog(on) { state.fogOn = on; syncControls(state); dirty = true; },
   setFogStrength(s) { state.fogStrength = s; syncControls(state); dirty = true; },
-  setRadialMode(m) { state.radialMode = m; radialKey = ''; syncRadialButtons(); dirty = true; },
+  setRadialMode(m) { state.radialMode = m; dirty = true; },   // the details chart: shell | subshell | compare
   setMode(m) { state.mode = m; syncControls(state); dirty = true; },
   setPaused(p) { state.paused = p; syncControls(state); },
-  setDebugSeed(b) { state.debugSeed = b; syncControls(state); dirty = true; },
   setOverlay(b) { state.overlay = b; if (!b) state.details = false; syncControls(state); dirty = true; },
   // The eye: 'shown' (labels and controls), 'details' (and the element
   // facts, radial chart and frame rate), 'hidden' (a clean picture).
@@ -260,11 +242,6 @@ const app = {
     const now = !state.overlay ? 'hidden' : state.details ? 'details' : 'shown';
     app.setLabels({ shown: 'details', details: 'hidden', hidden: 'shown' }[now]);
   },
-  // Panel checkboxes: a custom set, so the view's pick is forgotten.
-  setVisible(i, b) { state.visible[i] = b; app.orbPick = null; updateElement(app); dirty = true; },
-  setVisibleMany(idx, b) { for (const i of idx) state.visible[i] = b; app.orbPick = null; updateElement(app); dirty = true; },
-  showAll() { app.setOrbPick(null); },
-  showValence() { app.setOrbPick(configModel.valence()); },
   // Orbital controls on the view (js/orbitalpick.js, js/orbitalui.js): the
   // pick says what was chosen; state.visible is written from it.
   orbPick: null,
@@ -293,19 +270,9 @@ const app = {
     try { localStorage.setItem('orbitals.tableCollapsed', b ? '1' : '0'); } catch { /* storage unavailable */ }
     updateTable(app);
   },
-  expanded: new Set(),
-  expandedShells: defaultExpandedShells([state.element]),
-  toggleShell(n) {
-    if (app.expandedShells.has(n)) app.expandedShells.delete(n); else app.expandedShells.add(n);
-    updateElement(app);
-  },
-  toggleExpanded(id) {
-    if (app.expanded.has(id)) app.expanded.delete(id); else app.expanded.add(id);
-    updateElement(app);
-  },
   // Reset: the view (orientation, zoom, spin), every rendering setting and
   // the orbitals shown go back to the defaults. The atoms, the background,
-  // play / pause and the panel's own layout stay.
+  // play / pause, the eye and the table's layout stay.
   reset() {
     Object.assign(state, DEFAULTS);
     state.schemePreview = null;
@@ -314,7 +281,7 @@ const app = {
     state.spin = defaultSpin();
     renderK = 1;
     slowSince = null;
-    app.setOrbPick(null);              // every orbital; refreshes the panel
+    app.setOrbPick(null);              // every orbital; refreshes the controls
     syncControls(state);
     recorder.refresh();
     dirty = true;
@@ -429,11 +396,7 @@ const recorder = createRecorderUI({
     return h;
   },
 });
-const radial = createRadialPlot(
-  document.getElementById('radial'),
-  document.getElementById('radial-tip'),
-  document.getElementById('radial-legend'));
-let radialKey = '', detailsKey = '';
+let detailsKey = '';
 syncControls(state);
 updateElement(app);
 if (params.get('z2')) app.toggleSecond(clampInt(params.get('z2'), 1, ELEMENTS.length, 0));
@@ -525,14 +488,13 @@ function frame(t) {
     if (placeDetails(lastViews, overlay, state)) detailsKey = '';
     recorder.drawCrop(overlay);
     dirty = false;
-    // Radial inset only changes with the element or the *target* view scale,
-    // so it updates once per switch rather than every animation frame.
+    // The details chart only changes with the atoms, the *target* view
+    // scale, its mode and the theme, so it redraws once per switch rather
+    // than every animation frame (or when placeDetails resized it).
     const target = viewGeometry(state.element, glCanvas.width, glCanvas.height, state.zoom, state.fixedScale);
-    const radialW = document.getElementById('radial').clientWidth;   // redraw after layout changes
-    const key = `${state.element.z}|${state.second?.z ?? 0}|${state.fixedScale}|${target.halfExtent[1].toFixed(4)}|${radialW}|${state.radialMode}`;
-    if (key !== radialKey) { radialKey = key; radial.draw(state, target); syncRadialButtons(); }
-    const dKey = `${key}|${state.mode}|${detailsShown(state)}`;
-    if (dKey !== detailsKey) { detailsKey = dKey; drawDetails(state, target); }
+    const key = `${state.element.z}|${state.second?.z ?? 0}|${state.fixedScale}|${target.halfExtent[1].toFixed(4)}` +
+      `|${state.radialMode}|${state.mode}|${detailsShown(state)}`;
+    if (key !== detailsKey) { detailsKey = key; drawDetails(state, target); }
   }
   const dt = t - lastT;
   lastT = t;

@@ -1,9 +1,9 @@
 # STYLE.md — controls on the view
 
 How controls that sit on the electron-cloud view look and behave. The side
-panel has been emptied into the view one control at a time and is now
-hidden (`?panel=1` shows it); everything that
-moves follows these rules so the view stays one coherent instrument.
+panel was emptied into the view one control at a time and then removed
+(the last version with it is tagged `panel-optional`, `?panel=1`);
+everything follows these rules so the view stays one coherent instrument.
 Code: `#vbar`, `#vorbs` and the tools dock `#vtools` in `index.html`, the "view
 controls" section of `css/style.css`, `buildViewControls` /
 `syncViewControls` in `js/ui.js`. The orbital controls are in
@@ -28,8 +28,8 @@ popover rows in `js/popover.js`.
 5. **Our words, not a camera's.** Camera ideas are welcome as interaction
    patterns, but names and numbers are the model's own: *Exposure* (mean
    detections per pixel), *Tone* (γ), never ISO or f-stops.
-6. **One state, many views.** A control on the view calls the same `app`
-   setter as its panel twin; `syncControls()` updates both. Never keep state
+6. **One state, many views.** A control calls an `app` setter;
+   `syncControls()` updates every control from the state. Never keep state
    in a control. A hover preview is not state either: it goes to
    `state.preview` (orbitals) or `state.schemePreview` (palette), which only
    the renderer reads, ahead of the real value. The one thing a control may
@@ -99,7 +99,7 @@ popover rows in `js/popover.js`.
   - *Shown* (default): labels and controls.
   - *Details*: also period / group, electronegativity and ionization
     energy under the labels, and top-right the radial density chart
-    (`js/details.js`: the panel's chart with its legend drawn in, on a
+    (`js/details.js`: the radial chart of `radial.js` with its legend drawn in, on a
     backing card in the view's theme — data needs that card over the
     speckle; click cycles Shells, Subshells, A vs B; hover reads values)
     and the frame rate.
@@ -163,7 +163,7 @@ that shows its value, with its slider in a popover row above it.
   0.05 from 0.10 to 1.00.
 - **Off is the slider's left end** for a setting that can be off (Depth
   fog): one control, no separate switch. Moving it back on restores the
-  last strength (as does the panel checkbox or `f`).
+  last strength (as does `f`).
 - **Double-click the slider's name to reset** to the default (off, for
   Depth fog); say so in its tooltip.
 - A value button that cannot apply is disabled like a toggle, and its row
@@ -198,13 +198,13 @@ that shows its value, with its slider in a popover row above it.
   multi-state control, never "pressed".
 - Save PNG and Print are the same actions as `s` / `p`: this frame, with
   the overlay if it is shown; the print page of this view.
-- **Reset** (↻, `r` and the panel's Reset button: one action, `app.reset`)
+- **Reset** (↻ and `r`: one action, `app.reset`)
   returns the view (orientation, zoom, spin), every rendering setting
   (Exposure, Tone and its kmax, Cut away, X-ray, Momentum, Palette,
   Resolution, Equalize, Fixed scale, fog) and the orbitals shown (all) to
   the built-in defaults: the page with no URL options (`DEFAULTS` in
   `js/main.js`). It keeps the atoms, the background (a viewing preference,
-  like a theme), play/pause (transport) and the panel's own layout. A new
+  like a theme), play/pause (transport), the eye and the table's layout. A new
   setting that changes the picture belongs in `DEFAULTS`.
 
 ### Element steppers (`.vnav`, `js/atomnav.js`)
@@ -257,7 +257,7 @@ that shows its value, with its slider in a popover row above it.
   Momentum color the nearest detection, so picking them turns X-ray off).
 
 ### Orbital chips (`#vorbs`)
-What is shown is `state.visible` (shared with the panel table, the print
+What is shown is `state.visible` (shared with the print
 page and the URL); what was picked is `app.orbPick`, kept only to know what
 "tap again" steps out to and which menus and fans stay open.
 

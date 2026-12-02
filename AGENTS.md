@@ -35,8 +35,8 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 
 | Path | Role |
 |---|---|
-| `index.html`, `css/style.css` | Page and styles (responsive: stacked layout in portrait/narrow, compact strip on short screens). `css/categories.css`: element-category colors, shared with the print page. |
-| `STYLE.md` | Style guide for controls on the view (`#vbar`, transport, orbital chips, palette picker): halo legibility, both themes, toggle/slider anatomy, tap/hover behaviour, icons, tooltips. Follow it when moving a panel control onto the view. |
+| `index.html`, `css/style.css` | Page and styles: the view with its controls, and below it the dock (periodic table or render bar, and the tools). Narrow stages put the view's controls in strips below it; the table collapses to one row on phones and short windows. `css/categories.css`: element-category colors, shared with the print page. |
+| `STYLE.md` | Style guide for the controls on the view and in the dock (bar, orbital chips, popovers, tools, the eye, ⓘ): halo legibility, both themes, toggle/slider anatomy, tap/hover behaviour, icons, tooltips. Follow it when moving a panel control onto the view. |
 | `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme) and model notes. State comes in the URL (`printParams` in `main.js`). |
 | `js/main.js` | App state, frame loop, resize, render scale (Auto/Full/Half), spin, selection actions. |
 | `js/renderer.js` | WebGL renderer: `renderViews` (one pane per atom), `splitViews`, view geometry (`viewRadius`, `baseHalf`), equalize gains, d/f peak search. |
@@ -49,7 +49,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/selection.js` | The selected atoms A (+ optional B) and everything derived from their union. |
 | `js/math.js` | CPU mirrors of the shader (column density, `pcg4d`, Poisson) used by tests, plus quaternions. |
 | `js/record.js`, `js/recordui.js`, `js/mux-mp4.js`, `js/mux-webm.js` | Video recording: frame plan, offscreen rendering at a fixed scale (centre crop of the view), WebCodecs encoding, codec levels; the red dot and recording controls; hand-written MP4 (H.264) and WebM (VP9/AV1/VP8) muxers. The UI calls it *Render*; the code says record. |
-| `js/ui.js`, `js/radial.js`, `js/tile.js`, `js/controls.js`, `js/view.js`, `js/tables.js` | Panel/overlay, radial-density chart, element tile, input, scale animation, table loader. |
+| `js/ui.js`, `js/radial.js`, `js/tile.js`, `js/controls.js`, `js/view.js`, `js/tables.js` | Periodic table, view controls, keys and the canvas overlay; radial-density chart (details and print page); element tile; input; scale animation; table loader. There is no side panel (removed; tag `panel-optional` has the last version with it). |
 | `js/orbitalpick.js`, `js/orbitalui.js`, `js/orbicons.js` | Orbital show/hide on the view: pick models (pure: tap = show only, tap again = one level up, noble-gas core menus; writes `state.visible`), the chips with hover preview (`state.preview`) and menus, and the lobe icons (traced contours of the projected density, start orientation). |
 | `js/paletteui.js`, `js/paletteicons.js` | Palette picker on the view: a row of palette icons drawn in the renderer's colors (white theme = exact dual), hover preview via `state.schemePreview`. |
 | `js/press.js` | Long-press helper (touch stand-in for shift-click). |
@@ -150,8 +150,8 @@ timeout 240 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
   Look at them; check overlaps, clipping and both themes.
 - **Reproducible frames:** URL options `?z=26&debug=1&paused=1&spin=0&res=full`
   (also `z2=` for a second atom, `mode=white`, `equalize=1`, `scale=fixed`, `cut=1`,
-  `color=blend` (default is nearest), `scheme=`, `record=1`, `panel=1` (the
-  side panel, hidden by default),
+  `color=blend` (default is nearest), `scheme=`, `record=1`, `overlay=0` /
+  `overlay=details` (the eye),
   `density=`, `hide=`, `pick=3d`; for screenshots of things hover opens,
   `unfold=3d` or `unfold=core:Ar`, `palettes=open`, `open=exposure`,
   `open=tone` or `open=fog`; the full list is at the
@@ -171,7 +171,7 @@ timeout 240 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
 ## Charts and color
 
 Chart colors are validated with the dataviz palette validator (lightness band,
-CVD separation, contrast against the dark panel `#151922`). The radial chart
+CVD separation, contrast against the dark surface `#151922`, the dock and the details chart's card). The radial chart
 uses color = shell n and dash = l (s solid, p dashed, d dotted, f dash-dot);
 A vs B uses solid/dashed with a validated pair. Re-validate when adding series.
 

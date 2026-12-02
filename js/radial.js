@@ -45,9 +45,9 @@ function lineSample(color, dash = []) {
     `stroke="${color}" stroke-width="2"${da}/></svg>`;
 }
 
-// Neutral inks (axes, grid, labels, the total curve) per surface: the dark
-// panel, or white paper on the print page. The series colors are the same
-// on both; they were also validated on #ffffff (same results: contrast,
+// Neutral inks (axes, grid, labels, the total curve) per surface: dark
+// (#151922, the details card on a dark view), or white (the print page, the
+// card on a white view). The series colors are the same on both; they were also validated on #ffffff (same results: contrast,
 // lightness and normal-vision PASS, CVD n5/n6 in the 6-8 band, which the
 // direct labels cover).
 const INKS = {

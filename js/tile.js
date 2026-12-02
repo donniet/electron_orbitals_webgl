@@ -1,6 +1,6 @@
 // Periodic-table tile (category color, Z, symbol, atomic mass), drawn with
-// the 2D canvas API so the same rendering is used in the side-panel card
-// and on the canvas overlay (and therefore in saved PNGs).
+// the 2D canvas API so the same rendering is used on the view's overlay
+// (and therefore in saved PNGs) and on the print page.
 //
 // Category colors stay defined once, as CSS custom properties
 // (--cat-<slug> in css/style.css); this module reads them from there.

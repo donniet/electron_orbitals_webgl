@@ -1,6 +1,6 @@
 // Printable page (print.html): one frame of the current view rendered on
 // white at print resolution, in a box marking the bounds of the rendering,
-// with ruled space for notes above and below and the side panel's details
+// with ruled space for notes above and below and the element's details
 // (element card, orbital table, radial density, model notes) underneath.
 //
 // The app's Print button passes the view in the URL (see printParams in

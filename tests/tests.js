@@ -1255,27 +1255,17 @@ test('GPU streaks: the streak pass is the nearest covering segment (CPU gather),
   }
 });
 
-await testAsync('app: Momentum row follows the URL, needs nearest color, m toggles off/local', async () => {
-  const f = document.createElement('iframe');
-  f.style.cssText = 'position:absolute;left:-10000px;width:1400px;height:1000px';
-  f.src = '../index.html?z=5&paused=1&spin=0&streaks=local';
-  document.body.append(f);
-  const q = sel => f.contentDocument?.querySelector(sel);
-  const t0 = performance.now();
-  while (!q('input[name=streakmode][value=local]')?.checked) {
-    if (performance.now() - t0 > 60000) throw new Error('app did not load');
-    await new Promise(r => setTimeout(r, 50));
-  }
-  assert(!q('#streak-note').hidden, 'note shown');
+await testAsync('app: Momentum follows the URL, needs nearest color, m toggles off/local', async () => {
+  const f = await loadApp('z=5&paused=1&spin=0&streaks=local');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel), st = app.state;
+  assert(st.streaks === 'local' && q('#v-momentum').getAttribute('aria-pressed') === 'true', 'on from the URL');
   const key = k => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: k }));
-  q('input[name=colormode][value=blend]').click();
-  assert(q('input[name=streakmode][value=local]').disabled && q('#streak-note').hidden, 'blend disables');
+  q('#v-xray').click();
+  assert(q('#v-momentum').disabled && q('#v-momentum').getAttribute('aria-pressed') === 'false', 'X-ray disables it');
   key('m');
-  assert(q('input[name=streakmode][value=off]').checked && q('#streak-note').hidden, 'm: local -> off');
+  assert(st.streaks === false, 'm: local -> off');
   key('m');
-  assert(q('input[name=streakmode][value=local]').checked, 'm: off -> local');
-  assert(q('input[name=colormode][value=nearest]').checked && !q('input[name=streakmode][value=local]').disabled,
-    'm switches back to nearest color');
+  assert(st.streaks === 'local' && st.color === 'nearest' && !q('#v-momentum').disabled, 'm: off -> local, back to nearest color');
   f.remove();
 });
 
@@ -1318,24 +1308,16 @@ test('GPU depth fog: each detection dims by its depth (whole and cut), hue kept,
 });
 
 await testAsync('app: Depth fog follows the URL, needs nearest color, f toggles', async () => {
-  const f = document.createElement('iframe');
-  f.style.cssText = 'position:absolute;left:-10000px;width:1400px;height:1000px';
-  f.src = '../index.html?z=5&paused=1&spin=0&fog=0.5';
-  document.body.append(f);
-  const q = sel => f.contentDocument?.querySelector(sel);
-  const t0 = performance.now();
-  while (!q('#fog')?.checked) {
-    if (performance.now() - t0 > 60000) throw new Error('app did not load');
-    await new Promise(res => setTimeout(res, 50));
-  }
-  assert(q('#fog-strength').value === '0.5' && q('#fog-val').textContent === '0.50', 'strength from URL');
+  const f = await loadApp('z=5&paused=1&spin=0&fog=0.5');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel), st = app.state;
+  assert(st.fogOn && st.fogStrength === 0.5 && q('#v-fog-cap').textContent === '0.50', 'strength from the URL');
   const key = k => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: k }));
   key('f');
-  assert(!q('#fog').checked && q('#fog-strength').disabled, 'f: off');
-  q('input[name=colormode][value=blend]').click();
-  assert(q('#fog').disabled, 'blend disables');
+  assert(!st.fogOn && q('#v-fog-cap').textContent === 'off', 'f: off');
+  q('#v-xray').click();
+  assert(q('#v-fog-btn').disabled, 'X-ray disables it');
   key('f');
-  assert(q('#fog').checked && q('input[name=colormode][value=nearest]').checked, 'f: on, back to nearest');
+  assert(st.fogOn && st.color === 'nearest' && !q('#v-fog-btn').disabled, 'f: on, back to nearest');
   f.remove();
 });
 
@@ -1447,33 +1429,16 @@ test('GPU phase and momentum palettes match the CPU mirror at each detection', (
   }
 });
 
-await testAsync('app: Palette menu follows the URL, recolors legend swatches, carried to print', async () => {
-  const f = document.createElement('iframe');
-  f.style.cssText = 'position:absolute;left:-10000px;width:1400px;height:1000px';
-  f.src = '../index.html?z=26&paused=1&spin=0&scheme=shell';
-  document.body.append(f);
-  const q = sel => f.contentDocument?.querySelector(sel);
-  const t0 = performance.now();
-  while (!(q('#scheme')?.value === 'shell' && q('#legend .swatch'))) {
-    if (performance.now() - t0 > 60000) throw new Error('app did not load');
-    await new Promise(res => setTimeout(res, 50));
-  }
-  const swatches = () => [...f.contentDocument.querySelectorAll('#legend .swatch')].map(s => s.style.background);
-  const shell = swatches();
-  const sel = q('#scheme');
-  sel.value = 'gray';
-  sel.dispatchEvent(new Event('change'));
-  const gray = swatches();
-  assert(gray.length === shell.length && gray.join() !== shell.join(), 'swatches recolored');
-  assert(gray.every(c => { const m = c.match(/\d+/g); return m && m[0] === m[1] && m[1] === m[2]; }), `gray swatches: ${gray[0]}`);
-  assert(q('#palette-key').hidden, 'no key for gray');
-  q('input[name=colormode][value=blend]').click();
-  sel.value = 'phase';
-  sel.dispatchEvent(new Event('change'));
-  assert(q('input[name=colormode][value=nearest]').checked, 'phase switches to nearest');
-  assert(!q('#palette-key').hidden && q('#palette-key').textContent.includes('ψ < 0'), 'phase key');
-  q('input[name=colormode][value=blend]').click();
-  assert(!q('#palette-note').hidden, 'note: phase needs nearest');
+await testAsync('app: Palette follows the URL; nearest-only palettes turn X-ray off; carried to print', async () => {
+  const f = await loadApp('z=26&paused=1&spin=0&scheme=shell');
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel), st = app.state;
+  assert(st.scheme === 'shell' && q('#v-palette').getAttribute('aria-label') === 'Palette: Shell', 'from the URL');
+  q('#v-xray').click();
+  q('#v-palette').click();
+  q('#v-palpop [data-scheme=phase]').click();
+  assert(st.scheme === 'phase' && st.color === 'nearest', 'phase switches X-ray off');
+  q('#v-xray').click();
+  assert(/With X-ray on, Shape is drawn/.test(q('#v-palette').title), 'X-ray back on: the button says Shape is drawn');
   f.remove();
   const p = await loadFrame('../print.html?z=26&seed=7&paper=letter&grain=4&scheme=subshell');
   const cap = p.contentDocument.getElementById('caption').textContent;
@@ -1496,7 +1461,7 @@ async function loadApp(query, size = 'width:1400px;height:1000px') {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-await testAsync('app: orbital chips solo, step up, add (shift), keys, panel stays in sync', async () => {
+await testAsync('app: orbital chips solo, step up, add (shift), keys', async () => {
   const f = await loadApp('z=26&paused=1&spin=0');
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector(sel);
   const shown = () => app.state.visible.flatMap((v, i) => (v && EL('Fe').occupancy[i] ? [ORBITALS[i].id] : [])).join(' ');
@@ -1512,18 +1477,11 @@ await testAsync('app: orbital chips solo, step up, add (shift), keys, panel stay
   q('#vorbs [data-key="3d"]').click();
   q('#vorbs [data-key="4s"]').dispatchEvent(new f.contentWindow.MouseEvent('click', { bubbles: true, shiftKey: true }));
   assert(shown() === '4s 3dxy 3dyz 3dxz 3dx2-y2 3dz2', `shift adds 4s: ${shown()}`);
-  // the panel legend follows: 3p unchecked, 3d checked
-  const legendChecked = () => [...q('#legend tbody').querySelectorAll('tr.sub')]
-    .filter(tr => tr.querySelector('input').checked).map(tr => tr.querySelector('.orb-label').textContent.replace(/[▸▾\s]/g, '')).join();
-  assert(legendChecked() === '3d,4s', `legend: ${legendChecked()}`);
   const key = k => f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: k }));
   key('a');
   assert(app.orbPick === null && app.state.visible.every(Boolean), 'a: all');
   key('v');
   assert(q('#vorbs [data-key=valence]').getAttribute('aria-pressed') === 'true' && shown() === '4s 3dxy 3dyz 3dxz 3dx2-y2 3dz2', 'v: valence');
-  // a panel checkbox makes a custom set: the pick is forgotten
-  q('#legend tbody tr.sub input:not(:checked):not(:disabled)').click();
-  assert(app.orbPick === null && q('#vorbs [data-key=valence]').getAttribute('aria-pressed') === 'false', 'panel: custom');
   f.remove();
 });
 
@@ -1619,13 +1577,12 @@ await testAsync('app: depth fog is a value button whose slider starts at Off; di
   q('#v-fog-btn').click();
   slide(11);
   assert(st.fogOn && Math.abs(st.fogStrength - 0.6) < 1e-9 && q('#v-fog-cap').textContent === '0.60', `fog ${st.fogStrength}`);
-  assert(q('#fog').checked && q('#fog-strength').value === '0.6', 'panel follows');
   slide(19);
   assert(Math.abs(st.fogStrength - 1) < 1e-9, 'right end: 1.00');
   slide(0);
   assert(!st.fogOn && Math.abs(st.fogStrength - 1) < 1e-9 && q('#v-fog-cap').textContent === 'off', 'left end: off, strength kept');
-  q('#fog').click();
-  assert(st.fogOn && q('#v-fog').value === '19' && q('#v-fog-cap').textContent === '1.00', 'the panel checkbox brings it back');
+  app.setFog(true);
+  assert(st.fogOn && q('#v-fog').value === '19' && q('#v-fog-cap').textContent === '1.00', 'f / back on: the last strength');
   // The icon draws the curve: flat when off, falling when on.
   const yEnd = () => +q('#v-fog-curve').getAttribute('d').split(' ').pop();
   assert(yEnd() > 14, `strong fog falls to the bottom (${yEnd()})`);
@@ -1676,8 +1633,7 @@ await testAsync('app: the eye cycles shown, details, hidden (a clean picture); o
   q('#v-overlay').click();
   assert(app.state.overlay && app.state.details && labels() === 'details', 'then details');
   q('#v-overlay').click();
-  assert(!app.state.overlay && !app.state.details && labels() === 'hidden' && q('#show-overlay').checked === false,
-    'then hidden; the panel checkbox follows');
+  assert(!app.state.overlay && !app.state.details && labels() === 'hidden', 'then hidden');
   assert(!shown('#vbar') && !shown('#vorbs'), 'the bar and orbital chips over the view hide');
   assert(shown('#vtools') && shown('#v-overlay'), 'the dock stays');
   f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 'o' }));
@@ -1749,7 +1705,6 @@ await testAsync('app: palette picker opens, previews on hover, picks, closes', a
   assert(app.state.schemePreview === 'shell' && app.state.scheme === 'shape', 'hover previews only');
   q('#v-palpop [data-scheme=shell]').click();
   assert(app.state.scheme === 'shell' && app.state.schemePreview === null && q('#v-palpop').hidden, 'click picks and closes');
-  assert(q('#scheme').value === 'shell', 'panel menu follows');
   q('#v-palette').click();
   q('#v-palpop [data-scheme=phase]').click();
   assert(app.state.scheme === 'phase' && app.state.color === 'nearest', 'phase turns X-ray off');
@@ -1779,16 +1734,13 @@ await testAsync('app: reset restores the view, every setting and the orbitals, k
   assert(st.visible.every(Boolean) && app.orbPick === null && st.preview === null, 'every orbital shown');
   assert(st.element.symbol === 'Fe' && st.second?.symbol === 'Kr', 'atoms kept');
   assert(st.mode === 'white' && st.paused, 'background and pause kept');
-  assert(q('#v-exposure-cap').textContent === '1.00' && q('#scheme').value === 'shape' &&
+  assert(q('#v-exposure-cap').textContent === '1.00' && q('#v-palette').getAttribute('aria-label') === 'Palette: Shape' &&
     q('#v-cut').getAttribute('aria-pressed') === 'false', 'controls follow');
   assert(q('#v-reset').title.includes('(r)'), 'tooltip names the key');
-  // r and the panel button do the same.
+  // r does the same.
   app.setCut(true);
   f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { key: 'r' }));
   assert(!st.cut, 'r resets');
-  app.setCut(true);
-  q('#reset-view').click();
-  assert(!st.cut, 'the panel button resets');
   f.remove();
 });
 
