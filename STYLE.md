@@ -5,11 +5,12 @@ panel was emptied into the view one control at a time and then removed
 (the last version with it is tagged `panel-optional`, `?panel=1`);
 everything follows these rules so the view stays one coherent instrument.
 Code: `#vbar`, `#vorbs` and the tools dock `#vtools` in `index.html`, the "view
-controls" section of `css/style.css`, `buildViewControls` /
-`syncViewControls` in `js/ui.js`. The orbital controls are in
-`js/orbitalui.js` (logic `js/orbitalpick.js`, icons `js/orbicons.js`), the
-palette picker in `js/paletteui.js` (icons `js/paletteicons.js`), and
-popover rows in `js/popover.js`.
+controls" section of `css/style.css`. Toggles and dock buttons, with their
+keys and tooltips, are one table in `js/commands.js`; the value buttons
+(Exposure, Tone, Depth fog) are specs in `js/valueui.js`. The orbital
+controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
+`js/orbicons.js`), the palette picker in `js/paletteui.js` (icons
+`js/paletteicons.js`), and popover rows in `js/popover.js`.
 
 ## Principles
 
@@ -18,7 +19,7 @@ popover rows in `js/popover.js`.
    nothing else.
 2. **Legible by halo, not by box.** Text, icons and tracks carry a soft halo
    in the background color, exactly like the canvas labels (`haloText` in
-   `js/ui.js`). That is what keeps them readable over bright speckle.
+   `js/overlay.js`). That is what keeps them readable over bright speckle.
 3. **Both themes, always.** White mode is the negative of dark, and the
    controls invert with it: foreground and halo swap, nothing is tuned per
    theme. Check every change in both.
@@ -203,7 +204,7 @@ that shows its value, with its slider in a popover row above it.
   (Exposure, Tone and its kmax, Cut away, X-ray, Momentum, Palette,
   Resolution, Equalize, Fixed scale, fog) and the orbitals shown (all) to
   the built-in defaults: the page with no URL options (`DEFAULTS` in
-  `js/main.js`). It keeps the atoms, the background (a viewing preference,
+  `js/settings.js`). It keeps the atoms, the background (a viewing preference,
   like a theme), play/pause (transport), the eye and the table's layout. A new
   setting that changes the picture belongs in `DEFAULTS`.
 
@@ -230,7 +231,8 @@ that shows its value, with its slider in a popover row above it.
 ### ⓘ sheet (`#v-info`, `js/infoui.js`)
 - Opens above the dock (a popover, click only): the model notes for the
   atoms shown, a line on what the picture is, the keys, and the About and
-  Source code (AGPL-3.0) links. In the panel's colors.
+  Source code (AGPL-3.0) links. In the panel's colors. The key list is the
+  `help` lines of `js/commands.js`: a key added there is listed here.
 - Model limits must stay visible (AGENTS.md): while a note applies (a
   partly filled subshell, Z ≥ 55) the ⓘ carries an amber dot and its
   tooltip counts the notes.

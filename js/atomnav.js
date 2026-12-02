@@ -3,7 +3,7 @@
 // other atom so a pair stays a pair. After A's: with one atom, Compare
 // (then tap an element in the table); with two, ⇆ swaps them and × goes
 // back to one. The tile is drawn by the overlay (drawPaneLabel in
-// ui.js); placeAtomNav puts the buttons under it whenever the overlay is
+// overlay.js); placeAtomNav puts the buttons under it whenever the overlay is
 // drawn.
 
 import { stepElement, elementByZ } from './elements.js';

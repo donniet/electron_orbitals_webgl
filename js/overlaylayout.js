@@ -1,5 +1,5 @@
 // Where the view's overlay puts things, in CSS pixels from a pane's top-left
-// (scaled by k on compact panes). Shared by the canvas overlay (ui.js) and the
+// (scaled by k on compact panes). Shared by the canvas overlay (overlay.js) and the
 // DOM placed over it (atomnav.js, details.js), so they cannot drift apart.
 
 import { TILE_H } from './tile.js';
