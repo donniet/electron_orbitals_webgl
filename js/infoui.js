@@ -5,14 +5,8 @@
 // side panel's notes and footer.)
 
 import { createPopover } from './popover.js';
+import { keyHelp } from './commands.js';
 import { $, h } from './dom.js';
-
-const KEYS = [
-  ['drag', 'rotate'], ['scroll / pinch', 'zoom'], ['← →', 'element'], ['space', 'pause'],
-  ['r', 'reset'], ['s', 'save PNG'], ['p', 'print'], ['o', 'labels: shown, details, hidden'],
-  ['c', 'cut away'], ['n', 'X-ray'], ['m', 'momentum lines'], ['f', 'depth fog'],
-  ['v', 'valence orbitals'], ['a', 'all orbitals'], ['shift-click / long-press', 'compare'], ['Esc', 'stop comparing'],
-];
 
 export function buildInfo() {
   const pop = $('#v-info-pop');
@@ -21,7 +15,7 @@ export function buildInfo() {
     h('p', {}, 'Each frame samples electron detections along every line of sight from |ψ|² of ' +
       'hydrogen-like orbitals, with Clementi–Raimondi effective nuclear charges; the noise is the ' +
       'quantum randomness of where an electron is found.'),
-    h('dl', { class: 'vinfo-keys' }, ...KEYS.flatMap(([k, what]) => [h('dt', {}, k), h('dd', {}, what)])),
+    h('dl', { class: 'vinfo-keys' }, ...keyHelp().flatMap(([k, what]) => [h('dt', {}, k), h('dd', {}, what)])),
     h('p', { class: 'vinfo-links' },
       h('a', { href: 'https://github.com/donniet/electron_orbitals_webgl#readme', target: '_blank', rel: 'noopener' },
         'About, data sources and limits'),

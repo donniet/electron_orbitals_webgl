@@ -14,6 +14,7 @@ import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
 import { buildValueControls, syncValueControls } from './valueui.js';
 import { $, h } from './dom.js';
+import { bindCommands, syncCommands } from './commands.js';
 
 
 
@@ -58,131 +59,22 @@ export function buildUI(app) {
   $('#ptable-toggle').addEventListener('click', () => app.setTableCollapsed(!app.tableCollapsed));
   pt.append(h('div', { id: 'pick-hint', class: 'pick-hint', hidden: '' }, 'Tap an element to compare'));
 
-  buildViewControls(app);
+  buildValueControls(app);
   buildOrbitalControls(app);
   buildPaletteControl(app);
   buildAtomNav(app);
   buildInfo();
   buildDetails(app);
-
-  window.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return;
-    if (e.key === 'ArrowRight') app.stepAtom(0, +1);
-    else if (e.key === 'ArrowLeft') app.stepAtom(0, -1);
-    else if (e.key === ' ') { e.preventDefault(); app.setPaused(!app.state.paused); }
-    else if (e.key === 'r') app.reset();
-    else if (e.key === 's') app.savePng();
-    else if (e.key === 'p') app.openPrintPage();
-    else if (e.key === 'o') app.cycleLabels();
-    else if (e.key === 'c') app.setCut(!app.state.cut);
-    else if (e.key === 'n') app.setColor(app.state.color === 'nearest' ? 'blend' : 'nearest');
-    else if (e.key === 'f') {
-      // depth fog needs nearest color
-      if (!app.state.fogOn && app.state.color !== 'nearest') app.setColor('nearest');
-      app.setFog(!app.state.fogOn);
-    }
-    else if (e.key === 'm') {
-      // off <-> local (momentum lines need nearest color)
-      const next = app.state.streaks ? false : 'local';
-      if (next && app.state.color !== 'nearest') app.setColor('nearest');
-      app.setStreaks(next);
-    }
-    else if (e.key === 'v') app.orbValence();
-    else if (e.key === 'a') app.setOrbPick(null);
-    else if (e.key === 'Escape') { if (app.pickingSecond) app.togglePicking(); else app.clearSecond(); }
-  });
+  bindCommands(app);
 }
 
-// ------------------------------------------------------------ view controls
+// ------------------------------------------------------------ syncing
 // The controls on the view (#vbar) and in the tools dock (#vtools; see
-// STYLE.md). syncControls() updates them from the state.
-
-const RES_NEXT = { auto: 'full', full: 'half', half: 'auto' };
-const RES_TEXT = {
-  auto: 'Auto: full resolution, dropping to half only if frames are slow',
-  full: 'Full: one sample per screen pixel',
-  half: 'Half: one sample per 2×2 pixels (crisp grains, faster)',
-};
-const capital = s => s[0].toUpperCase() + s.slice(1);
-
-function buildViewControls(app) {
-  buildValueControls(app);
-  const s = () => app.state;
-  $('#v-equalize').addEventListener('click', () => app.setEqualize(!s().equalize));
-  $('#v-fixed').addEventListener('click', () => app.setFixedScale(!s().fixedScale));
-  $('#v-cut').addEventListener('click', () => app.setCut(!s().cut));
-  $('#v-xray').addEventListener('click', () => app.setColor(s().color === 'blend' ? 'nearest' : 'blend'));
-  $('#v-momentum').addEventListener('click', () => app.setStreaks(s().streaks ? false : 'local'));
-  $('#v-bg').addEventListener('click', () => app.setMode(s().mode === 'white' ? 'dark' : 'white'));
-  $('#v-res').addEventListener('click', () => app.setResMode(RES_NEXT[s().resMode]));
-  $('#v-reset').addEventListener('click', () => app.reset());
-  $('#v-save').addEventListener('click', () => app.savePng());
-  $('#v-print').addEventListener('click', () => app.openPrintPage());
-  $('#v-overlay').addEventListener('click', () => app.cycleLabels());
-  $('#v-play').addEventListener('click', () => app.setPaused(!s().paused));
-  $('#v-step').addEventListener('click', () => app.step());
-}
-
-function syncViewControls(state) {
-  const set = (el, pressed, tip) => {
-    el.setAttribute('aria-pressed', String(pressed));
-    el.classList.toggle('on', pressed);
-    el.title = tip;
-  };
-  // The eye: labels and controls shown, with details, or a clean picture.
-  const labels = !state.overlay ? 'hidden' : state.details ? 'details' : 'shown';
-  const eye = $('#v-overlay');
-  eye.dataset.labels = labels;
-  eye.title = {
-    shown: 'Labels: shown. Click to add the details: period and group, electronegativity, ionization ' +
-      'energy, the radial density chart and the frame rate. (o)',
-    details: 'Labels: shown with details. Click for a clean picture: the labels, scale, axes and the controls ' +
-      'over the view hide (saved pictures and videos leave the labels out too). (o)',
-    hidden: 'Labels: hidden, a clean picture. Click to show the labels and controls again. (o)',
-  }[labels];
-  eye.setAttribute('aria-label', `Labels: ${labels}`);
-  $('#viewport').classList.toggle('labels-off', !state.overlay);
-
-  set($('#v-equalize'), state.equalize, state.equalize
-    ? 'Equalize orbitals: on. Each orbital is scaled so its peak expected count is the same, which brings out the faint outer orbitals; brightness is no longer to scale. Click for true relative densities.'
-    : 'Equalize orbitals: scale each orbital so its peak expected count is the same, bringing out the faint outer orbitals next to the dense core (brightness is then no longer to scale).');
-  set($('#v-fixed'), state.fixedScale, state.fixedScale
-    ? 'Fixed scale: on. Every element is drawn at the same scale (sized for the largest atom), so sizes compare. Click to fit each element to the view.'
-    : 'Fixed scale: draw every element at the same scale (sized for the largest atom), so atom sizes can be compared. Off fits each element to the view.');
-  set($('#v-cut'), state.cut, state.cut
-    ? 'Cut away front half: on. Showing only the cloud behind a plane through the nucleus, parallel to the screen, at double brightness. Click to show the whole atom. (c)'
-    : 'Cut away front half: show only the cloud behind a plane through the nucleus, parallel to the screen (at double brightness). Rotate to see the depth structure. (c)');
-  const xray = state.color === 'blend';
-  set($('#v-xray'), xray, xray
-    ? 'X-ray: on. Mixing the colors of every orbital detected along each line of sight. Click to show only the nearest detection, like an opaque surface. (n)'
-    : 'X-ray: see through the cloud, mixing the colors of every orbital detected along each line of sight. Off shows only the nearest detection, like an opaque surface. (n)');
-  // Momentum lines draw the nearest detection, so they need X-ray off.
-  const mom = $('#v-momentum'), momOn = !!state.streaks && !xray;
-  const momWhat = 'Draws each detection as a short line along a momentum the electron could have there (from its local momentum spread, the Wigner function). No arrowheads: +p and −p are equally likely. (m)';
-  mom.disabled = xray;
-  set(mom, momOn, xray ? `Momentum lines need X-ray off (they draw the nearest detection). ${momWhat}`
-    : `Momentum lines: ${momOn ? 'on. Click for detection dots.' : 'off. Click to show them.'} ${momWhat}`);
-  const white = state.mode === 'white';
-  set($('#v-bg'), white, white
-    ? 'Background: white, the exact negative of the dark image (hues rotated 180°), for print and bright rooms. Click for dark.'
-    : 'Background: dark. Click for white, the exact negative of the dark image (hues rotated 180°), for print and bright rooms.');
-  const res = $('#v-res');
-  res.toggleAttribute('data-auto', state.resMode === 'auto');
-  if (state.resMode !== 'auto') res.dataset.k = state.resMode === 'half' ? '2' : '1';
-  res.title = `Resolution — ${RES_TEXT[state.resMode]}. Click for ${capital(RES_NEXT[state.resMode])}.`;
-  res.setAttribute('aria-label', `Resolution: ${state.resMode}`);
-
-  const play = $('#v-play');
-  play.classList.toggle('on', state.paused);       // on: show the play glyph
-  play.setAttribute('aria-label', state.paused ? 'Play' : 'Pause');
-  play.title = state.paused ? 'Play (space)' : 'Pause (space)';
-  $('#v-step').disabled = !state.paused;
-  $('#v-step').title = state.paused ? 'Step: draw one new frame' : 'Step: draw one new frame (pause first)';
-}
+// STYLE.md) show the state: syncControls() after a setting changes.
 
 export function syncControls(state) {
   document.body.classList.toggle('mode-white', state.mode === 'white');
-  syncViewControls(state);
+  syncCommands(state);
   syncValueControls(state);
   syncPaletteControl(state);
 }

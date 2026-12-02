@@ -25,6 +25,7 @@ import { navSpots } from '../js/atomnav.js';
 import { topRightPane, chartTop, scaleBarY, steppersBottom } from '../js/overlaylayout.js';
 import { radialMode } from '../js/radial.js';
 import { readSettings, settingsParams, DEFAULTS } from '../js/settings.js';
+import { COMMANDS, keyHelp } from '../js/commands.js';
 
 const TABLES = await loadTables();
 const P = id => orbitalIndex(id);
@@ -1692,6 +1693,16 @@ await testAsync('app: ⓘ in the dock: model notes (with a dot), keys and the Ab
   assert(!q('#v-info').classList.contains('noted') && q('#v-info-notes').textContent === '', 'Ne: no notes, no dot');
   app.setElement(86);
   assert(/relativistic/.test(q('#v-info-notes').textContent), 'Rn: the relativistic note');
+  // The key list is the command table's: every command is a key, a
+  // button on the page, or a gesture listed in the help; keys are unique.
+  const keys = [...q('#v-info-pop .vinfo-keys').querySelectorAll('dt')].map(dt => dt.textContent);
+  assert(keys.join() === keyHelp().map(([k]) => k).join() && keys.includes('Esc') && keys.includes('o'), keys.join());
+  const all = COMMANDS.flatMap(c => c.keys ?? []);
+  assert(new Set(all).size === all.length, `duplicate keys: ${all.join(' ')}`);
+  for (const c of COMMANDS) {
+    assert(c.run || (c.help && !c.keys && !c.button), `command without an action: ${c.help ?? c.button}`);
+    if (c.button) assert(q(`#${c.button}`), `no button #${c.button}`);
+  }
   f.remove();
 });
 
