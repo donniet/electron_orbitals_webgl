@@ -18,7 +18,7 @@ import { radialRefR } from '../js/orbitals.js';
 import { STREAK_R } from '../js/shaders.js';
 import { createRenderer, viewGeometry, orbitalPeak, orbitalGains, MAX_VIEW_RADIUS, shapePeak, splitViews, STREAK_LEN, momentumRange } from '../js/renderer.js';
 import { loadTables } from '../js/tables.js';
-import { atomsOf, paneViews, valenceUnion, collapsedRows, tableRow } from '../js/selection.js';
+import { atomsOf, paneViews, valenceUnion, collapsedRows, tableRow, tablePlace } from '../js/selection.js';
 import { createScaleAnimator } from '../js/view.js';
 import { pinchZoom, ZOOM_MIN, ZOOM_MAX, flingSpin, FLING_MIN_SPEED, SPIN_MAX_RATE } from '../js/controls.js';
 import { navSpots } from '../js/atomnav.js';
@@ -847,6 +847,14 @@ test('collapsedRows: full rows for A and B, peeks next to them', () => {
   assert(collapsedRows(rows, [3, 4]).map(r => r.gridRow).join() === '1,2,3,4', 'consecutive grid rows');
   assert(tableRow(ELEMENTS.find(e => e.symbol === 'Nd')) === 8 && tableRow(ELEMENTS[25]) === 4);
   assert(tableRow(ELEMENTS.find(e => e.symbol === 'U')) === 9 && tableRow(ELEMENTS[86]) === 7, 'actinides 9, Fr 7');
+  // wide (32 columns): the f-block in its period, group 3 = Sc Y Lu Lr
+  const at = (sym, wide) => { const p = tablePlace(ELEMENTS.find(e => e.symbol === sym), wide); return `${p.row},${p.col}`; };
+  assert(at('La', true) === '6,3' && at('Yb', true) === '6,16' && at('Lu', true) === '6,17', 'lanthanides inline');
+  assert(at('Ac', true) === '7,3' && at('No', true) === '7,16' && at('Lr', true) === '7,17', 'actinides inline');
+  assert(at('Y', true) === '5,17' && at('Hf', true) === '6,18' && at('Og', true) === '7,32' && at('Ba', true) === '6,2');
+  assert(at('La', false) === '8,3' && at('Lu', false) === '8,17' && at('Lr', false) === '9,17', 'standard unchanged');
+  const places = new Set(ELEMENTS.map(e => at(e.symbol, true)));
+  assert(places.size === ELEMENTS.length, 'wide: one element per cell');
 });
 
 test('splitViews: panes tile the canvas on multiples of k, orientation by aspect', () => {
