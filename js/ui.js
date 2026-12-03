@@ -3,7 +3,7 @@
 // over the WebGL canvas is js/overlay.js.
 
 import { ELEMENTS } from './elements.js';
-import { atomsOf, collapsedRows, tableRow } from './selection.js';
+import { atomsOf, collapsedRows, tablePlace, tableRow, TABLE_COLUMNS } from './selection.js';
 import { categoryClass } from './tile.js';
 import { onLongPress } from './press.js';
 import { modelNotes } from './facts.js';
@@ -21,19 +21,21 @@ import { bindCommands, syncCommands } from './commands.js';
 
 export function buildUI(app) {
   // ---------------------------------------------------- periodic table
-  // Standard 18-column layout; the f-block (La-Lu, Ac-Lr) sits in two rows
-  // below, behind "57–71" and "89–103" markers in group 3. Every cell records its row so the
-  // strip can collapse to the current element's row.
+  // Two layouts (tablePlace): standard, 18 columns, with the f-block (La-Lu,
+  // Ac-Lr) in two rows below, behind "57–71" and "89–103" markers in group 3;
+  // and wide, 32 columns, with the f-block in its periods, used while it fits
+  // (fitTable). Every cell records its place in both, so the strip can
+  // collapse to the current element's row in either.
   const pt = $('#ptable');
   for (const el of ELEMENTS) {
     const fBlock = el.group == null;
-    const row = tableRow(el);                        // the f-block's rows are 8 and 9
-    const col = fBlock ? 3 + (el.z - (el.period === 6 ? 57 : 89)) : el.group;
+    const { row, col } = tablePlace(el);
+    const wide = tablePlace(el, true);
     const cell = h('button', {
       class: `pt-cell ${categoryClass(el.category)}` + (el.supported ? '' : ' unsupported') +
         (fBlock ? ' f-row' : ''),
       title: el.supported ? el.name : `${el.name} — not available: ${el.unsupportedReason}`,
-      'data-z': el.z, 'data-row': row, 'data-col': col,
+      'data-z': el.z, 'data-row': row, 'data-col': col, 'data-wide-row': wide.row, 'data-wide-col': wide.col,
       // A collapsed table shows the neighbouring rows as thin "peek" slivers;
       // clicking one expands the table rather than picking a tiny target.
       // Shift-click, long-press, or a tap while "Compare" is armed shows a
@@ -61,6 +63,9 @@ export function buildUI(app) {
       h('span', { class: 'pt-sym' }, label)));
   }
   $('#ptable-toggle').addEventListener('click', () => app.setTableCollapsed(!app.tableCollapsed));
+  // The table's width doesn't depend on its layout (it takes the dock's
+  // free width), so switching can't feed back into the measurement.
+  new ResizeObserver(() => fitTable(app)).observe(pt);
   pt.append(h('div', { id: 'pick-hint', class: 'pick-hint', hidden: '' }, 'Tap an element to compare'));
 
   buildValueControls(app);
@@ -83,15 +88,38 @@ export function syncControls(state) {
   syncPaletteControl(state);
 }
 
+// The wide layout is used when its 32 columns fit at WIDE_MIN of the
+// standard layout's cell size (--pt-cell, which the compact strips shrink).
+const WIDE_MIN = 0.8;
+
+function fitTable(app) {
+  const pt = $('#ptable');
+  if (pt.hidden) return;                            // the render bar has its place: keep the layout
+  const cs = getComputedStyle(pt);
+  const width = pt.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const cell = parseFloat(cs.getPropertyValue('--pt-cell'));
+  const gap = parseFloat(cs.columnGap) || 0;
+  const n = TABLE_COLUMNS.wide;
+  const wide = width >= n * WIDE_MIN * cell + (n - 1) * gap;
+  if (wide === !!app.tableWide) return;
+  app.tableWide = wide;
+  updateTable(app);                                 // the view's own observer sees the new height
+}
+
 export function updateTable(app) {
   const atoms = atomsOf(app.state);
   const [A, B] = atoms;
-  const cells = [...document.querySelectorAll('#ptable .pt-cell')];
+  const wide = !!app.tableWide;
+  const all = [...document.querySelectorAll('#ptable .pt-cell')];
+  // The wide layout has no f-block markers.
+  for (const m of all) if (m.classList.contains('pt-marker')) m.hidden = wide;
+  const cells = wide ? all.filter(c => !c.classList.contains('pt-marker')) : all;
+  const rowOf = c => +(wide ? c.dataset.wideRow : c.dataset.row);
   // Collapsed: the rows of the selected atoms in full, plus thin "peek"
   // slivers of their neighbouring rows (in table order: periods, then the
-  // f-block row), hinting that there is a whole table to expand.
+  // f-block rows), hinting that there is a whole table to expand.
   const layout = app.tableCollapsed
-    ? new Map(collapsedRows(cells.map(c => +c.dataset.row), atoms.map(tableRow)).map(r => [r.row, r]))
+    ? new Map(collapsedRows(cells.map(rowOf), atoms.map(el => tableRow(el, wide))).map(r => [r.row, r]))
     : null;
   for (const c of cells) {
     const z = +c.dataset.z;
@@ -99,7 +127,7 @@ export function updateTable(app) {
     c.classList.toggle('second', !!B && z === B.z);
     if (B && (z === A.z || z === B.z)) c.dataset.badge = z === A.z ? 'A' : 'B';
     else delete c.dataset.badge;
-    const row = +c.dataset.row;
+    const row = rowOf(c);
     const info = layout?.get(row);
     const peek = !!info?.peek;
     c.classList.toggle('peek', peek);
@@ -107,7 +135,7 @@ export function updateTable(app) {
     if (c.tagName === 'BUTTON') c.tabIndex = peek ? -1 : 0;
     if (peek) c.title = 'Show the whole periodic table';
     else if (c.dataset.title) c.title = c.dataset.title;
-    c.style.gridColumn = c.dataset.col;
+    c.style.gridColumn = wide ? c.dataset.wideCol : c.dataset.col;
     c.style.gridRow = layout ? (info ? info.gridRow : 1) : row;
   }
   const t = $('#ptable-toggle');
@@ -115,6 +143,7 @@ export function updateTable(app) {
   t.title = app.tableCollapsed ? 'Show the whole periodic table' : 'Collapse to the current row';
   t.setAttribute('aria-expanded', String(!app.tableCollapsed));
   $('#ptable').classList.toggle('collapsed', app.tableCollapsed);
+  $('#ptable').classList.toggle('wide', wide);
   $('#ptable').classList.toggle('picking', !!app.pickingSecond);
   $('#pick-hint').hidden = !app.pickingSecond;
 }

@@ -389,8 +389,9 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 
 /* ---------------------------------------------------------------- periodic table */
 .ptable {
+  --pt-cell: 36px;                 /* largest cell; js/ui.js fitTable reads it */
   display: grid;
-  grid-template-columns: repeat(18, minmax(0, 36px));
+  grid-template-columns: repeat(18, minmax(0, var(--pt-cell)));
   justify-content: center;
   gap: 3px;
   padding: 8px 12px;
@@ -505,8 +506,11 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 }
 .pt-cell.peek > span { display: none; }
 .pt-cell.peek:hover { opacity: 0.6; }
+/* Wide: 32 columns, the f-block in its periods (js/selection.js tablePlace). */
+.ptable.wide { grid-template-columns: repeat(32, minmax(0, var(--pt-cell))); }
 .pt-cell.f-row[data-row="8"] { margin-top: 6px; }   /* a gap above the f-block's first row */
-.ptable.collapsed .pt-cell.f-row { margin-top: 0; }
+.ptable.collapsed .pt-cell.f-row, .ptable.wide .pt-cell.f-row { margin-top: 0; }
+.ptable.wide .pt-marker { display: none; }
 .pt-marker { display: flex; align-items: center; justify-content: center; cursor: default; opacity: 0.7; }
 .pt-marker .pt-sym { font-size: 9px; font-weight: 500; }
 #ptable-toggle {
@@ -560,7 +564,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 /* Compact strip on narrow or short screens. */
 @media (orientation: portrait) and (max-width: 1024px), (max-width: 640px), (max-height: 520px) {
   .ptable {
-    grid-template-columns: repeat(18, minmax(0, 26px));
+    --pt-cell: 26px;
     gap: 2px;
     padding: 6px;
   }
@@ -571,6 +575,6 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 
 /* Short screens (phones in landscape): smaller strip cells. */
 @media (max-height: 520px) {
-  .ptable { grid-template-columns: repeat(18, minmax(0, 22px)); padding: 4px 6px; }
+  .ptable { --pt-cell: 22px; padding: 4px 6px; }
   .pt-sym { font-size: 10px; }
 }

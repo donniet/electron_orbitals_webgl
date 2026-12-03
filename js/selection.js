@@ -53,9 +53,25 @@ export function collapsedRows(allRows, fullRows) {
     .map(([row, peek], i) => ({ row, peek, gridRow: i + 1 }));
 }
 
-/** Periodic-table row of an element: its period, or for the f-block rows of
- *  their own below the table (lanthanides 8, actinides 9). */
-export function tableRow(el) {
-  return el.group == null ? el.period + 2 : el.period;
+/**
+ * An element's place in the periodic table: { row, col }, 1-based.
+ * Standard (18 columns): the row is the period, the column the group; the
+ * f-block (La-Lu, Ac-Lr) has rows of its own below the table (8, 9).
+ * Wide (32 columns): the f-block sits in its period. Group 3 is Sc, Y, Lu,
+ * Lr (IUPAC), so La-Yb and Ac-No fill the 14 columns after group 2.
+ */
+export function tablePlace(el, wide = false) {
+  if (el.group != null) return { row: el.period, col: wide && el.group > 2 ? el.group + 14 : el.group };
+  const k = el.z - (el.period === 6 ? 57 : 89);              // 0 (La / Ac) .. 14 (Lu / Lr)
+  if (!wide) return { row: el.period + 2, col: 3 + k };
+  return { row: el.period, col: k < 14 ? 3 + k : 17 };
 }
+
+/** Periodic-table row of an element (see tablePlace). */
+export function tableRow(el, wide = false) {
+  return tablePlace(el, wide).row;
+}
+
+/** Columns of the table's layouts (see tablePlace). */
+export const TABLE_COLUMNS = { standard: 18, wide: 32 };
 
