@@ -12,16 +12,19 @@ import { paneK, TILE_INSET, tileBottom } from './overlaylayout.js';
 import { $, h } from './dom.js';
 
 const ICON = {
-  prev: '<path d="M10.5 2.5 5 8l5.5 5.5"/>',
-  next: '<path d="M5.5 2.5 11 8l-5.5 5.5"/>',
-  swap: '<path d="M2.5 5h10.5M10.5 2.2 13.3 5l-2.8 2.8M13.5 11H3M5.5 8.2 2.7 11l2.8 2.8"/>',
+  prev: `<path d="M10.5 2.5 5 8l5.5 5.5"/>`,
+  next: `<path d="M5.5 2.5 11 8l-5.5 5.5"/>`,
+  swap: `<path d="M2.5 5h10.5M10.5 2.2 13.3 5l-2.8 2.8M13.5 11H3M5.5 8.2 2.7 11l2.8 2.8"/>`,
   // A tile and a dashed one, as the periodic table marks atom B.
-  compare: '<rect x="1.5" y="3.5" width="6" height="9" rx="1.2" fill="currentColor" stroke="none"/>' +
-    '<rect x="9" y="3.5" width="5.5" height="9" rx="1.2" stroke-width="1.5" stroke-dasharray="2 1.6"/>',
-  close: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  compare: 
+    `<rect x="1.5" y="3.5" width="6" height="9" rx="1.2" fill="currentColor" stroke="none"/>
+     <rect x="9" y="3.5" width="5.5" height="9" rx="1.2" stroke-width="1.5" stroke-dasharray="2 1.6"/>`,
+  close: `<path d="M4 4l8 8M12 4l-8 8"/>`,
 };
-const icon = path => '<svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" ' +
-  `fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+const icon = 
+  path => `<svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
+            fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" 
+            stroke-linejoin="round">${path}</svg>`;
 const NAVS = ['#vnav-a', '#vnav-b'];
 
 export function buildAtomNav(app) {
@@ -63,13 +66,13 @@ export function syncAtomNav(app) {
   swap.hidden = close.hidden = !B;
   cmp.hidden = !!B;
   label(swap, 'Swap A and B');
-  label(close, 'Stop comparing: back to one atom (Esc)');
+  label(close, 'Stop comparing (Esc)');
   const picking = !!app.pickingSecond;
   cmp.setAttribute('aria-pressed', String(picking));
   cmp.classList.toggle('on', picking);
   label(cmp, picking
-    ? 'Compare: now tap an element in the periodic table to show it beside this one (Esc cancels)'
-    : 'Compare with another element: click, then tap one in the periodic table (or shift-click / long-press it there)');
+    ? 'Select Element or ESC'
+    : 'Shift-click or long press to compare');
 }
 
 /**
