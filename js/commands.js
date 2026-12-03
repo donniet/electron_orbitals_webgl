@@ -73,16 +73,16 @@ export const COMMANDS = [
     run: app => app.setCut(!app.state.cut),
     pressed: s => s.cut,
     tip: s => (s.cut
-      ? 'Cut away front half: on. Showing only the cloud behind a plane through the nucleus, parallel to the screen, at double brightness. Click to show the whole atom. (c)'
-      : 'Cut away front half: show only the cloud behind a plane through the nucleus, parallel to the screen (at double brightness). Rotate to see the depth structure. (c)'),
+      ? 'Whole (c)'
+      : 'Cut away (c)'),
   },
   {
     keys: ['n'], help: ['n', 'X-ray'], button: 'v-xray',
     run: app => app.setColor(app.state.color === 'nearest' ? 'blend' : 'nearest'),
     pressed: s => s.color === 'blend',
     tip: s => (s.color === 'blend'
-      ? 'X-ray: on. Mixing the colors of every orbital detected along each line of sight. Click to show only the nearest detection, like an opaque surface. (n)'
-      : 'X-ray: see through the cloud, mixing the colors of every orbital detected along each line of sight. Off shows only the nearest detection, like an opaque surface. (n)'),
+      ? 'Nearest (n)'
+      : 'X-ray (n)'),
   },
   {
     // Off <-> local. The button is disabled under X-ray; the key turns it off.
@@ -95,7 +95,7 @@ export const COMMANDS = [
     disabled: s => s.color === 'blend',
     pressed: s => !!s.streaks && s.color !== 'blend',
     tip: s => (s.color === 'blend'
-      ? `Momentum lines need X-ray off (they draw the nearest detection). ${MOMENTUM_WHAT}`
+      ? `Momentum lines need X-ray OFF. ${MOMENTUM_WHAT}`
       : `Momentum lines: ${s.streaks ? 'on. Click for detection dots.' : 'off. Click to show them.'} ${MOMENTUM_WHAT}`),
   },
   {
