@@ -10,13 +10,16 @@
 //
 // Elements whose ground state needs a Z_eff the tables don't have are kept
 // (so Z indexes stay simple) but marked `supported: false`; the UI greys
-// them out.
+// them out. That includes everything past Rn (Z = 87-118): listed for a
+// complete periodic table, with subshells (5f, 6d, 7s, 7p) the model has no
+// orbitals for.
 
 import { ORBITALS, SUBSHELLS, AUFBAU, CAPACITY, orbitalsOf } from './orbitals.js';
 
 export { ORBITALS } from './orbitals.js';
 
-// Highest Z enabled in the app (the JSON may contain more).
+// Highest Z the model renders (the JSON lists every known element; those
+// past this one are unsupported).
 export const MAX_Z = 86;
 
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
@@ -47,14 +50,18 @@ export function orbitalOccupancy(subshellOcc) {
   const occ = new Array(ORBITALS.length).fill(0);
   for (const [id, count] of Object.entries(subshellOcc)) {
     const idx = orbitalsOf(id);
+    if (!idx.length) continue;                   // a subshell past the model (Z > 86)
     hundFill(count, idx.length).forEach((c, j) => { occ[idx[j]] = c; });
   }
   return occ;
 }
 
+// Subshells in (n, l) order; ids like '7s' that SUBSHELLS lacks included.
+const byNL = (a, b) => parseInt(a) - parseInt(b) || 'spdf'.indexOf(a.slice(-1)) - 'spdf'.indexOf(b.slice(-1));
+
 export function electronConfig(subshellOcc) {
-  return SUBSHELLS.filter(s => subshellOcc[s.id])
-    .map(s => s.id + sup(subshellOcc[s.id])).join(' ');
+  return Object.keys(subshellOcc).filter(id => subshellOcc[id]).sort(byNL)
+    .map(id => id + sup(subshellOcc[id])).join(' ');
 }
 
 // The configuration strings are derived here rather than stored in
@@ -120,7 +127,7 @@ async function loadElements() {
   const res = await fetch(new URL('../data/elements.json', import.meta.url));
   if (!res.ok) throw new Error(`Could not load data/elements.json (${res.status})`);
   const doc = await res.json();
-  return doc.elements.filter(d => d.z <= MAX_Z).map(fromJson);
+  return doc.elements.map(fromJson);
 }
 
 export const ELEMENTS = await loadElements();

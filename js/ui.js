@@ -21,14 +21,14 @@ import { bindCommands, syncCommands } from './commands.js';
 
 export function buildUI(app) {
   // ---------------------------------------------------- periodic table
-  // Standard 18-column layout; the f-block (La-Lu) sits in its own row below,
-  // behind a "57–71" marker in group 3. Every cell records its row so the
+  // Standard 18-column layout; the f-block (La-Lu, Ac-Lr) sits in two rows
+  // below, behind "57–71" and "89–103" markers in group 3. Every cell records its row so the
   // strip can collapse to the current element's row.
   const pt = $('#ptable');
   for (const el of ELEMENTS) {
     const fBlock = el.group == null;
-    const row = tableRow(el);                        // the f-block's row is 8: row 7 is a visual gap
-    const col = fBlock ? 3 + (el.z - 57) : el.group;
+    const row = tableRow(el);                        // the f-block's rows are 8 and 9
+    const col = fBlock ? 3 + (el.z - (el.period === 6 ? 57 : 89)) : el.group;
     const cell = h('button', {
       class: `pt-cell ${categoryClass(el.category)}` + (el.supported ? '' : ' unsupported') +
         (fBlock ? ' f-row' : ''),
@@ -52,9 +52,13 @@ export function buildUI(app) {
     onLongPress(cell, () => { if (!cell.classList.contains('peek')) app.toggleSecond(el.z); });
     pt.append(cell);
   }
-  if (ELEMENTS.some(el => el.group == null)) {
-    pt.append(h('div', { class: 'pt-cell pt-marker cat-lanthanide', 'data-row': 6, 'data-col': 3,
-      title: 'Lanthanides (57–71), shown in the row below' }, h('span', { class: 'pt-sym' }, '57–71')));
+  for (const [period, cat, label, title] of [
+    [6, 'cat-lanthanide', '57–71', 'Lanthanides (57–71), shown below the table'],
+    [7, 'cat-actinide', '89–103', 'Actinides (89–103), shown below the table'],
+  ]) {
+    if (!ELEMENTS.some(el => el.group == null && el.period === period)) continue;
+    pt.append(h('div', { class: `pt-cell pt-marker ${cat}`, 'data-row': period, 'data-col': 3, title },
+      h('span', { class: 'pt-sym' }, label)));
   }
   $('#ptable-toggle').addEventListener('click', () => app.setTableCollapsed(!app.tableCollapsed));
   pt.append(h('div', { id: 'pick-hint', class: 'pick-hint', hidden: '' }, 'Tap an element to compare'));

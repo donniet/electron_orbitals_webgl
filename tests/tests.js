@@ -120,8 +120,10 @@ test('element data: sequential Z, occupancy sums to Z', () => {
   assert(ELEMENTS.length >= 18, `only ${ELEMENTS.length} elements`);
   ELEMENTS.forEach((el, i) => assert(el.z === i + 1, `${el.symbol} out of order`));
   for (const el of ELEMENTS) {
+    // occupancy covers the model's orbitals (to 6p): all electrons up to Rn
     const sum = el.occupancy.reduce((a, b) => a + b, 0);
-    assert(sum === el.z, `${el.symbol}: ${sum} != ${el.z}`);
+    assert(sum === Math.min(el.z, 86), `${el.symbol}: ${sum} != ${el.z}`);
+    assert(Object.values(el.subshells).reduce((a, b) => a + b, 0) === el.z, `${el.symbol} subshells`);
     if (el.supported) el.occupancy.forEach((o, i) => assert(o === 0 || el.zeff[i] > 0, `${el.symbol} missing Z_eff`));
   }
 });
@@ -251,7 +253,7 @@ test('stepping passes over the other atom of a pair', () => {
 
 test('period 6: lanthanides, Pt/Au, [Xe] shorthand, f-block valence', () => {
   const E = sym => ELEMENTS.find(e => e.symbol === sym);
-  assert(ELEMENTS.length === 86, `${ELEMENTS.length} elements`);
+  assert(ELEMENTS.length === 118, `${ELEMENTS.length} elements`);
   assert(E('Cs').configShort === '[Xe] 6s¹', E('Cs').configShort);
   assert(E('Eu').configShort === '[Xe] 4f⁷ 6s²', E('Eu').configShort);
   assert(E('Pt').configShort === '[Xe] 4f¹⁴ 5d⁹ 6s¹', E('Pt').configShort);
@@ -266,6 +268,15 @@ test('period 6: lanthanides, Pt/Au, [Xe] shorthand, f-block valence', () => {
   // f Hund order: Nd 4f4 fills z3, xz2, yz2, xyz
   const f = orbitalsOf('4f').map(i => E('Nd').occupancy[i]).join('');
   assert(f === '1111000', `Nd 4f ${f}`);
+});
+
+test('past Rn: listed, greyed, configurations in full', () => {
+  const E = sym => ELEMENTS.find(e => e.symbol === sym);
+  assert(ELEMENTS.slice(86).every(e => !e.supported), 'Z > 86 greyed');
+  assert(E('Fr').config.endsWith('6p⁶ 7s¹'), E('Fr').config);
+  assert(E('U').config.endsWith('5f³ 6s² 6p⁶ 6d¹ 7s²'), E('U').config);
+  assert(E('Og').occupancy.reduce((a, b) => a + b) === 86, 'only the orbitals the model has');
+  assert(stepElement(85, +1) === 86 && stepElement(86, +1) === null, 'stepping stops at Rn');
 });
 
 test('electron configurations', () => {
@@ -835,6 +846,7 @@ test('collapsedRows: full rows for A and B, peeks next to them', () => {
   assert(show([1, 8]) === '1 (2) (6) 8', show([1, 8]));
   assert(collapsedRows(rows, [3, 4]).map(r => r.gridRow).join() === '1,2,3,4', 'consecutive grid rows');
   assert(tableRow(ELEMENTS.find(e => e.symbol === 'Nd')) === 8 && tableRow(ELEMENTS[25]) === 4);
+  assert(tableRow(ELEMENTS.find(e => e.symbol === 'U')) === 9 && tableRow(ELEMENTS[86]) === 7, 'actinides 9, Fr 7');
 });
 
 test('splitViews: panes tile the canvas on multiples of k, orientation by aspect', () => {

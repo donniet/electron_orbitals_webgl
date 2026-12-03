@@ -117,7 +117,9 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
   `data/sources/` and in the generated JSON's `sources`.
 - **Do not invent or estimate values** to fill gaps. If a source lacks a value
   the model needs, ask the owner. Precedent: La, Ce and Gd have no Clementi 5d
-  Z_eff, so they are marked `supported: false` and greyed out.
+  Z_eff, so they are marked `supported: false` and greyed out. Fr–Og
+  (Z = 87–118) are listed the same way so the table is complete: the Z_eff
+  and radius sources, and the orbitals (to 6p), end at Rn.
 - Check fetched data against independent values before trusting it (e.g. the
   Wikipedia Kr 4p Z_eff was wrong; the Clementi table value replaced it).
 - Downloaded material goes in a scratch directory first and is read before use.
