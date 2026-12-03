@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build data/elements.json (Z = 1..86) from cached, cited sources (stdlib only).
+"""Build data/elements.json (Z = 1..118) from cached, cited sources (stdlib only).
 
 Sources (in data/sources/):
 
@@ -14,7 +14,11 @@ Sources (in data/sources/):
   Regenerate with --from-mendeleev-db PATH/elements.db.
 * Elements whose ground-state configuration has a subshell without a
   Clementi value (La, Ce, Gd: 5d) are written with "supported": false and
-  a reason; the app greys them out.
+  a reason; the app greys them out. So are Fr-Og (Z = 87-118): the
+  Clementi tables, the Rahm radii used here and the app's orbitals (up to
+  6p) end at Rn. They are listed so the table is complete (PubChem: name,
+  configuration, some marked predicted, and category), and have no Z_eff or
+  radius.
 * rahm_radius.csv -- Rahm atomic radii (pm): the radius at which the free
   atom's electron density falls to 0.001 e/bohr^3. Rahm, Hoffmann &
   Ashcroft, Chem. Eur. J. 22, 14625 (2016), corrigendum 23, 4017 (2017),
@@ -44,7 +48,8 @@ RADIUS_CSV = os.path.join(SRC, "rahm_radius.csv")
 OVERRIDES = os.path.join(SRC, "overrides.json")
 OUT = os.path.join(ROOT, "data", "elements.json")
 
-MAX_Z = 86
+MAX_Z = 118          # every known element is listed
+MODEL_MAX_Z = 86     # the model (Clementi Z_eff, Rahm radii, orbitals to 6p) ends at Rn
 CAPACITY = {"s": 2, "p": 6, "d": 10, "f": 14}
 NOBLE = {"He": 2, "Ne": 10, "Ar": 18, "Kr": 36, "Xe": 54, "Rn": 86}
 PERIOD_START = [1, 3, 11, 19, 37, 55, 87]
@@ -60,6 +65,7 @@ CATEGORY = {
     "Halogen": "Halogen",
     "Noble gas": "Noble gas",
     "Lanthanide": "Lanthanide",
+    "Actinide": "Actinide",
 }
 
 
@@ -68,7 +74,7 @@ def period_of(z):
 
 
 def group_of(z):
-    """IUPAC group 1-18; None for the f-block (La-Lu, shown in its own row)."""
+    """IUPAC group 1-18; None for the f-block (La-Lu, Ac-Lr: rows of their own)."""
     p = period_of(z)
     k = z - PERIOD_START[p - 1]
     if p == 1:
@@ -77,12 +83,13 @@ def group_of(z):
         return k + 1 if k < 2 else k + 11
     if p in (4, 5):
         return k + 1
-    if p == 6:
+    if p in (6, 7):
         if k < 2:
             return k + 1
-        if 57 <= z <= 71:
+        first = 57 if p == 6 else 89             # La / Ac
+        if first <= z <= first + 14:
             return None
-        return z - 72 + 4
+        return z - (first + 15) + 4
     raise ValueError(z)
 
 
@@ -140,6 +147,7 @@ def build():
         # 4f^n 6s^2, so no 5d value), the element is marked unsupported and
         # shown greyed out rather than filled with an estimate.
         missing = [k for k in sub if k not in zeff.get(z, {})]
+        beyond = z > MODEL_MAX_Z
         rec = {
             "z": z,
             "symbol": p["Symbol"],
@@ -155,12 +163,18 @@ def build():
             "zeff": {k: round(zeff[z][k], 3)
                      for k in sorted(sub, key=lambda k: (k[0], "spdf".index(k[1])))
                      if k in zeff.get(z, {})},
-            "supported": not missing,
+            "supported": not missing and not beyond,
             # Rahm atomic radius (pm): where the free atom's electron density
             # falls to 0.001 e/bohr^3.
-            "atomicRadius": radius[z],
+            "atomicRadius": radius.get(z),
         }
-        if missing:
+        if "(predicted)" in p["ElectronConfiguration"] or "(calculated)" in p["ElectronConfiguration"]:
+            rec["configurationPredicted"] = True
+        if beyond:
+            rec["unsupportedReason"] = (
+                "Beyond this model: its Clementi Z_eff tables and orbitals end at radon (Z = 86).")
+            notes.append(f"{rec['symbol']:>2} unsupported: beyond Z = {MODEL_MAX_Z}")
+        elif missing:
             rec["unsupportedReason"] = (
                 f"No Clementi Z_eff for {', '.join(missing)}: the 1967 tables computed "
                 f"{p['Symbol']} in a different configuration, so this model can't render "
@@ -200,7 +214,7 @@ def extract_mendeleev(db_path):
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     rows = con.execute(
         "select atomic_number, n, s, screening from screeningconstants "
-        "where atomic_number <= ? order by atomic_number, n, s", (MAX_Z,)).fetchall()
+        "where atomic_number <= ? order by atomic_number, n, s", (MODEL_MAX_Z,)).fetchall()
     with open(ZEFF_CSV, "w", newline="") as fh:
         fh.write("# Z_eff = Z - sigma, sigma from the mendeleev package (screeningconstants table),\n")
         fh.write("# which tabulates Clementi & Raimondi (1963) and Clementi, Raimondi & Reinhardt (1967).\n")
@@ -211,7 +225,7 @@ def extract_mendeleev(db_path):
     print(f"Wrote {ZEFF_CSV} ({len(rows)} rows)")
     rad = con.execute(
         "select atomic_number, atomic_radius_rahm from elements "
-        "where atomic_number <= ? order by atomic_number", (MAX_Z,)).fetchall()
+        "where atomic_number <= ? order by atomic_number", (MODEL_MAX_Z,)).fetchall()
     with open(RADIUS_CSV, "w", newline="") as fh:
         fh.write("# Rahm atomic radius (pm): radius where the free-atom electron density falls to\n")
         fh.write("# 0.001 e/bohr^3. Rahm, Hoffmann & Ashcroft, Chem. Eur. J. 22, 14625 (2016);\n")

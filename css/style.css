@@ -505,7 +505,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 }
 .pt-cell.peek > span { display: none; }
 .pt-cell.peek:hover { opacity: 0.6; }
-.pt-cell.f-row { margin-top: 6px; }
+.pt-cell.f-row[data-row="8"] { margin-top: 6px; }   /* a gap above the f-block's first row */
 .ptable.collapsed .pt-cell.f-row { margin-top: 0; }
 .pt-marker { display: flex; align-items: center; justify-content: center; cursor: default; opacity: 0.7; }
 .pt-marker .pt-sym { font-size: 9px; font-weight: 500; }
@@ -534,6 +534,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 .cat-metalloid { background: var(--cat-metalloid); }
 .cat-halogen { background: var(--cat-halogen); }
 .cat-lanthanide { background: var(--cat-lanthanide); }
+.cat-actinide { background: var(--cat-actinide); }
 .cat-post-transition-metal { background: var(--cat-post-transition-metal); }
 .cat-transition-metal { background: var(--cat-transition-metal); }
 
