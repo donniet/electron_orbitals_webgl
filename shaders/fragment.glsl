@@ -209,9 +209,8 @@ void main() {
   vec3 nearX = vec3(0.0);     // the nearest detection, scaled by its orbital's kappa
 #endif
 
-  for (int j = 0; j < NUM_ORBITALS; j++) {
-    if (j >= uCount) break;
-    int i = uOrder[j];                          // slot: random streams follow it
+  for (int j = 0; j < uCount && j < NUM_ORBITALS; j++) {
+    int i = uOrder[j];                   // slot: random streams follow it
     Orbital o = uOrbitals[i];
     vec4 orb = o.orb;
     float kappa = orb.y;

@@ -1,10 +1,35 @@
 # Electron Orbitals
 
-A live WebGL2 picture of the electron cloud of any atom from hydrogen to radon
+An animation of the electron cloud of any atom from hydrogen to radon
 (Z = 1–86). Each frame, every pixel looks along its line of sight and counts
 simulated electron "detections". The counts are drawn at random from the
-orbital's probability density |ψ|². The cloud flickers like static, and its
-average over time is the true density.
+orbital's probability density |ψ|². Rendering of the electron cloud can be 
+adjusted to highlight struture, density, and average momentum. Orbitals can be 
+rendered individually and hidden. The rendering can be rotated and zoomed. Two 
+elements can be compared side-by-side. Renderings can be on a dark background
+with additive colors for screens, or on a white background with subtractive
+colors for printing. Animations can be rendered to a higher or lower quality
+than what is displayed. 
+
+## Purpose
+
+A tool to understand the structure of the periodic table from illustrations 
+of the atoms' electron orbitals:
+
+### Elements from the same group have similar properties. 
+Comparing two elements from the same group will show similar valence electron 
+patterns indicating similar behavior in chemical reactions.
+
+### Atomic radii increase with period and decreases with group number. 
+The Rahm atomic radius is drawn to scale in an overlay on top of the 
+simulation and the density of the electron cloud can be compared 
+visually. 
+
+### Ionization energy generally increases with group number and period.
+The electron cloud appears more diffuse in the alkalai metals than it does for 
+the noble gasses, and similarly as you increase the period.
+
+## Dependencies and Build
 
 It is plain JavaScript, HTML and CSS: no libraries, no build step, nothing to
 install.
@@ -20,11 +45,7 @@ cd electron_orbitals_webgl
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000/>. You need a browser with WebGL2 (any
-current Chrome, Firefox, Safari or Edge).
-
-The server lets the browser cache files. If you edit the code, hard-reload
-(Ctrl+Shift+R) to make sure the new version loads.
+Then open <http://localhost:8000/> in a browser that supports WebGL2 (almost all do).
 
 ## Using it
 
@@ -32,13 +53,16 @@ The server lets the browser cache files. If you edit the code, hard-reload
   them with ‹ › under the element's tile on the view (or ← / →). Stepping
   keeps the orbitals you picked, so you can follow, say, 3d along a period.
   La, Ce and Gd are greyed out (see *Limits* below).
+
 - **Rotate** by dragging. A flick keeps the atom spinning. **Zoom** with the
   scroll wheel or a pinch.
+
 - **Compare two atoms** side by side: press Compare (the tile and dashed
   tile next to the ‹ › under the element) and tap a second element, or
-  shift-click (long-press on touch) an element in the table. Each atom has its own ‹ › under its tile, so either can be stepped
-  on its own (stepping passes over the other atom). ⇆ swaps them; × or Esc
-  goes back to one atom.
+  shift-click (long-press on touch) an element in the table. Each atom has its 
+  own ‹ › under its tile, so either can be stepped on its own (stepping passes 
+  over the other atom). ⇆ swaps them; × or Esc goes back to one atom.
+
 - **Orbitals on the view** (bottom right; below the view on a phone): the
   configuration as buttons, e.g. `[Ar] 3d⁶ 4s²`, each with the orbital's
   shape and its electron count. Click one to show only it; click it again
@@ -49,24 +73,45 @@ The server lets the browser cache files. If you edit the code, hard-reload
   mouse, hovering previews what a click would show, and holding the hover
   opens a core or subshell without changing anything. When two atoms are
   compared, the buttons cover both, with one electron count per atom.
+
 - **Palette** (the colored button in the bar at the bottom left): what hue
   shows. *Shape* (the default), *Gray*, *Subshell*, *Shell*, *Valence*
   (core electrons blue, valence amber), *Phase* (the sign of the
   wavefunction, red + and blue −) and *Momentum* (slow blue to fast amber).
   Each icon is drawn in the palette's own colors; hover one to preview it.
   Phase and Momentum color the nearest detection, so they turn X-ray off.
+
 - **Exposure, Tone and Depth fog** (the first three buttons in the bar at
   the bottom left) show their values; hover or click one to open its
   slider, and double-click the slider's name to reset it. *Depth fog*
   dims each detection by how far behind the front of the atom it is, as a
   depth cue (not physics); the slider's left end is off. It needs X-ray
   off.
-- **The tools** sit beside the periodic table, above the view (on a phone,
-  in a row just above the table): ↻ reset, pause and step, ⤓ save PNG, print, the
-  red render dot, the eye and the table's ▴/▾.
+
+- **Equalize** in the bar at the bottom left, every orbital at the same peak 
+  brightness, which brings out faint outer orbitals; brightness is then no 
+  longer to scale
+
+- **Fixed scale** the same scale for every element, so sizes compare
+
+- **Cut away** only the cloud behind a plane through the nucleus, parallel to the
+  screen, at double brightness 
+
+- **X-ray** mixes the colors of every detection along the line of sight; off, 
+  the default, shows each pixel in the color of the nearest detection, and with 
+  the cut-away a colored cross-section 
+
+- **Momentum lines** each detection drawn as a short line along a momentum the 
+  electron could have there (needs X-ray off)
+
+- **Background** (dark or white)
+
+- **Resolution** auto, full or half 
+  
 - **ⓘ** opens the model notes for the atoms shown (an amber dot marks
   when there are any), the keys, and the links to this page and the
   source code.
+
 - **The eye** (or `o`) cycles three states. *Shown* is the default. *Details*
   adds the element's period and group, electronegativity and ionization
   energy, the radial density chart at the top right (electrons per bohr
@@ -75,26 +120,16 @@ The server lets the browser cache files. If you edit the code, hard-reload
   *Hidden* removes the labels and every control over the picture, for a
   clean view to project or capture (saved pictures and videos then leave
   the labels out too).
+
 - **⤓ Save PNG** downloads the current frame as a picture (with the
   labels, if shown), as the `s` key does. The printer next to it opens the
   print page (`p`), which also has the element card, the orbital table
   (electron counts, Z<sub>eff</sub>, RMS radius) and the radial density.
+
 - **↻ Reset** starts over with the same atoms: the start orientation, zoom and spin,
   every setting at its default and every orbital shown. The
   background and play/pause stay as they are. The `r` key does the same.
-- **The toggles** in the bar at the bottom left, after Exposure, Tone and
-  Depth fog: *Equalize* (every orbital at the same peak brightness, which
-  brings out faint outer orbitals; brightness is then no longer to scale),
-  *Fixed scale* (the same scale for every element, so sizes compare), *Cut
-  away* (only the cloud behind a plane through the nucleus, parallel to the
-  screen, at double brightness: rotate the atom to see which lobes point
-  toward or away from you), *X-ray* (mixes the colors of every detection
-  along the line of sight; off, the default, shows each pixel in the color
-  of the nearest detection, like an opaque surface, and with the cut-away a
-  colored cross-section), *Momentum lines* (each detection drawn as a short
-  line along a momentum the electron could have there; needs X-ray off),
-  *Background* (dark or white), *Resolution* (noise resolution: Auto, full
-  or half), and the *Palette*.
+
 - **Render a video:** click the red dot among the tools above the view. The
   periodic table makes way for the render controls:
   - *Resolution:* the current view, 720p to 4K, square or portrait. Parts of
@@ -106,15 +141,15 @@ The server lets the browser cache files. If you edit the code, hard-reload
     in compressed video and makes smaller files), *quality*.
   - *Format:* those your browser can encode. MP4 · H.264 plays almost
     everywhere; WebM offers VP9, AV1 and VP8.
-
   *Render* draws every frame offline; meanwhile the view shows each frame
   as it is made, scaled to fit with black bars (*Cancel* stops it). Then
   the file is offered for download. The overlay is included if
   it is shown. Per-pixel noise is hard to compress, so files are large (High
   at 1080p60 is about 100 Mbit/s). Needs a browser with WebCodecs.
-- **Keys:** space pause · r reset · s save PNG · c cut away ·
-  v valence orbitals · a all orbitals ·
-  n blend / nearest color · o labels on/off · ←/→ element · Esc stop comparing.
+
+- **Keys:** space pause · r reset · s save PNG · c cut away · v valence orbitals 
+  · a all orbitals · n blend / nearest color · o labels on/off · ←/→ element · 
+  Esc stop comparing.
 
 ### Reading the picture
 
@@ -164,14 +199,14 @@ Example: `http://localhost:8000/?z=26&z2=44&equalize=1`
   includes s, p, d and f orbitals in real (not complex) form. Electrons fill
   the subshells in the element's ground-state configuration.
 - **Exact densities along each ray.** The amount of each orbital along a line
-  of sight is an integral. It is computed exactly from precomputed 1-D tables
+  of sight is an integral. It is computed from precomputed 1-D tables
   (`data/orbital_tables.*`, made by `tools/gen_tables.py` and checked against
   a Monte Carlo simulation). That keeps the shader fast.
 - **Random detections.** Every frame, each pixel draws a Poisson-distributed
   count from that expected value, using a counter-based random-number
   generator. The counts are colored by orbital, added, and tone-mapped.
 - **One sample per screen pixel.** The noise is drawn at the display's real
-  pixel resolution (or an exact half), so it stays crisp without moiré.
+  pixel resolution (or an exact half).
 
 `AGENTS.md` describes the architecture and conventions in detail. `NOTES.md`
 is the original design brief.

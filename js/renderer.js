@@ -219,10 +219,12 @@ export function createRenderer(canvas, tables) {
       gl.uniform1i(u.uTables, 0);
       gl.uniform1i(u.uOddTables, 1);
       gl.uniform1i(u.uRadialTables, 2);
-      if (u.uMomentumTables) gl.uniform1i(u.uMomentumTables, 3);
+      if (u.uMomentumTables) 
+        gl.uniform1i(u.uMomentumTables, 3);
       gl.uniform1i(u.uTableN, tables.N);
       gl.uniform1f(u.uTableUMax, tables.uMax);
-      if (u.uRadialPoly) gl.uniform4fv(u.uRadialPoly, polys);
+      if (u.uRadialPoly) 
+        gl.uniform4fv(u.uRadialPoly, polys);
       gl.uniformBlockBinding(prog, gl.getUniformBlockIndex(prog, 'Orbitals'), 0);
       physics.set(key, p);
     }
