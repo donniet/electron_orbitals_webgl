@@ -1,7 +1,18 @@
-// Loads the GLSL ES 3.00 sources from shaders/*.glsl.
+// Loads the GLSL ES 3.00 sources from shaders/ and resolves their #include
+// lines.
 //
-// The fragment shader expects host-provided defines (see SHADER_DEFINES),
-// which js/gl.js createProgram() injects right after the #version line.
+// Each shader is { source, files }: `source` is ready for the compiler and
+// `files` names its source strings (index = GLSL source-string number, 0 =
+// the top-level file), so js/gl.js can report compile errors by file name.
+//
+// #include "path"  (alone on its line; path relative to the including file)
+// is replaced by that file's text, between #line directives that give each
+// file its own source-string number and keep its own line numbers. A file
+// is included at most once per shader (later includes of it are skipped, so
+// no include guards are needed); a cycle, or #version in an included file,
+// is an error. Includes are resolved here, when the files are loaded, so
+// the defines that js/gl.js createProgram() injects after #version also
+// apply inside included files.
 
 import { NUM_ORBITALS } from './orbitals.js';
 
@@ -14,15 +25,60 @@ export const SHADER_DEFINES = { NUM_ORBITALS };
 export const STREAK_R = 4;
 export const STREAK_DEFINES = { ...SHADER_DEFINES, STREAKS: 1, STREAK_R };
 
-async function loadText(rel) {
-  const url = new URL(rel, import.meta.url);
+const INCLUDE = /^[ \t]*#[ \t]*include[ \t]+"([^"]+)"[ \t]*$/;
+
+// Expand the includes of the file at `url` (a URL string); `readText(url)`
+// returns a file's text. Returns { source, files } with file names relative
+// to `base` (a URL string ending in /).
+export async function expandIncludes(url, readText, base = new URL('.', url).href) {
+  const files = [];
+  const name = u => (u.startsWith(base) ? u.slice(base.length) : u);
+
+  async function expand(u, stack) {
+    const n = files.length;
+    files.push(name(u));
+    const lines = (await readText(u)).split('\n');
+    if (n > 0 && lines.some(l => /^\s*#\s*version\b/.test(l))) {
+      throw new Error(`${name(u)}: an included file must not have #version`);
+    }
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+      const m = INCLUDE.exec(lines[i]);
+      if (!m) { out.push(lines[i]); continue; }
+      const inc = new URL(m[1], u).href;
+      if (stack.includes(inc)) {
+        throw new Error(`${name(u)}:${i + 1}: #include cycle: ${[...stack, inc].map(name).join(' -> ')}`);
+      }
+      if (files.includes(name(inc))) {
+        out.push(`// ${lines[i].trim()} (already included)`);
+        continue;
+      }
+      const body = await expand(inc, [...stack, inc]);
+      // GLSL ES 3.00 #line: the next line is numbered `line` in string `n`.
+      out.push(`#line 1 ${files.indexOf(name(inc))}`, body, `#line ${i + 2} ${n}`);
+    }
+    return out.join('\n');
+  }
+
+  const source = await expand(url, [url]);
+  return { source, files };
+}
+
+async function fetchText(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Could not load shader ${url.pathname} (${res.status})`);
+  if (!res.ok) throw new Error(`Could not load shader ${new URL(url).pathname} (${res.status})`);
   return res.text();
 }
 
+const SHADERS = new URL('../shaders/', import.meta.url).href;
+
+// Load shaders/<rel> with its includes.
+export function loadShader(rel) {
+  return expandIncludes(new URL(rel, SHADERS).href, fetchText, SHADERS);
+}
+
 export const [VERT, FRAG, STREAK_FRAG] = await Promise.all([
-  loadText('../shaders/vertex.glsl'),
-  loadText('../shaders/fragment.glsl'),
-  loadText('../shaders/streak.glsl'),
+  loadShader('vertex.glsl'),
+  loadShader('fragment.glsl'),
+  loadShader('streak.glsl'),
 ]);
