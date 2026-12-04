@@ -88,11 +88,12 @@ export const COMMANDS = [
     // Off <-> local. The button is disabled under X-ray; the key turns it off.
     keys: ['m'], help: ['m', 'momentum lines'], button: 'v-momentum',
     run(app) {
+      if (app.state.canStreak === false) return;
       const next = app.state.streaks ? false : 'local';
       if (next) nearest(app);
       app.setStreaks(next);
     },
-    disabled: s => s.color === 'blend',
+    disabled: s => s.color === 'blend' || s.canStreak === false,
     pressed: s => !!s.streaks && s.color !== 'blend',
     tip: s => (s.color === 'blend'
       ? `Momentum lines need X-ray OFF. ${MOMENTUM_WHAT}`

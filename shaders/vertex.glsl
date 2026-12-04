@@ -6,6 +6,8 @@
 // to the nucleus. That point is linear in screen position, so it is computed
 // here at the triangle's corners and interpolated exactly for every pixel.
 
+#include "lib/triangle.glsl"
+
 uniform vec2 uNdcScale;    // (render-buffer size * k) / canvas size; (1, 1) at full resolution
 uniform vec2 uHalfExtent;  // half width/height of the view (Bohr)
 uniform mat3 uRot;         // view -> atom frame
@@ -15,7 +17,7 @@ flat out vec3 vD;          // ray direction (atom frame); the same for every pix
 
 void main() {
   // Full-screen triangle; no vertex buffers needed. p is 0 or 2 per axis.
-  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vec2 p = triangleCorner();
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 
   // At render scale k each fragment of the 1/k buffer stands for the centre

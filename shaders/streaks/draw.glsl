@@ -1,7 +1,6 @@
 #version 300 es
-// Streak pass (prototype; color mode "nearest" with streaks): draws every
-// detection of the packed detection texture (image.glsl compiled with
-// STREAKS) as a short line through its pixel, along its sampled momentum.
+// Streak path, pass 2: draws every detection of pass 1 (detect.glsl) as a
+// short line through its pixel, along its sampled momentum.
 //
 // Gather, not scatter: each output pixel looks at the (2R + 1)^2 detections
 // around it and keeps the nearest (largest depth) of those whose segment
@@ -9,7 +8,7 @@
 // blending, depth buffer or draw order. Pixels covered by no segment keep
 // their own color (the background where there is no detection).
 //
-// Host-provided defines (js/gl.js createProgram):
+// Host-provided define (js/gl.js createProgram):
 //   STREAK_R  longest streak half-length in render-buffer pixels
 #ifndef STREAK_R
 #error STREAK_R must be defined by the host
@@ -17,20 +16,19 @@
 
 precision highp float;
 precision highp int;
-precision highp usampler2D;
+precision highp sampler2D;
 
-uniform usampler2D uDetections;  // x: RGB8 + has bit 24, y: half2 half-vector, z: depth bits
-uniform ivec4 uPane;             // pane rect in render-buffer pixels (x, y, w, h)
+#include "../lib/common.glsl"
+
+uniform sampler2D uColors;    // pass 1, target 0: each pixel's color
+uniform sampler2D uStreaks;   // pass 1, target 1: (half-vector, depth, slot)
+uniform ivec4 uPane;          // pane rect in render-buffer pixels (x, y, w, h)
 
 out vec4 outColor;
 
-vec3 unpackRGB(uint v) {
-  return vec3(uvec3(v, v >> 8, v >> 16) & 255u) * (1.0 / 255.0);
-}
-
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy);
-  vec3 rgb = unpackRGB(texelFetch(uDetections, c, 0).x);
+  ivec2 shown = c;              // the pixel whose detection is shown here
   float best = -3.0e38;
   // Detections from other panes never reach into this one.
   ivec2 lo = max(c - STREAK_R, uPane.xy);
@@ -40,22 +38,20 @@ void main() {
     for (int dx = -STREAK_R; dx <= STREAK_R; dx++) {
       ivec2 n = c + ivec2(dx, dy);
       if (any(lessThan(n, lo)) || any(greaterThan(n, hi))) continue;
-      uvec4 t = texelFetch(uDetections, n, 0);
-      if ((t.x >> 24) == 0u) continue;
+      vec4 s = texelFetch(uStreaks, n, 0);
+      float depth = s.z;
+      if (depth == NO_DETECTION || depth <= best) continue;
       // Distance from this pixel's centre to the segment n - h .. n + h:
       // under half a pixel draws a connected one-pixel-wide line.
-      vec2 h = unpackHalf2x16(t.y);
+      vec2 h = s.xy;
       vec2 o = vec2(-dx, -dy);
       float hh = dot(h, h);
-      float s = hh > 0.0 ? clamp(dot(o, h) / hh, -1.0, 1.0) : 0.0;
-      vec2 e = o - s * h;
+      float t = hh > 0.0 ? clamp(dot(o, h) / hh, -1.0, 1.0) : 0.0;
+      vec2 e = o - t * h;
       if (dot(e, e) >= 0.25) continue;
-      float depth = uintBitsToFloat(t.z);
-      if (depth > best) {
-        best = depth;
-        rgb = unpackRGB(t.x);
-      }
+      best = depth;
+      shown = n;
     }
   }
-  outColor = vec4(rgb, 1.0);
+  outColor = texelFetch(uColors, shown, 0);
 }
