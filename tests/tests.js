@@ -15,7 +15,8 @@ import {
   angularMax2, momentumDirection, momentumQ, streakHalf, localMomentumTensor, jacobiEigen, psiSign, localMomentum,
 } from '../js/math.js';
 import { radialRefR } from '../js/orbitals.js';
-import { STREAK_R } from '../js/shaders.js';
+import { STREAK_R, expandIncludes } from '../js/shaders.js';
+import { createProgram } from '../js/gl.js';
 import { createRenderer, viewGeometry, orbitalPeak, orbitalGains, MAX_VIEW_RADIUS, shapePeak, splitViews, STREAK_LEN, momentumRange } from '../js/renderer.js';
 import { loadTables } from '../js/tables.js';
 import { atomsOf, paneViews, valenceUnion, collapsedRows, tableRow, tablePlace } from '../js/selection.js';
@@ -1108,6 +1109,59 @@ await testAsync('print page: a single atom gets a centred box the size of one pa
   near(ir.left, box.left, 0.5, 'box left'); near(ir.right, box.right, 0.5, 'box right');
   near(ir.top, box.top, 0.5, 'box top'); near(ir.bottom, box.bottom, 0.5, 'box bottom');
   f.remove();
+});
+
+// ------------------------------------------------------------ shader includes
+// In-memory shader files for expandIncludes (keys are URLs).
+const GLSL_BASE = 'https://shaders.test/';
+const glslFiles = files => url => {
+  const name = url.slice(GLSL_BASE.length);
+  if (!(name in files)) throw new Error(`no file ${name}`);
+  return Promise.resolve(files[name]);
+};
+
+await testAsync('shader includes: nested, relative, once per shader, each file keeps its line numbers', async () => {
+  const files = {
+    'main.glsl': '#version 300 es\n#include "lib/a.glsl"\nvoid main() {}\n#include "lib/b.glsl"',
+    'lib/a.glsl': '// a\n#include "b.glsl"\nfloat a() { return b(); }',
+    'lib/b.glsl': 'float b() { return 1.0; }',
+  };
+  const { source, files: names } = await expandIncludes(GLSL_BASE + 'main.glsl', glslFiles(files), GLSL_BASE);
+  assert(names.join() === 'main.glsl,lib/a.glsl,lib/b.glsl', `files: ${names}`);
+  const want = ['#version 300 es', '#line 1 1', '// a', '#line 1 2', 'float b() { return 1.0; }', '#line 3 1',
+    'float a() { return b(); }', '#line 3 0', 'void main() {}', '// #include "lib/b.glsl" (already included)'];
+  assert(source === want.join('\n'), `source:\n${source}`);
+});
+
+await testAsync('shader includes: a cycle or #version in an included file is an error', async () => {
+  const fails = async files => {
+    try { await expandIncludes(GLSL_BASE + 'main.glsl', glslFiles(files), GLSL_BASE); } catch (e) { return e.message; }
+    return null;
+  };
+  const cycle = await fails({ 'main.glsl': '#version 300 es\n#include "a.glsl"', 'a.glsl': '#include "main.glsl"' });
+  assert(cycle && cycle.includes('cycle') && cycle.includes('main.glsl -> a.glsl -> main.glsl'), `cycle: ${cycle}`);
+  const version = await fails({ 'main.glsl': '#version 300 es\n#include "a.glsl"', 'a.glsl': '#version 300 es' });
+  assert(version && version.includes('a.glsl') && version.includes('#version'), `version: ${version}`);
+});
+
+await testAsync('GPU shader includes: host defines reach included files; errors name the file and line', async () => {
+  const vert = '#version 300 es\nvoid main() { gl_Position = vec4(0.0); }';
+  const files = {
+    'main.glsl': '#version 300 es\nprecision highp float;\n#include "lib/value.glsl"\nout vec4 c;\n' +
+                 'void main() { c = vec4(value()); }',
+    'lib/value.glsl': '// value\nfloat value() { return float(VALUE); }',
+    'bad.glsl': '#version 300 es\nprecision highp float;\n#include "lib/bad.glsl"\nout vec4 c;\n' +
+                'void main() { c = vec4(0.0); }\nvoid tail() { undeclaredInMain = 1.0; }',
+    'lib/bad.glsl': '// one\n// two\nfloat bad() { return undeclaredInLib; }',
+  };
+  const load = name => expandIncludes(GLSL_BASE + name, glslFiles(files), GLSL_BASE);
+  const gl = document.createElement('canvas').getContext('webgl2');
+  createProgram(gl, vert, await load('main.glsl'), { defines: { VALUE: 2 } });
+  let msg = '';
+  try { createProgram(gl, vert, await load('bad.glsl'), { defines: { VALUE: 2 } }); } catch (e) { msg = e.message; }
+  assert(/lib\/bad\.glsl:3:.*undeclaredInLib/.test(msg), `included file's line: ${msg}`);
+  assert(/ bad\.glsl:6:.*undeclaredInMain/.test(msg), `top file's line after the include: ${msg}`);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
 });
 
 // ------------------------------------------------------------ momentum streaks

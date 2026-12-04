@@ -11,16 +11,26 @@ export function createContext(canvas) {
   return gl;
 }
 
-function compile(gl, type, src) {
+// A shader is { source, files } (js/shaders.js; files[n] names GLSL source
+// string n) or a plain source string.
+function compile(gl, type, shader, defines) {
+  const { source, files = [] } = typeof shader === 'string' ? { source: shader } : shader;
   const sh = gl.createShader(type);
-  gl.shaderSource(sh, src);
+  gl.shaderSource(sh, withDefines(source, defines));
   gl.compileShader(sh);
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(sh);
+    const log = namedLog(gl.getShaderInfoLog(sh), files);
     gl.deleteShader(sh);
     throw new Error('Shader compile error:\n' + log);
   }
   return sh;
+}
+
+// Compiler messages say "ERROR: <string>:<line>: ..."; name the file instead
+// of the source-string number.
+export function namedLog(log, files) {
+  return log.replace(/\b(ERROR|WARNING): (\d+):(\d+):/g,
+    (m, kind, n, line) => (files[+n] ? `${kind}: ${files[+n]}:${line}:` : m));
 }
 
 // Insert `#define NAME value` lines right after the first line (which must
@@ -40,10 +50,10 @@ export function withDefines(src, defines = {}) {
   return `${head}${lines}\n#line 2\n${body}`;
 }
 
-export function createProgram(gl, vertSrc, fragSrc, { defines = {} } = {}) {
+export function createProgram(gl, vert, frag, { defines = {} } = {}) {
   const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, withDefines(vertSrc, defines)));
-  gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, withDefines(fragSrc, defines)));
+  gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, vert, defines));
+  gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, frag, defines));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
     throw new Error('Program link error:\n' + gl.getProgramInfoLog(prog));
