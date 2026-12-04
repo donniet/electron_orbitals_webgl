@@ -90,7 +90,7 @@ export function horizon(element, orbitals) {
 // ------------------------------------------------------------ tables
 // Linear interpolation of moment I_k (k = 0, 2, 4, 6) of table row `row` at
 // scaled impact parameter u, or of the odd half-line moment J_k (k = 1, 3, 5).
-// Mirrors momentAt() in the fragment shader.
+// Mirrors momentAt() in shaders/lib/orbitals.glsl.
 export function momentLookup(tables, row, k, u) {
   const { N, uMax } = tables;
   const data = k % 2 === 0 ? tables.data : tables.odd;

@@ -12,7 +12,7 @@ import { viewToAtom, mat3ToGL, momentLookup, columnRef, angularMax2, BOHR_PM } f
 // scaled momentum q = p / kappa (render-buffer pixels); <q^2> = 1.
 export const STREAK_LEN = 2;
 
-// state.streaks -> uStreakMode (see fragment.glsl): a sample of the whole
+// state.streaks -> uStreakMode (see shaders/lib/momentum.glsl): a sample of the whole
 // momentum distribution, or a sample of the local spread at the detection.
 export const STREAK_MODES = { global: 0, local: 1 };
 
@@ -212,7 +212,7 @@ export function createRenderer(canvas, tables) {
     if (!physics.has(key)) {
       const defines = { ...(streaks ? STREAK_DEFINES : SHADER_DEFINES) };
       if (palettes) defines.PALETTES = 1;
-      if (streaks || palettes) defines.NUM_ROWS = tables.rows.length;
+      defines.NUM_ROWS = tables.rows.length;
       const p = createProgram(gl, VERT, FRAG, { defines });
       const { prog, uniforms: u } = p;
       gl.useProgram(prog);
@@ -301,7 +301,7 @@ export function createRenderer(canvas, tables) {
   // Pack the occupied, visible orbitals of `el` into the uniform block (slot
   // order = canonical order; the random streams are keyed by slot) and
   // return their count and visiting order: in nearest color largest
-  // physical extent (extent / kappa) first, see uOrder in fragment.glsl.
+  // physical extent (extent / kappa) first, see uOrder in lib/nearest.glsl.
   function uploadOrbitals(el, visible, gains, scheme, nearest) {
     let count = 0;
     const reach = [];
@@ -429,7 +429,7 @@ export function createRenderer(canvas, tables) {
   }
 
   // Tests: the packed detections of the last streak frame (RGBA32UI texels,
-  // see fragment.glsl), or null.
+  // see image.glsl), or null.
   function readDetections() {
     if (!detTarget) return null;
     const out = new Uint32Array(detTarget.w * detTarget.h * 4);

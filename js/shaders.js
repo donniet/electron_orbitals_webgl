@@ -12,7 +12,8 @@
 // no include guards are needed); a cycle, or #version in an included file,
 // is an error. Includes are resolved here, when the files are loaded, so
 // the defines that js/gl.js createProgram() injects after #version also
-// apply inside included files.
+// apply inside included files. For the same reason an #include inside #if
+// is expanded anyway: keep includes unconditional.
 
 import { NUM_ORBITALS } from './orbitals.js';
 
@@ -79,6 +80,6 @@ export function loadShader(rel) {
 
 export const [VERT, FRAG, STREAK_FRAG] = await Promise.all([
   loadShader('vertex.glsl'),
-  loadShader('fragment.glsl'),
+  loadShader('image.glsl'),
   loadShader('streak.glsl'),
 ]);

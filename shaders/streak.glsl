@@ -1,6 +1,6 @@
 #version 300 es
 // Streak pass (prototype; color mode "nearest" with streaks): draws every
-// detection of the packed detection texture (fragment.glsl compiled with
+// detection of the packed detection texture (image.glsl compiled with
 // STREAKS) as a short line through its pixel, along its sampled momentum.
 //
 // Gather, not scatter: each output pixel looks at the (2R + 1)^2 detections

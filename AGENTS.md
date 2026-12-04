@@ -42,9 +42,10 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/settings.js` | The view's settings in URLs: `DEFAULTS` (what Reset returns to), `readSettings` (app and print page), `settingsParams` (the Print button's query). |
 | `js/renderer.js` | WebGL renderer: `renderViews` (one pane per atom), `splitViews`, view geometry (`viewRadius`, `baseHalf`), equalize gains, d/f peak search. |
 | `js/gl.js` | WebGL helpers; `createProgram(..., { defines })` injects `#define`s after `#version` plus `#line 2`. |
-| `js/shaders.js` | Loads `shaders/*.glsl` (top-level await) and exports `SHADER_DEFINES`. |
+| `js/shaders.js` | Loads `shaders/*.glsl` (top-level await), resolving `#include "path"` (relative, once per shader, each file its own `#line` source-string number so `gl.js` names the file in compile errors), and exports `SHADER_DEFINES`. |
 | `shaders/vertex.glsl` | Full-screen triangle **and** per-pixel ray geometry (`vP`, `vD`). |
-| `shaders/fragment.glsl` | Ordered by importance: inputs → `main()` (physics, then rendering) → 1. physics → 2. rendering helpers → 3. numerical methods (3a. uniform RNG, 3b. Poisson). |
+| `shaders/image.glsl` | The image path: `main()` only (blend loop, or the nearest detection), from the library below. |
+| `shaders/lib/` | Shared GLSL, included: `orbitals` (tables, orbital block, column densities, counts), `nearest` (the march, `nearestDetection`), `local` (psi's sign, local momentum spread), `momentum` (streak momenta), `shade` (tone curve, themes, palettes, fog), `random` (pcg4d, Poisson, the stream registry), `common`. |
 | `js/orbitals.js` | The 43 real orbitals (s/p/d/f), angular forms (p axis, d quadratic `Q`, f cubic tensor `C`), radial functions, chroma, valence rules. |
 | `js/elements.js` | Loads `data/elements.json`; occupancy (Hund fill), configurations, `MAX_Z`. |
 | `js/selection.js` | The selected atoms A (+ optional B) and everything derived from their union. |
