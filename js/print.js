@@ -311,6 +311,7 @@ renderLegend();
 renderRadial();
 try {
   renderer = createRenderer(glCanvas, await loadTables());
+  if (!renderer.canStreak) state.streaks = false;  // momentum lines need float render targets
   await rerender();
   document.body.dataset.ready = '1';           // for tests / headless capture
 } catch (err) {

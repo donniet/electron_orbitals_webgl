@@ -90,29 +90,41 @@ export function createTableTexture(gl, data, n,
   return tex;
 }
 
-// Render target backed by a w x h RGBA32UI texture (NEAREST, as integer
-// textures require), for packed per-pixel data read back with texelFetch.
-// Returns { fbo, tex }; resize with resizeUintTarget. Both bind the texture
-// to the active texture unit (choose it first) and leave the FBO bound.
-export function createUintTarget(gl, w, h) {
-  const tex = gl.createTexture();
-  const fbo = gl.createFramebuffer();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const target = { fbo, tex, w: 0, h: 0 };
-  resizeUintTarget(gl, target, w, h);
-  return target;
+// Render target with one texture per color attachment: specs[i] =
+// { internal, format, type, unit } (e.g. gl.RGBA32F, gl.RGBA, gl.FLOAT)
+// is attachment i, written by `layout(location = i) out` in the shader, and
+// stays bound to texture unit `unit` for the passes that read it (texelFetch:
+// NEAREST, clamped). Sized by resizeTextureTarget.
+export function createTextureTarget(gl, specs) {
+  const texs = specs.map(({ unit }) => {
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  });
+  gl.activeTexture(gl.TEXTURE0);
+  return { fbo: gl.createFramebuffer(), texs, specs, w: 0, h: 0 };
 }
 
-export function resizeUintTarget(gl, target, w, h) {
-  if (target.w === w && target.h === h) return;
-  gl.bindTexture(gl.TEXTURE_2D, target.tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, w, h, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null);
+// (Re)allocate the target's textures at w x h, if its size changed. Leaves
+// its framebuffer bound.
+export function resizeTextureTarget(gl, target, w, h) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.tex, 0);
+  if (target.w === w && target.h === h) return;
+  target.specs.forEach(({ internal, format, type, unit }, i) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, target.texs[i]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, null);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, target.texs[i], 0);
+  });
+  gl.activeTexture(gl.TEXTURE0);
+  gl.drawBuffers(target.specs.map((s, i) => gl.COLOR_ATTACHMENT0 + i));
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`Render target incomplete (0x${status.toString(16)})`);
   target.w = w;
   target.h = h;
 }

@@ -22,9 +22,9 @@ export { NUM_ORBITALS };
 export const SHADER_DEFINES = { NUM_ORBITALS };
 
 // Momentum streaks (prototype): longest streak half-length in render-buffer
-// pixels. The streak pass reads (2 STREAK_R + 1)^2 texels per pixel.
+// pixels. The streak path's draw pass reads (2 STREAK_R + 1)^2 texels per
+// pixel.
 export const STREAK_R = 4;
-export const STREAK_DEFINES = { ...SHADER_DEFINES, STREAKS: 1, STREAK_R };
 
 const INCLUDE = /^[ \t]*#[ \t]*include[ \t]+"([^"]+)"[ \t]*$/;
 
@@ -78,8 +78,13 @@ export function loadShader(rel) {
   return expandIncludes(new URL(rel, SHADERS).href, fetchText, SHADERS);
 }
 
-export const [VERT, FRAG, STREAK_FRAG] = await Promise.all([
+// VERT: the per-pixel rays; IMAGE: the image path (colors);
+// STREAK_DETECT, STREAK_DRAW: the streak path's two passes, the second
+// drawn with FULLSCREEN.
+export const [VERT, FULLSCREEN, IMAGE, STREAK_DETECT, STREAK_DRAW] = await Promise.all([
   loadShader('vertex.glsl'),
+  loadShader('fullscreen.glsl'),
   loadShader('image.glsl'),
-  loadShader('streak.glsl'),
+  loadShader('streaks/detect.glsl'),
+  loadShader('streaks/draw.glsl'),
 ]);

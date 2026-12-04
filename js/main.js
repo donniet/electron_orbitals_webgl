@@ -104,6 +104,9 @@ let renderer, tables;
 try {
   tables = await loadTables();
   renderer = createRenderer(glCanvas, tables);
+  // Momentum lines need float render targets (js/renderer.js canStreak).
+  state.canStreak = renderer.canStreak;
+  if (!state.canStreak) state.streaks = false;
 } catch (err) {
   document.getElementById('error').textContent = err.message;
   document.getElementById('error').hidden = false;

@@ -40,11 +40,12 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme) and model notes. State comes in the URL (`js/settings.js`, as the app reads its own). |
 | `js/main.js` | App state, frame loop, resize, render scale (Auto/Full/Half), spin, selection actions. |
 | `js/settings.js` | The view's settings in URLs: `DEFAULTS` (what Reset returns to), `readSettings` (app and print page), `settingsParams` (the Print button's query). |
-| `js/renderer.js` | WebGL renderer: `renderViews` (one pane per atom), `splitViews`, view geometry (`viewRadius`, `baseHalf`), equalize gains, d/f peak search. |
-| `js/gl.js` | WebGL helpers; `createProgram(..., { defines })` injects `#define`s after `#version` plus `#line 2`. |
+| `js/renderer.js` | WebGL renderer: `renderViews` (one pane per atom) by one of two paths, *image* (one pass) or *streaks* (detect into an RGBA8 + RGBA32F target pair, then draw; needs `EXT_color_buffer_float`, else `canStreak` is false and the Momentum button is disabled); `splitViews`, view geometry (`viewRadius`, `baseHalf`), equalize gains, d/f peak search. |
+| `js/gl.js` | WebGL helpers; `createProgram(..., { defines })` injects `#define`s after `#version` plus `#line 2`; `createTextureTarget` (one texture per color attachment, each on its own texture unit). |
 | `js/shaders.js` | Loads `shaders/*.glsl` (top-level await), resolving `#include "path"` (relative, once per shader, each file its own `#line` source-string number so `gl.js` names the file in compile errors), and exports `SHADER_DEFINES`. |
-| `shaders/vertex.glsl` | Full-screen triangle **and** per-pixel ray geometry (`vP`, `vD`). |
+| `shaders/vertex.glsl` | Full-screen triangle **and** per-pixel ray geometry (`vP`, `vD`). `fullscreen.glsl`: the triangle alone, for passes that only read textures. |
 | `shaders/image.glsl` | The image path: `main()` only (blend loop, or the nearest detection), from the library below. |
+| `shaders/streaks/` | The streak path: `detect.glsl` (nearest detection → color target and a float target of half-vector, depth, slot) and `draw.glsl` (gathers the (2R+1)² neighbours, nearest covering segment wins). |
 | `shaders/lib/` | Shared GLSL, included: `orbitals` (tables, orbital block, column densities, counts), `nearest` (the march, `nearestDetection`), `local` (psi's sign, local momentum spread), `momentum` (streak momenta), `shade` (tone curve, themes, palettes, fog), `random` (pcg4d, Poisson, the stream registry), `common`. |
 | `js/orbitals.js` | The 43 real orbitals (s/p/d/f), angular forms (p axis, d quadratic `Q`, f cubic tensor `C`), radial functions, chroma, valence rules. |
 | `js/elements.js` | Loads `data/elements.json`; occupancy (Hund fill), configurations, `MAX_Z`. |

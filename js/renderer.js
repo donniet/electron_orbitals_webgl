@@ -1,8 +1,8 @@
 // Draws one frame of the probabilistic orbital image.
 
-import { createContext, createProgram, createTableTexture, createEmptyVAO, createUintTarget,
-  resizeUintTarget } from './gl.js';
-import { VERT, FRAG, STREAK_FRAG, SHADER_DEFINES, STREAK_DEFINES, STREAK_R } from './shaders.js';
+import { createContext, createProgram, createTableTexture, createEmptyVAO, createTextureTarget,
+  resizeTextureTarget } from './gl.js';
+import { VERT, FULLSCREEN, IMAGE, STREAK_DETECT, STREAK_DRAW, SHADER_DEFINES, STREAK_R } from './shaders.js';
 import { ORBITALS, NUM_ORBITALS, angularCoefs, orbitalColor, radialPolyRef, NEAREST_ONLY_SCHEMES,
   PALETTE_COLORS } from './orbitals.js';
 import { ELEMENTS } from './elements.js';
@@ -177,21 +177,27 @@ export function splitViews(W, H, k = 1, n = 1) {
 }
 
 // ------------------------------------------------------------ renderer
+// Two render paths draw a frame:
+//  image    one pass, shaders/image.glsl: every pixel's color (blend or
+//           nearest color);
+//  streaks  nearest color with momentum streaks, two passes:
+//           streaks/detect.glsl writes each pixel's color and its nearest
+//           detection's streak (half-vector, depth) into two textures, and
+//           streaks/draw.glsl draws those detections as short lines.
+// Both share the tables, the per-orbital uniform block and the per-pane
+// setup (drawPhysics). The streak path needs float render targets
+// (EXT_color_buffer_float); without them renderer.canStreak is false and
+// streaks are not drawn (the plain nearest image instead).
 export function createRenderer(canvas, tables) {
   const gl = createContext(canvas);
-  // The physics pass, compiled per feature set (see physicsProgram below):
-  // plain, it writes colors; with STREAKS it writes packed detections that
-  // the `streak` pass draws as lines; PALETTES adds the per-detection
-  // palettes (phase, momentum), kept out of the default program, which is
-  // measurably faster without them.
-  const streak = createProgram(gl, VERT, STREAK_FRAG, { defines: { STREAK_R } });
+  const canStreak = !!gl.getExtension('EXT_color_buffer_float');
   const tex = createTableTexture(gl, tables.data, tables.N, tables.rows.length);
   const oddTex = createTableTexture(gl, tables.odd, tables.N, tables.rows.length);
   const radialTex = createTableTexture(gl, tables.radial, tables.N, tables.rows.length, { channels: 1 });
   const momentumTex = createTableTexture(gl, tables.momentum, tables.N, tables.rows.length, { channels: 1 });
   createEmptyVAO(gl);
 
-  // Texture units: 0-3 tables, 4 the detection texture of the streak pass.
+  // Texture units: 0-3 the tables; 4-5 the streak path's targets (below).
   [tex, oddTex, radialTex, momentumTex].forEach((t, i) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -206,34 +212,52 @@ export function createRenderer(canvas, tables) {
   // Radial polynomials of every table row (palettes, local streak modes).
   const polys = new Float32Array(8 * tables.rows.length);
   tables.rows.forEach((r, i) => polys.set(radialPolyRef(r.n, r.l).poly, 8 * i));
+
+  // The physics programs (image, and the streak path's detect pass),
+  // compiled on first use per feature set: PALETTES adds the per-detection
+  // palettes (phase, momentum), kept out of the default programs, which are
+  // measurably faster without them.
   const physics = new Map();
-  function physicsProgram(streaks, palettes) {
-    const key = `${+streaks}${+palettes}`;
+  function physicsProgram(frag, palettes) {
+    const streaks = frag === STREAK_DETECT;
+    const key = `${streaks ? 'streaks' : 'image'}${palettes ? '+palettes' : ''}`;
     if (!physics.has(key)) {
-      const defines = { ...(streaks ? STREAK_DEFINES : SHADER_DEFINES) };
+      const defines = { ...SHADER_DEFINES, NUM_ROWS: tables.rows.length };
+      if (streaks) defines.STREAK_R = STREAK_R;
       if (palettes) defines.PALETTES = 1;
-      defines.NUM_ROWS = tables.rows.length;
-      const p = createProgram(gl, VERT, FRAG, { defines });
+      const p = createProgram(gl, VERT, frag, { defines });
       const { prog, uniforms: u } = p;
       gl.useProgram(prog);
       gl.uniform1i(u.uTables, 0);
       gl.uniform1i(u.uOddTables, 1);
       gl.uniform1i(u.uRadialTables, 2);
-      if (u.uMomentumTables) 
-        gl.uniform1i(u.uMomentumTables, 3);
+      gl.uniform1i(u.uMomentumTables, 3);
       gl.uniform1i(u.uTableN, tables.N);
       gl.uniform1f(u.uTableUMax, tables.uMax);
-      if (u.uRadialPoly) 
-        gl.uniform4fv(u.uRadialPoly, polys);
+      if (u.uRadialPoly) gl.uniform4fv(u.uRadialPoly, polys);
+      if (streaks) gl.uniform1f(u.uStreakLen, STREAK_LEN);
       gl.uniformBlockBinding(prog, gl.getUniformBlockIndex(prog, 'Orbitals'), 0);
       physics.set(key, p);
     }
     return physics.get(key);
   }
-  physicsProgram(false, false);                        // the default, and
-  physicsProgram(true, false);                         // streaks, up front
-  gl.useProgram(streak.prog);
-  gl.uniform1i(streak.uniforms.uDetections, 4);
+  physicsProgram(IMAGE, false);                        // the default up front
+
+  // The streak path: its pass-1 targets (color; streak) and its draw pass.
+  const STREAK_TARGETS = [
+    { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, unit: 4 },   // color
+    { internal: gl.RGBA32F, format: gl.RGBA, type: gl.FLOAT, unit: 5 },         // half-vector, depth, slot
+  ];
+  let streakTargets = null;                            // created on first use, 1/k buffer size
+  let streakDraw = null;
+  if (canStreak) {
+    physicsProgram(STREAK_DETECT, false);
+    streakDraw = createProgram(gl, FULLSCREEN, STREAK_DRAW, { defines: { STREAK_R } });
+    gl.useProgram(streakDraw.prog);
+    gl.uniform1i(streakDraw.uniforms.uColors, STREAK_TARGETS[0].unit);
+    gl.uniform1i(streakDraw.uniforms.uStreaks, STREAK_TARGETS[1].unit);
+  }
+
   const ubo = gl.createBuffer();
   gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
   gl.bufferData(gl.UNIFORM_BUFFER, STRIDE * 4 * NUM_ORBITALS, gl.DYNAMIC_DRAW);
@@ -273,7 +297,8 @@ export function createRenderer(canvas, tables) {
    *   streaks   - (prototype) in 'nearest' color, draw each detection as a
    *               short line along a momentum: false | 'global' (a sample of
    *               its orbital's momentum distribution) | 'local' (a sample of
-   *               the local spread at the detection); true means 'global' 
+   *               the local spread at the detection); true means 'global'
+   *               (only where canStreak)
    * }
    */
   // Low-resolution target for render scale k > 1. The result is copied to
@@ -294,9 +319,6 @@ export function createRenderer(canvas, tables) {
 
   const ALL_VISIBLE = ORBITALS.map(() => true);
   const orderData = new Int32Array(NUM_ORBITALS);
-
-  // Packed detections of the streak path (1/k buffer size).
-  let detTarget = null;
 
   // Pack the occupied, visible orbitals of `el` into the uniform block (slot
   // order = canonical order; the random streams are keyed by slot) and
@@ -328,47 +350,30 @@ export function createRenderer(canvas, tables) {
     return { count, order };
   }
 
-  /**
-   * Draw one or more panes into the canvas. Each view is
-   *   { element, visible (per orbital, optional), rect: { x, y, w, h } }
-   * with rect in device pixels, GL origin (bottom-left); see splitViews().
-   * All panes share orientation, seed and tone settings. At render scale
-   * k > 1 every pane draws into the one 1/k buffer at rect / k (rect origins
-   * are multiples of k), followed by a single exact blit.
-   * Returns one geometry per view (radius, halfExtent, gains, rect).
-   */
-  function renderViews(state, k, views) {
-    const W = canvas.width, H = canvas.height;
-    const BW = Math.ceil(W / k), BH = Math.ceil(H / k);
-    const colorTarget = k > 1 ? lowResTarget(BW, BH) : null;
-    const nearest = state.color === 'nearest';
-    const streaks = !!state.streaks && nearest;
-    // Phase and momentum color detections, so need nearest color; in blend
-    // they fall back to the orbitals' shape colors.
-    const perDetection = nearest && NEAREST_ONLY_SCHEMES.has(state.scheme);
-    const scheme = !nearest && NEAREST_ONLY_SCHEMES.has(state.scheme) ? 'shape' : state.scheme;
-    const { prog, uniforms: u } = physicsProgram(streaks, perDetection);
-    gl.useProgram(prog);
-    if (streaks) {
-      gl.activeTexture(gl.TEXTURE4);                       // its unit (see above)
-      if (!detTarget) detTarget = createUintTarget(gl, BW, BH);
-      resizeUintTarget(gl, detTarget, BW, BH);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, detTarget.fbo);
-      gl.uniform1f(u.uStreakLen, STREAK_LEN);
-      gl.uniform1i(u.uStreakMode, STREAK_MODES[state.streaks === true ? 'global' : state.streaks]);
-    } else {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, colorTarget);
-    }
+  // Phase and momentum palettes color each detection, so need nearest
+  // color (and the PALETTES programs); in blend they fall back to the
+  // orbitals' shape colors.
+  const palettesOn = state => state.color === 'nearest' && NEAREST_ONLY_SCHEMES.has(state.scheme);
 
+  // Run a physics program (image or streak detect) over every pane into
+  // the bound framebuffer: the uniforms shared by all panes, then each
+  // pane's orbitals and view geometry. Returns one geometry per view.
+  // It sets the uniforms of both programs: a uniform a program does not
+  // have has a null location, and WebGL ignores values set through it.
+  function drawPhysics({ prog, uniforms: u }, state, k, views) {
+    const nearest = state.color === 'nearest';
+    const perDetection = palettesOn(state);
+    const scheme = !nearest && NEAREST_ONLY_SCHEMES.has(state.scheme) ? 'shape' : state.scheme;
+    gl.useProgram(prog);
     gl.uniformMatrix3fv(u.uRot, false, mat3ToGL(viewToAtom(state.orientation)));
     gl.uniform1ui(u.uSeed, state.seed >>> 0);
     gl.uniform1f(u.uKMax, state.kMax);
     gl.uniform1f(u.uGamma, state.gamma);
     gl.uniform1i(u.uMode, state.mode === 'white' ? 1 : 0);
     gl.uniform1f(u.uCut, state.cut ? -1 : 0);              // every pane
-    gl.uniform1i(u.uColorMode, state.color === 'nearest' ? 1 : 0);
+    gl.uniform1i(u.uColorMode, nearest ? 1 : 0);           // image only
     gl.uniform1f(u.uFog, state.fog ?? 0);
+    gl.uniform1i(u.uStreakMode, STREAK_MODES[state.streaks === true ? 'global' : state.streaks] ?? 0);
     if (perDetection) {
       gl.uniform1i(u.uPalette, PALETTES[state.scheme]);
       const [a, b] = Object.values(PALETTE_COLORS[state.scheme]);
@@ -376,7 +381,7 @@ export function createRenderer(canvas, tables) {
       gl.uniform2f(u.uMomentumRange, ...momentumRange(views.map(v => v.element)));
     }
 
-    const geos = views.map(({ element: el, visible = ALL_VISIBLE, rect }) => {
+    return views.map(({ element: el, visible = ALL_VISIBLE, rect }) => {
       const bw = Math.ceil(rect.w / k), bh = Math.ceil(rect.h / k);
       gl.viewport(rect.x / k, rect.y / k, bw, bh);
       const geo = viewGeometry(el, rect.w, rect.h, state.zoom, state.fixedScale, state.baseHalf ?? null,
@@ -399,19 +404,48 @@ export function createRenderer(canvas, tables) {
       geo.rect = rect;
       return geo;
     });
+  }
 
-    if (streaks) {
-      // Second pass: the detections as streaks, pane by pane (no streak
-      // reaches across a pane boundary).
-      gl.bindFramebuffer(gl.FRAMEBUFFER, colorTarget);
-      gl.useProgram(streak.prog);
-      for (const { rect } of views) {
-        const x = rect.x / k, y = rect.y / k, bw = Math.ceil(rect.w / k), bh = Math.ceil(rect.h / k);
-        gl.viewport(x, y, bw, bh);
-        gl.uniform4i(streak.uniforms.uPane, x, y, bw, bh);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
+  // The image path: one pass straight into `output`.
+  function renderImage(state, k, views, output) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, output);
+    return drawPhysics(physicsProgram(IMAGE, palettesOn(state)), state, k, views);
+  }
+
+  // The streak path: pass 1 (detect) into the two streak targets, pass 2
+  // (draw) from them into `output`, pane by pane: a pane's draw reads only
+  // its own detections, so no streak reaches across a pane boundary.
+  function renderStreaks(state, k, views, output, BW, BH) {
+    streakTargets ??= createTextureTarget(gl, STREAK_TARGETS);
+    resizeTextureTarget(gl, streakTargets, BW, BH);       // binds it
+    const geos = drawPhysics(physicsProgram(STREAK_DETECT, palettesOn(state)), state, k, views);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, output);
+    gl.useProgram(streakDraw.prog);
+    for (const { rect } of views) {
+      const x = rect.x / k, y = rect.y / k, bw = Math.ceil(rect.w / k), bh = Math.ceil(rect.h / k);
+      gl.viewport(x, y, bw, bh);
+      gl.uniform4i(streakDraw.uniforms.uPane, x, y, bw, bh);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    return geos;
+  }
+
+  /**
+   * Draw one or more panes into the canvas. Each view is
+   *   { element, visible (per orbital, optional), rect: { x, y, w, h } }
+   * with rect in device pixels, GL origin (bottom-left); see splitViews().
+   * All panes share orientation, seed and tone settings. At render scale
+   * k > 1 every pane draws into the one 1/k buffer at rect / k (rect origins
+   * are multiples of k), followed by a single exact blit.
+   * Returns one geometry per view (radius, halfExtent, gains, rect).
+   */
+  function renderViews(state, k, views) {
+    const W = canvas.width, H = canvas.height;
+    const BW = Math.ceil(W / k), BH = Math.ceil(H / k);
+    const output = k > 1 ? lowResTarget(BW, BH) : null;
+    const streaks = canStreak && state.color === 'nearest' && !!state.streaks;
+    const geos = streaks ? renderStreaks(state, k, views, output, BW, BH) : renderImage(state, k, views, output);
 
     if (k > 1) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo);
@@ -428,16 +462,22 @@ export function createRenderer(canvas, tables) {
     return renderViews(state, k, [{ element: state.element, visible: state.visible, rect }])[0];
   }
 
-  // Tests: the packed detections of the last streak frame (RGBA32UI texels,
-  // see image.glsl), or null.
-  function readDetections() {
-    if (!detTarget) return null;
-    const out = new Uint32Array(detTarget.w * detTarget.h * 4);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, detTarget.fbo);
-    gl.readPixels(0, 0, detTarget.w, detTarget.h, gl.RGBA_INTEGER, gl.UNSIGNED_INT, out);
+  // Tests: the streak path's pass-1 targets of the last streak frame, or
+  // null: color (RGBA8 bytes) and streak (RGBA32F: half-vector x, y, depth,
+  // slot; see streaks/detect.glsl), w x h texels each.
+  function readStreakTargets() {
+    if (!streakTargets) return null;
+    const { w, h } = streakTargets;
+    const color = new Uint8Array(w * h * 4), streak = new Float32Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, streakTargets.fbo);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, color);
+    gl.readBuffer(gl.COLOR_ATTACHMENT1);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, streak);
+    gl.readBuffer(gl.COLOR_ATTACHMENT0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return { data: out, w: detTarget.w, h: detTarget.h };
+    return { color, streak, w, h };
   }
 
-  return { gl, render, renderViews, readDetections };
+  return { gl, canStreak, render, renderViews, readStreakTargets };
 }

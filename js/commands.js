@@ -88,15 +88,18 @@ export const COMMANDS = [
     // Off <-> local. The button is disabled under X-ray; the key turns it off.
     keys: ['m'], help: ['m', 'momentum lines'], button: 'v-momentum',
     run(app) {
+      if (app.state.canStreak === false) return;
       const next = app.state.streaks ? false : 'local';
       if (next) nearest(app);
       app.setStreaks(next);
     },
-    disabled: s => s.color === 'blend',
+    disabled: s => s.color === 'blend' || s.canStreak === false,
     pressed: s => !!s.streaks && s.color !== 'blend',
-    tip: s => (s.color === 'blend'
-      ? `Momentum lines need X-ray off (they draw the nearest detection). ${MOMENTUM_WHAT}`
-      : `Momentum lines: ${s.streaks ? 'on. Click for detection dots.' : 'off. Click to show them.'} ${MOMENTUM_WHAT}`),
+    tip: s => (s.canStreak === false
+      ? `Momentum lines need float render targets (WebGL's EXT_color_buffer_float), which this browser does not offer. ${MOMENTUM_WHAT}`
+      : s.color === 'blend'
+        ? `Momentum lines need X-ray off (they draw the nearest detection). ${MOMENTUM_WHAT}`
+        : `Momentum lines: ${s.streaks ? 'on. Click for detection dots.' : 'off. Click to show them.'} ${MOMENTUM_WHAT}`),
   },
   {
     // Its button is a value control (js/valueui.js), disabled under X-ray; the key turns X-ray off.

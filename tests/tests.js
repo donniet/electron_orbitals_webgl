@@ -518,7 +518,7 @@ function renderFrame(z, opts = {}) {
   r.render(state, opts.k ?? 1);
   const px = new Uint8Array(256 * 256 * 4);
   r.gl.readPixels(0, 0, 256, 256, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px);
-  const det = opts.streaks ? r.readDetections() : null;
+  const det = opts.streaks ? r.readStreakTargets() : null;
   r.gl.getExtension('WEBGL_lose_context')?.loseContext();
   if (opts.withDetections) return { px, det, state };
   return px;
@@ -1227,10 +1227,14 @@ function streakFrame(k = 1, streaks = true) {
   return renderFrame(8, { color: 'nearest', streaks, seed: 5, q: STREAK_Q, density: 0.5, k, withDetections: true });
 }
 
-const halfFloat = b => {
-  const e = (b >>> 10) & 31, m = b & 1023, sgn = b & 32768 ? -1 : 1;
-  return sgn * (e === 0 ? m / 1024 * 2 ** -14 : (1 + m / 1024) * 2 ** (e - 15));
-};
+// Texel i (4 * pixel) of a streak frame's pass-1 targets (readStreakTargets):
+// its color bytes and its nearest detection (shaders/streaks/detect.glsl).
+const NO_DETECTION = Math.fround(-1e30);
+function detAt(det, i) {
+  const s = det.streak, depth = s[i + 2];
+  return { rgb: [det.color[i], det.color[i + 1], det.color[i + 2]], h: [s[i], s[i + 1]], depth, slot: s[i + 3],
+    has: depth !== NO_DETECTION };
+}
 
 test('GPU streaks (local): half-vectors match the CPU mirror at the detection\'s 3-D point', () => {
   for (const mode of ['local']) {
@@ -1240,18 +1244,16 @@ test('GPU streaks (local): half-vectors match the CPU mirror at the detection\'s
     const atomToView = qToMat3(STREAK_Q), viewToAtomM = viewToAtom(STREAK_Q);
     const geo = viewGeometry(el, 256, 256, 1);
     const d = mat3MulVec(viewToAtomM, [0, 0, 1]);
-    const f32 = new Float32Array(det.data.buffer);
     let n = 0, bad = 0, nonzero = 0;
     for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-      const i = 4 * (y * 256 + x);
-      if ((det.data[i] >>> 24) !== 1) continue;
+      const { has, h, depth, slot } = detAt(det, 4 * (y * 256 + x));
+      if (!has) continue;
       n++;
-      const oi = slotIdx[det.data[i + 3]], o = ORBITALS[oi], kappa = el.zeff[oi] / o.n;
+      const oi = slotIdx[slot], o = ORBITALS[oi], kappa = el.zeff[oi] / o.n;
       const xy = [((x + 0.5) / 128 - 1) * geo.halfExtent[0], ((y + 0.5) / 128 - 1) * geo.halfExtent[1]];
       const p = mat3MulVec(viewToAtomM, [xy[0], xy[1], 0]);
-      const X = [0, 1, 2].map(c => kappa * (p[c] + f32[i + 2] * d[c]));
+      const X = [0, 1, 2].map(c => kappa * (p[c] + depth * d[c]));
       const want = streakHalf(TABLES, o, [x, y, state.seed], atomToView, STREAK_LEN, STREAK_R, mode, X);
-      const h = [halfFloat(det.data[i + 1] & 65535), halfFloat(det.data[i + 1] >>> 16)];
       if (Math.hypot(...h) > 0.5) nonzero++;
       if (Math.hypot(h[0] - want[0], h[1] - want[1]) > 0.02 + 5e-3 * Math.hypot(...want)) bad++;
     }
@@ -1267,24 +1269,16 @@ test('GPU streaks: detections match the plain nearest render and the CPU momentu
   const el = state.element;
   const slots = ORBITALS.filter((o, i) => el.occupancy[i] > 0);
   const atomToView = qToMat3(STREAK_Q);
-  assert(det && det.w === 256 && det.h === 256, 'detection texture');
+  assert(det && det.w === 256 && det.h === 256, 'detection textures');
   let n = 0, colorBad = 0, hasBad = 0, hBad = 0, worst = 0;
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    const i = 4 * (y * 256 + x), t = det.data.subarray(i, i + 4);
-    const rgb = [t[0] & 255, (t[0] >>> 8) & 255, (t[0] >>> 16) & 255];
-    if (rgb.some((v, c) => Math.abs(v - plain[i + c]) > 1)) colorBad++;
-    const has = (t[0] >>> 24) === 1;
+    const i = 4 * (y * 256 + x), { rgb, has, h, slot } = detAt(det, i);
+    if (rgb.some((v, c) => v !== plain[i + c])) colorBad++;
     if (has !== (plain[i] + plain[i + 1] + plain[i + 2] > 0)) hasBad++;
+    if (has !== slot >= 0) hasBad++;
     if (!has) continue;
     n++;
-    const h = new Float32Array(2);
-    // unpack two half floats
-    const half = b => {
-      const e = (b >>> 10) & 31, m = b & 1023, sgn = b & 32768 ? -1 : 1;
-      return sgn * (e === 0 ? m / 1024 * 2 ** -14 : (1 + m / 1024) * 2 ** (e - 15));
-    };
-    h[0] = half(t[1] & 65535); h[1] = half(t[1] >>> 16);
-    const want = streakHalf(TABLES, slots[t[3]], [x, y, state.seed], atomToView, STREAK_LEN, STREAK_R);
+    const want = streakHalf(TABLES, slots[slot], [x, y, state.seed], atomToView, STREAK_LEN, STREAK_R);
     const err = Math.hypot(h[0] - want[0], h[1] - want[1]);
     worst = Math.max(worst, err);
     if (err > 0.01 + 2e-3 * Math.hypot(...want)) hBad++;
@@ -1299,36 +1293,54 @@ test('GPU streaks: the streak pass is the nearest covering segment (CPU gather),
   for (const k of [1, 2]) {
     const { px, det } = streakFrame(k);
     const W = det.w, H = det.h, R = STREAK_R;
-    const f32 = new Float32Array(det.data.buffer);
-    const half = b => {
-      const e = (b >>> 10) & 31, m = b & 1023, sgn = b & 32768 ? -1 : 1;
-      return sgn * (e === 0 ? m / 1024 * 2 ** -14 : (1 + m / 1024) * 2 ** (e - 15));
-    };
     let bad = 0, streakPx = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let best = -3e38, c = det.data[4 * (y * W + x)];
+      let best = -3e38, shown = 4 * (y * W + x);
       for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const j = 4 * (ny * W + nx);
-        if ((det.data[j] >>> 24) !== 1) continue;
-        const hx = half(det.data[j + 1] & 65535), hy = half(det.data[j + 1] >>> 16);
+        const j = 4 * (ny * W + nx), { has, h: [hx, hy], depth } = detAt(det, j);
+        if (!has) continue;
         const ox = -dx, oy = -dy, hh = hx * hx + hy * hy;
         const s = hh > 0 ? Math.min(1, Math.max(-1, (ox * hx + oy * hy) / hh)) : 0;
         const ex = ox - s * hx, ey = oy - s * hy;
         if (ex * ex + ey * ey >= 0.25) continue;
-        const depth = f32[j + 2];
-        if (depth > best) { best = depth; c = det.data[j]; }
+        if (depth > best) { best = depth; shown = j; }
       }
-      if (c !== det.data[4 * (y * W + x)]) streakPx++;
+      if (shown !== 4 * (y * W + x)) streakPx++;
       // canvas pixel (blit by k): bottom-left device pixel of the block
       const i = 4 * ((y * k) * 256 + x * k);
       if (y * k >= 256 || x * k >= 256) continue;
-      if ([c & 255, (c >>> 8) & 255, (c >>> 16) & 255].some((v, ch) => v !== px[i + ch])) bad++;
+      if (detAt(det, shown).rgb.some((v, ch) => v !== px[i + ch])) bad++;
     }
     assert(streakPx > 500, `k=${k}: streaks changed only ${streakPx} pixels`);
     assert(bad <= W * H * 0.001, `k=${k}: ${bad} pixels differ from the CPU gather`);
   }
+});
+
+test('GPU streaks without float render targets: canStreak is false and the frame is the plain nearest one', () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 256;
+  const getContext = canvas.getContext.bind(canvas);
+  canvas.getContext = (...args) => {                 // a WebGL2 without EXT_color_buffer_float
+    const gl = getContext(...args), getExtension = gl.getExtension.bind(gl);
+    gl.getExtension = name => (name === 'EXT_color_buffer_float' ? null : getExtension(name));
+    return gl;
+  };
+  const r = createRenderer(canvas, TABLES);
+  assert(r.canStreak === false, 'canStreak');
+  const state = {
+    element: ELEMENTS[7], orientation: STREAK_Q, zoom: 1, seed: 5, density: 0.5, equalize: false, kMax: 4,
+    gamma: 0.5, mode: 'dark', visible: ORBITALS.map(() => true), fixedScale: false, cut: false,
+    color: 'nearest', streaks: 'local', fog: 0,
+  };
+  r.render(state);
+  const px = new Uint8Array(256 * 256 * 4);
+  r.gl.readPixels(0, 0, 256, 256, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px);
+  assert(r.readStreakTargets() === null, 'no streak targets');
+  r.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  const plain = streakFrame(1, false).px;
+  assert(px.every((v, i) => v === plain[i]), 'differs from the plain nearest render');
 });
 
 await testAsync('app: Momentum follows the URL, needs nearest color, m toggles off/local', async () => {
@@ -1358,20 +1370,17 @@ test('GPU depth fog: each detection dims by its depth (whole and cut), hue kept,
   for (const cut of [false, true]) {
     const opts = { color: 'nearest', streaks: 'local', seed: 3, q: STREAK_Q, density: 0.5, cut, withDetections: true };
     const off = renderFrame(10, opts).det, on = renderFrame(10, { ...opts, fog: 0.8 }).det;
-    const f32 = new Float32Array(on.data.buffer);
     let n = 0, bad = 0, dimmed = 0;
-    for (let i = 0; i < on.data.length; i += 4) {
-      const hasOn = on.data[i] >>> 24, hasOff = off.data[i] >>> 24;
-      assert(hasOn === hasOff && on.data[i + 2] === off.data[i + 2] && on.data[i + 1] === off.data[i + 1],
-        'detections, depths and streaks unchanged');
-      if (!hasOn) { assert(on.data[i] === off.data[i], 'background unchanged'); continue; }
+    for (let i = 0; i < on.streak.length; i += 4) {
+      const a = detAt(on, i), b = detAt(off, i);
+      assert([0, 1, 2, 3].every(c => on.streak[i + c] === off.streak[i + c]), 'detections, depths and streaks unchanged');
+      if (!a.has) { assert(a.rgb.every((v, c) => v === b.rgb[c]), 'background unchanged'); continue; }
       n++;
       const front = cut ? 0 : r;
-      const dist = Math.min(1, Math.max(0, (front - f32[i + 2]) / (front + r)));
+      const dist = Math.min(1, Math.max(0, (front - a.depth) / (front + r)));
       const fog = Math.exp(-((3 * 0.8 * dist) ** 2));
-      for (const sh of [0, 8, 16]) {
-        const a = (on.data[i] >>> sh) & 255, b = (off.data[i] >>> sh) & 255;
-        if (Math.abs(a - b * fog) > 1.01) bad++;
+      for (let c = 0; c < 3; c++) {
+        if (Math.abs(a.rgb[c] - b.rgb[c] * fog) > 1.01) bad++;
       }
       if (fog < 0.9) dimmed++;
     }
@@ -1472,19 +1481,17 @@ test('GPU phase and momentum palettes match the CPU mirror at each detection', (
     const viewToAtomM = viewToAtom(STREAK_Q);
     const geo = viewGeometry(el, 256, 256, 1);
     const d = mat3MulVec(viewToAtomM, [0, 0, 1]);
-    const f32 = new Float32Array(det.data.buffer);
     const [lo, hi] = momentumRange([el]);
     let n = 0, bad = 0, minus = 0, judged = 0;
     for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-      const i = 4 * (y * 256 + x);
-      if ((det.data[i] >>> 24) !== 1) continue;
-      const rgb = [0, 8, 16].map(sh => (det.data[i] >>> sh) & 255);
+      const { has, rgb, depth, slot } = detAt(det, 4 * (y * 256 + x));
+      if (!has) continue;
       if (Math.max(...rgb) < 40) continue;                      // too dim to judge the hue
       n++;
-      const oi = slotIdx[det.data[i + 3]], o = ORBITALS[oi], kappa = el.zeff[oi] / o.n;
+      const oi = slotIdx[slot], o = ORBITALS[oi], kappa = el.zeff[oi] / o.n;
       const xy = [((x + 0.5) / 128 - 1) * geo.halfExtent[0], ((y + 0.5) / 128 - 1) * geo.halfExtent[1]];
       const p = mat3MulVec(viewToAtomM, [xy[0], xy[1], 0]);
-      const X = [0, 1, 2].map(c => kappa * (p[c] + f32[i + 2] * d[c]));
+      const X = [0, 1, 2].map(c => kappa * (p[c] + depth * d[c]));
       const warm = rgb[0] > rgb[2];                             // red/amber vs blue
       if (scheme === 'phase') {
         const sgn = psiSign(o, X);
