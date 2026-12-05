@@ -95,10 +95,10 @@ int poisson( float lambda, uvec4 key ) {
   float invalpha = 1.1239 + 1.1328 / ( b - 3.4 );
   float vr = 0.9277 - 3.6224 / ( b - 2.0 );
   for( int i = 0; i < 16; i++ ) {
-    uvec4 adj = uvec4( 0, 0, 0, key.w + uint(i) * 1024u );
-    // two uniforms per iteration: (x, y) then (z, w) of each hash
-    if( i > 0 && ( i & 1 ) == 0 ) 
-      h = pcg4d( key + adj );
+    // two uniforms per iteration: (x, y) then (z, w) of each hash; re-hash
+    // with stream + i * 1024 (see the stream registry above)
+    if( i > 0 && ( i & 1 ) == 0 )
+      h = pcg4d( incKey( key, uint( i ) * 1024u ));
 
     bool first = ( i & 1 ) == 0;
     float U = u01( first ? h.x : h.z ) - 0.5;
