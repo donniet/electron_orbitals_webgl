@@ -22,6 +22,19 @@ function haloText( ctx, text, x, y, halo, width ) {
   ctx.fillText( text, x, y );
 }
 
+// Everything drawOverlay reads, as a string: an unchanged key means an
+// unchanged drawing, so the live view can skip redrawing it. Keep it in step
+// with drawOverlay and the functions it calls.
+export function overlayKey( canvas, state, views, scale = null ) {
+  const visible = state.preview ?? state.visible;
+  return [
+    canvas.width, canvas.height, scale ?? canvas.clientWidth, state.overlay, state.mode, !!state.details,
+    state.orientation.join(), visible ? visible.map( v => ( v ? 1 : 0 )).join( '' ) : '',
+    ...views.map(({ element, geo: { rect: r, halfExtent }}) =>
+      `${ element.z }:${ r.x },${ r.y },${ r.w },${ r.h }:${ halfExtent[ 1 ]}` ),
+  ].join( '|' );
+}
+
 // views: [{ element, geo }] with geo.rect in device px, GL origin
 // (bottom-left), from renderer.renderViews. Each pane gets its own atomic-radius
 // ring and element tile; the scale bar and the axes marker (shared scale and

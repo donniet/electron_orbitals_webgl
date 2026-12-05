@@ -9,7 +9,7 @@ import { paletteIcon } from '../js/paletteicons.js';
 import { lobeLoops } from '../js/orbicons.js';
 import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalChroma, orbitalColor, COLOR_SCHEMES, SHELL_COLORS, L_HUE, PALETTE_COLORS } from '../js/orbitals.js';
 import {
-  qAxisAngle, qMul, qToMat3, mat3MulVec, viewToAtom, mat3ToGL,
+  qAxisAngle, qMul, qNormalize, qToMat3, mat3MulVec, viewToAtom, mat3ToGL,
   meanR2, horizon, momentLookup, radialDensity, columnDensity, makeRng, poisson, pcg, hsvToRgb,
   columnRef, angularPoly, radialLookup, nearestDepthRef, NO_DEPTH,
   angularMax2, momentumDirection, momentumQ, streakHalf, localMomentumTensor, jacobiEigen, psiSign, localMomentum,
@@ -936,6 +936,53 @@ test( 'GPU: hiding orbitals hides them in both panes (C | O)', () => {
   assert( all[ 0 ] > 0 && all[ 1 ] > 0, `all shown: ${ all }` );
   assert( none[ 0 ] === 0 && none[ 1 ] === 0, `all hidden: A ${ none[ 0 ]}, B ${ none[ 1 ]} lit pixels` );
   assert( only1s[ 0 ] > 0 && only1s[ 1 ] > 0 && only1s[ 1 ] < all[ 1 ], `1s only: ${ only1s } (all ${ all })` );
+});
+
+test( 'GPU: a reused renderer (per-pane caches) draws what a fresh one does, through state changes', () => {
+  const W = 320, H = 160;
+  const make = () => {
+    const canvas = document.createElement( 'canvas' );
+    canvas.width = W; canvas.height = H;
+    return createRenderer( canvas, TABLES );
+  };
+  const frame = ( r, state ) => {
+    const rects = splitViews( W, H, 1, state.second ? 2 : 1 );
+    r.renderViews( state, 1, paneViews( state ).map(( v, j ) => ({ ...v, rect: rects[ j ]})));
+    const px = new Uint8Array( W * H * 4 );
+    r.gl.readPixels( 0, 0, W, H, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px );
+    return px;
+  };
+  const C = ELEMENTS[ 5 ], O = ELEMENTS[ 7 ];
+  const state = { element: C, second: O, orientation: [ 0, 0, 0, 1 ], zoom: 1, seed: 5, density: 2,
+    equalize: false, kMax: 2, gamma: 0.5, mode: 'dark', fixedScale: false, color: 'nearest', scheme: 'shape',
+    visible: ORBITALS.map(() => true )};
+  const steps = [
+    [ 'start', () => {}],
+    [ 'hide 2p (new array)', () => { state.visible = ORBITALS.map(( o, i ) => o.subshell !== '2p' ); }],
+    [ 'hide 1s in place', () => { state.visible[ P( '1s' )] = false; }],
+    [ 'subshell palette', () => { state.scheme = 'subshell'; }],
+    [ 'exposure', () => { state.density = 0.7; }],
+    [ 'equalize', () => { state.equalize = true; }],
+    [ 'rotate', () => { state.orientation = qNormalize([ 0.3, 0.2, 0.1, 1 ]); }],
+    [ 'one atom', () => { state.second = null; }],
+    [ 'swapped pair', () => { state.element = O; state.second = C; }],
+    [ 'blend', () => { state.color = 'blend'; }],
+    [ 'momentum palette', () => { state.color = 'nearest'; state.scheme = 'momentum'; }],
+    [ 'all shown again', () => { state.visible = ORBITALS.map(() => true ); state.scheme = 'shape'; }],
+  ];
+  const reused = make();
+  for( const [ name, change ] of steps ) {
+    change();
+    const a = frame( reused, state );
+    const fresh = make();
+    const b = frame( fresh, state );
+    fresh.gl.getExtension( 'WEBGL_lose_context' )?.loseContext();
+    let diff = 0;
+    for( let i = 0; i < a.length; i++ ) if( a[ i ] !== b[ i ]) diff++;
+    assert( diff === 0, `${ name }: ${ diff } bytes differ from a fresh renderer` );
+    assert( a.some(( v, i ) => i % 4 !== 3 && v > 0 ), `${ name }: something is drawn` );
+  }
+  reused.gl.getExtension( 'WEBGL_lose_context' )?.loseContext();
 });
 
 test( 'GPU: cut-away keeps the lobe behind the nucleus (boron 2px tilted away on the right)', () => {

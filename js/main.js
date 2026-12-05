@@ -25,7 +25,7 @@ import { createScaleAnimator, prefersReducedMotion, defaultOrientation } from '.
 import { loadTables } from './tables.js';
 import { attachControls } from './controls.js';
 import { buildUI, syncControls, updateElement, updateTable, updatePerf } from './ui.js';
-import { drawOverlay } from './overlay.js';
+import { drawOverlay, overlayKey } from './overlay.js';
 import { atomsOf, paneViews } from './selection.js';
 import { configModel } from './orbitalpick.js';
 import { placeAtomNav } from './atomnav.js';
@@ -115,6 +115,7 @@ try {
 
 let dirty = true;          // re-render while paused when something changes
 let lastViews = null;          // [{ element, geo }] of the last rendered frame
+let overlayDrawn = '';         // overlayKey (and crop) of what the overlay canvas shows
 
 const app = {
   state,
@@ -313,6 +314,7 @@ const recorder = createRecorderUI({
     g.imageSmoothingQuality = 'high';
     g.drawImage( frame, Math.round(( W - w ) / 2 ), Math.round(( H - h ) / 2 ), w, h );
     g.restore();
+    overlayDrawn = '';                       // redraw the overlay over it afterwards
   },
   // Lay the strip out collapsed for a moment (no paint happens in between)
   // to measure it, whatever its current state.
@@ -413,10 +415,16 @@ function frame( t ) {
     const views = paneViews( state ).map(( v, i ) => ({ ...v, rect: rects[ i ]}));
     const geos = renderer.renderViews( previewed( state ), renderK, views );
     lastViews = views.map(( v, i ) => ({ element: v.element, geo: geos[ i ]}));
-    drawOverlay( overlay, state, lastViews );
+    // The overlay (and the Render crop dimmed over it) is redrawn only when
+    // something it shows has changed.
+    const drawn = `${ overlayKey( overlay, state, lastViews )}|${ JSON.stringify( recorder.crop())}`;
+    if( drawn !== overlayDrawn ) {
+      drawOverlay( overlay, state, lastViews );
+      recorder.drawCrop( overlay );
+      overlayDrawn = drawn;
+    }
     placeAtomNav( lastViews, overlay, state.overlay );
     if( placeDetails( lastViews, overlay, state )) detailsKey = '';
-    recorder.drawCrop( overlay );
     dirty = false;
     // The details chart only changes with the atoms, the *target* view
     // scale, its mode and the theme, so it redraws once per switch rather

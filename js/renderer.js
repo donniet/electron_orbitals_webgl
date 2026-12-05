@@ -205,9 +205,9 @@ export function createRenderer( canvas, tables ) {
   gl.activeTexture( gl.TEXTURE0 );
 
   // Per-orbital data lives in a std140 uniform block: 5 vec4 per orbital
-  // (orb, kind, c0, c1, c2). Static shape data is prepared once; each frame
-  // only the occupied, visible orbitals are packed (in canonical order) into
-  // the first uCount slots.
+  // (orb, kind, c0, c1, c2), one buffer per pane. Static shape data is
+  // prepared once; the occupied, visible orbitals are packed (in canonical
+  // order) into the first uCount slots whenever a pane's inputs change.
   const STRIDE = 20;                                   // floats per Orbital
   // Radial polynomials of every table row (palettes, local streak modes).
   const polys = new Float32Array( 8 * tables.rows.length );
@@ -258,11 +258,6 @@ export function createRenderer( canvas, tables ) {
     gl.uniform1i( streakDraw.uniforms.uStreaks, STREAK_TARGETS[ 1 ].unit );
   }
 
-  const ubo = gl.createBuffer();
-  gl.bindBuffer( gl.UNIFORM_BUFFER, ubo );
-  gl.bufferData( gl.UNIFORM_BUFFER, STRIDE * 4 * NUM_ORBITALS, gl.DYNAMIC_DRAW );
-  gl.bindBufferBase( gl.UNIFORM_BUFFER, 0, ubo );
-  const blockData = new Float32Array( STRIDE * NUM_ORBITALS );
   // 14 floats: l, row, 12 angular coefficients; the last (c2.w, unused by
   // the coefficients) holds the bound on A^2 for momentum directions.
   const shapeData = ORBITALS.map( o => {
@@ -318,13 +313,47 @@ export function createRenderer( canvas, tables ) {
   }
 
   const ALL_VISIBLE = ORBITALS.map(() => true );
-  const orderData = new Int32Array( NUM_ORBITALS );
 
-  // Pack the occupied, visible orbitals of `el` into the uniform block (slot
-  // order = canonical order; the random streams are keyed by slot) and
-  // return their count and visiting order: in nearest color largest
+  // Per pane (A, B): its own uniform buffer and what was last packed into
+  // it, so a pane whose orbitals, gains and colors are unchanged since the
+  // last frame is not packed or uploaded again. Created on first use.
+  const panes = [];
+  function pane( i ) {
+    if( !panes[ i ]) {
+      const ubo = gl.createBuffer();
+      gl.bindBuffer( gl.UNIFORM_BUFFER, ubo );
+      gl.bufferData( gl.UNIFORM_BUFFER, STRIDE * 4 * NUM_ORBITALS, gl.DYNAMIC_DRAW );
+      panes[ i ] = {
+        ubo, data: new Float32Array( STRIDE * NUM_ORBITALS ), order: new Int32Array( NUM_ORBITALS ), count: 0,
+        packed: null,            // { el, visible (a copy), gains, scheme, nearest } of the packed data
+        gains: null, gainsFor: null,    // orbitalGains and its { el, density, viewArea, equalize }
+      };
+    }
+    return panes[ i ];
+  }
+
+  // The pane's per-orbital gains, recomputed only when an input changes (the
+  // same array otherwise, which also tells uploadOrbitals they are unchanged).
+  function paneGains( p, el, density, viewArea, equalize ) {
+    const f = p.gainsFor;
+    if( !f || f.el !== el || f.density !== density || f.viewArea !== viewArea || f.equalize !== equalize ) {
+      p.gains = orbitalGains( tables, el, density, viewArea, equalize );
+      p.gainsFor = { el, density, viewArea, equalize };
+    }
+    return p.gains;
+  }
+
+  const sameMask = ( a, b ) => a.length === b.length && a.every(( v, i ) => !!v === !!b[ i ]);
+
+  // Pack the occupied, visible orbitals of `el` into the pane's uniform
+  // block (slot order = canonical order; the random streams are keyed by
+  // slot), with their count and visiting order: in nearest color largest
   // physical extent (extent / kappa) first, see uOrder in lib/nearest.glsl.
-  function uploadOrbitals( el, visible, gains, scheme, nearest ) {
+  // Skipped when nothing it depends on has changed since the pane's last pack.
+  function uploadOrbitals( p, el, visible, gains, scheme, nearest ) {
+    const k = p.packed;
+    if( k && k.el === el && k.gains === gains && k.scheme === scheme && k.nearest === nearest &&
+        sameMask( k.visible, visible )) return;
     let count = 0;
     const reach = [];
     ORBITALS.forEach(( o, i ) => {
@@ -332,22 +361,43 @@ export function createRenderer( canvas, tables ) {
       const b = STRIDE * count++;
       const [ l, row, ...coefs ] = shapeData[ i ];
       const { hue, chroma } = orbitalColor( o, el, scheme );
-      blockData[ b ] = el.occupancy[ i ];
-      blockData[ b + 1 ] = el.zeff[ i ] / o.n;
-      blockData[ b + 2 ] = hue / 360;
-      blockData[ b + 3 ] = gains[ i ];
-      blockData[ b + 4 ] = l;
-      blockData[ b + 5 ] = row;
-      blockData[ b + 6 ] = chroma;
-      blockData[ b + 7 ] = tables.rows[ row ].extent;
+      p.data[ b ] = el.occupancy[ i ];
+      p.data[ b + 1 ] = el.zeff[ i ] / o.n;
+      p.data[ b + 2 ] = hue / 360;
+      p.data[ b + 3 ] = gains[ i ];
+      p.data[ b + 4 ] = l;
+      p.data[ b + 5 ] = row;
+      p.data[ b + 6 ] = chroma;
+      p.data[ b + 7 ] = tables.rows[ row ].extent;
       reach.push( tables.rows[ row ].extent / ( el.zeff[ i ] / o.n ));
-      blockData.set( coefs, b + 8 );
+      p.data.set( coefs, b + 8 );
     });
-    gl.bindBuffer( gl.UNIFORM_BUFFER, ubo );
-    gl.bufferSubData( gl.UNIFORM_BUFFER, 0, blockData, 0, Math.max( 1, count ) * STRIDE );
+    gl.bindBuffer( gl.UNIFORM_BUFFER, p.ubo );
+    gl.bufferSubData( gl.UNIFORM_BUFFER, 0, p.data, 0, Math.max( 1, count ) * STRIDE );
     const order = reach.map(( r, slot ) => slot );
     if( nearest ) order.sort(( a, b ) => reach[ b ] - reach[ a ] || a - b );
-    return { count, order };
+    p.order.fill( 0 ).set( order );
+    p.count = count;
+    p.packed = { el, visible: Array.from( visible ), gains, scheme, nearest };
+  }
+
+  // The view rotation (uRot) and the momentum palette's range, kept until
+  // the orientation or the atoms change.
+  let rotFor = null, rot = null;
+  function rotation( q ) {
+    if( !rotFor || q.some(( v, i ) => v !== rotFor[ i ])) {
+      rot = mat3ToGL( viewToAtom( q ));
+      rotFor = [ ...q ];
+    }
+    return rot;
+  }
+  let rangeFor = [], range = null;
+  function paneMomentumRange( elements ) {
+    if( elements.length !== rangeFor.length || elements.some(( el, i ) => el !== rangeFor[ i ])) {
+      range = momentumRange( elements );
+      rangeFor = elements;
+    }
+    return range;
   }
 
   // Phase and momentum palettes color each detection, so need nearest
@@ -365,7 +415,7 @@ export function createRenderer( canvas, tables ) {
     const perDetection = palettesOn( state );
     const scheme = !nearest && NEAREST_ONLY_SCHEMES.has( state.scheme ) ? 'shape' : state.scheme;
     gl.useProgram( prog );
-    gl.uniformMatrix3fv( u.uRot, false, mat3ToGL( viewToAtom( state.orientation )));
+    gl.uniformMatrix3fv( u.uRot, false, rotation( state.orientation ));
     gl.uniform1ui( u.uSeed, state.seed >>> 0 );
     gl.uniform1f( u.uKMax, state.kMax );
     gl.uniform1f( u.uGamma, state.gamma );
@@ -378,19 +428,20 @@ export function createRenderer( canvas, tables ) {
       gl.uniform1i( u.uPalette, PALETTES[ state.scheme ]);
       const [ a, b ] = Object.values( PALETTE_COLORS[ state.scheme ]);
       gl.uniform2f( u.uPaletteHues, a[ 0 ] / 360, b[ 0 ] / 360 );
-      gl.uniform2f( u.uMomentumRange, ...momentumRange( views.map( v => v.element )));
+      gl.uniform2f( u.uMomentumRange, ...paneMomentumRange( views.map( v => v.element )));
     }
 
-    return views.map(({ element: el, visible = ALL_VISIBLE, rect }) => {
+    return views.map(({ element: el, visible = ALL_VISIBLE, rect }, i ) => {
       const bw = Math.ceil( rect.w / k ), bh = Math.ceil( rect.h / k );
       gl.viewport( rect.x / k, rect.y / k, bw, bh );
       const geo = viewGeometry( el, rect.w, rect.h, state.zoom, state.fixedScale, state.baseHalf ?? null,
         state.bohrPerPixel ?? null );
       const viewArea = 4 * geo.halfExtent[ 0 ] * geo.halfExtent[ 1 ];
-      const gains = orbitalGains( tables, el, state.density, viewArea, state.equalize );
-      const { count, order } = uploadOrbitals( el, visible, gains, scheme, nearest );
-      orderData.fill( 0 ).set( order );
-      gl.uniform1iv( u.uOrder, orderData );
+      const p = pane( i );
+      const gains = paneGains( p, el, state.density, viewArea, state.equalize );
+      uploadOrbitals( p, el, visible, gains, scheme, nearest );
+      gl.bindBufferBase( gl.UNIFORM_BUFFER, 0, p.ubo );
+      gl.uniform1iv( u.uOrder, p.order );
 
       // The pane's 1/k buffer region covers bw*k x bh*k device pixels
       // (>= rect); the vertex shader scales its NDC so geometry matches
@@ -398,7 +449,7 @@ export function createRenderer( canvas, tables ) {
       gl.uniform2f( u.uNdcScale, ( bw * k ) / rect.w, ( bh * k ) / rect.h );
       gl.uniform2f( u.uHalfExtent, geo.halfExtent[ 0 ], geo.halfExtent[ 1 ]);
       gl.uniform1f( u.uFogRadius, geo.radius );
-      gl.uniform1i( u.uCount, count );
+      gl.uniform1i( u.uCount, p.count );
       gl.drawArrays( gl.TRIANGLES, 0, 3 );
       geo.gains = gains;
       geo.rect = rect;

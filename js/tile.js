@@ -16,9 +16,15 @@ export function categoryClass( category ) {
   return 'cat-' + categorySlug( category );
 }
 
+// Read once per category: the colors are set on :root and do not change
+// (not cached until the stylesheet has given a value).
+const CATEGORY_COLORS = new Map();
 export function categoryColor( category ) {
-  const v = getComputedStyle( document.documentElement )
-    .getPropertyValue( '--cat-' + categorySlug( category )).trim();
+  let v = CATEGORY_COLORS.get( category );
+  if( !v ) {
+    v = getComputedStyle( document.documentElement ).getPropertyValue( '--cat-' + categorySlug( category )).trim();
+    if( v ) CATEGORY_COLORS.set( category, v );
+  }
   return v || '#555b66';
 }
 

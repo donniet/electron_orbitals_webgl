@@ -291,6 +291,14 @@ export function isValence( orbital, element ) {
 // If none of those is occupied (e.g. Pd, [Kr] 4d10), fall back to the
 // last occupied subshell in Aufbau order.
 export function valenceSubshells( element ) {
+  let out = VALENCE.get( element );
+  if( !out ) VALENCE.set( element, out = computeValence( element ));
+  return out;
+}
+// Per element (its subshells and period never change); callers only read the set.
+const VALENCE = new WeakMap();
+
+function computeValence( element ) {
   const subs = element.subshells || {};
   const p = element.period;
   const out = new Set();
