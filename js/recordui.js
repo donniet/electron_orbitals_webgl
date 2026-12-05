@@ -31,6 +31,7 @@ const LARGE_BYTES = 1.5e9;
  *   views() -> [{ element, visible }]                    panes to record
  *   changed()                     redraw (crop preview, frozen view)
  *   tableHeight() -> px           height of the collapsed periodic-table strip
+ *   fitDock()                     lay out the dock again (the bar's height changed)
  *   preview(canvas)               show a rendered video frame in the view
  * }
  * Returns { phase(), crop(), drawCrop(overlayCanvas), refresh(), open() }.
@@ -211,10 +212,12 @@ export function createRecorderUI( ctx ) {
   // Same height as the collapsed periodic-table strip; controls that do not
   // fit in that height go on one row that scrolls sideways.
   function fit() {
-    if( phase === 'closed' ) return;
-    bar.classList.remove( 'one-row' );
-    bar.style.height = `${ ctx.tableHeight()}px`;
-    if( bar.scrollHeight > bar.clientHeight + 1 ) bar.classList.add( 'one-row' );
+    if( phase !== 'closed' ) {
+      bar.classList.remove( 'one-row' );
+      bar.style.height = `${ ctx.tableHeight()}px`;
+      if( bar.scrollHeight > bar.clientHeight + 1 ) bar.classList.add( 'one-row' );
+    }
+    ctx.fitDock();
   }
 
   // What the video will show: one rectangle per pane (device px, top-left

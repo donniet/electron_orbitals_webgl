@@ -78,6 +78,13 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
   hides. On the panel's background, in the panel's colors (no halo). On a
   narrow stage the tools take their own right-aligned row above the table
   strip. The ▴/▾ hides while the render bar replaces the table.
+  The About, Source code and AGPL-3.0 links sit in the dock's bottom-right
+  corner, stacked under the tools, whatever the dock shows (table,
+  collapsed strip, render bar). They never make the dock taller: where the
+  stack does not fit beside the strip, and on a narrow stage, the dock is
+  `.short` (`fitLinks` in `js/ui.js`, measured) and they sit left of the
+  tools in two lines.
+  The expanded table carries the model notes in its gap (below).
 - **Bottom-left:** the axes gizmo (canvas), then the control bar starting
   100 px in. The bar stops short of
   the orbital controls (32% of the view + margin) and wraps upward
@@ -230,14 +237,33 @@ that shows its value, with its slider in a popover row above it.
   comparing). ← → step A, as A's steppers do.
 - Hidden with the eye (labels off) and while a video renders.
 
+### Model notes (`#pt-notes`, `js/notesui.js`)
+- Model limits must stay visible (AGENTS.md). The notes for the atoms
+  shown (a partly filled subshell, Z ≥ 55; `atomNotes` in `js/facts.js`)
+  sit in the expanded table's empty block above the transition metals:
+  groups 3–12 of periods 1–3, columns 3–26 in the wide layout. Notes text
+  amber (`#f0c08a`), a header with the symbol and name (and the A/B badge
+  while comparing). Long notes scroll inside the block rather than grow
+  the table (compact tables).
+- An amber leader line (`#f0a050`, on a panel-coloured halo, a dot where it
+  leaves the notes) joins each atom's notes to its cell. A cell below the
+  gap is reached by a line from the block's bottom, dropping below every
+  block first; a cell beside the gap (H…Mg, B…Ar) along the gutter above
+  its row, down the free channel at the gap's edge, onto its top corner;
+  when another atom's block takes that side, along the gutter under the
+  row instead. Lines never cross notes text.
+- Comparing: a block per atom with notes, left to right by where their
+  lines go (the gap's left side, below it, its right side), then by cell.
+- Collapsed table: no gap, so the ▾ carries an amber dot and its tooltip
+  counts the notes; it expands the table.
+
 ### ⓘ sheet (`#v-info`, `js/infoui.js`)
-- Opens below the dock, over the view's top-right (a popover, click only): the model notes for the
-  atoms shown, a line on what the picture is, the keys, and the About and
-  Source code (AGPL-3.0) links. In the panel's colors. The key list is the
-  `help` lines of `js/commands.js`: a key added there is listed here.
-- Model limits must stay visible (AGENTS.md): while a note applies (a
-  partly filled subshell, Z ≥ 55) the ⓘ carries an amber dot and its
-  tooltip counts the notes.
+- Opens below the dock, over the view's top-right (a popover, click only):
+  a line on what the picture is, and the keys, in two columns. In the
+  panel's colors. The key list is the `help` lines of `js/commands.js`: a
+  key added there is listed here.
+- Interim: the keys are to move next to their controls, in a fourth state
+  of the eye (help); the sheet goes then.
 
 ### Popover row (`.vpop`, `js/popover.js`)
 - A bar button can open a row above it: the palette picker (every option)
@@ -322,7 +348,8 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Palette | the current palette's icon (below) | what hue encodes |
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
-| ⓘ | i in a circle; an amber dot while a model note applies | about, keys, model notes |
+| ⓘ | i in a circle | what the picture is, keys |
+| ▴ / ▾ | the table's toggle; an amber dot on ▾ while a model note applies | expand / collapse the table |
 | Labels (the eye) | open eye / eye with lashes / faded eye with a slash | labels and controls shown / with details / hidden |
 | Save PNG | arrow down into a tray | download this frame |
 | Print | a printer: paper in, body, sheet out | the print page |

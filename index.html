@@ -10,11 +10,12 @@
 <body>
   <main id="stage">
     <!-- Above the view: the periodic table (or, while setting up a video, the
-         render bar) and the tools dock: always there, whatever is shown on
-         the view (STYLE.md). -->
+         render bar) and the tools dock, with the About and Source links in
+         its corner: always there, whatever is shown on the view (STYLE.md). -->
     <div id="dock" class="dock">
       <nav id="ptable" class="ptable" aria-label="Periodic table"></nav>
       <div id="recbar" class="recbar" hidden aria-label="Video rendering"></div>
+      <div class="dock-side">
       <div id="vtools" class="vtools" role="toolbar" aria-label="Tools">
         <div class="vtransport">
           <button id="v-reset" class="vt" aria-label="Reset" title="Reset: back to the start view, with every setting at its default and every orbital shown (orientation, zoom, spin, exposure, tone, cut away, X-ray, momentum lines, palette, resolution, Equalize, Fixed scale, fog). Keeps the atoms, the background and play/pause. (r)">
@@ -41,12 +42,18 @@
           <svg class="v-ico v-eye-hidden" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M1 8s2.6-4.8 7-4.8S15 8 15 8s-2.6 4.8-7 4.8S1 8 1 8Z" opacity="0.55"/><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none" opacity="0.55"/><path d="M2.5 13.5 13.5 2.5"/></svg>
         </button>
         <div class="vpop-wrap" id="v-info-wrap">
-          <div id="v-info-pop" class="vpop vinfo" role="dialog" aria-label="About" hidden></div>
-          <button id="v-info" class="vt" aria-label="About and keys" aria-expanded="false">
+          <div id="v-info-pop" class="vpop vinfo" role="dialog" aria-label="Keys" hidden></div>
+          <button id="v-info" class="vt" aria-label="Keys" title="Keys" aria-expanded="false">
             <svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6.6"/><path d="M8 7.2v4.4" stroke-width="1.9"/><circle cx="8" cy="4.7" r="1.1" fill="currentColor" stroke="none"/></svg>
           </button>
         </div>
         <button id="ptable-toggle"></button>
+      </div>
+      <p id="dock-links" class="dock-links">
+        <a href="https://github.com/donniet/electron_orbitals_webgl#readme" target="_blank" rel="noopener" title="About, data sources and limits">About</a>
+        <a href="https://github.com/donniet/electron_orbitals_webgl" target="_blank" rel="noopener">Source code</a>
+        <a href="https://github.com/donniet/electron_orbitals_webgl/blob/main/LICENSE" target="_blank" rel="noopener" title="GNU Affero General Public License, version 3">AGPL-3.0</a>
+      </p>
       </div>
     </div>
     <!-- The view and its controls (placed over it, or in strips below it on

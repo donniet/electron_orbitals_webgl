@@ -37,7 +37,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 
 | Path | Role |
 |---|---|
-| `index.html`, `css/style.css` | Page and styles: the dock (periodic table or render bar, and the tools), and below it the view with its controls. Narrow stages put the view's controls in strips below it; the table collapses to one row on phones and short windows. `css/categories.css`: element-category colors, shared with the print page. |
+| `index.html`, `css/style.css` | Page and styles: the dock (periodic table or render bar, the tools, and the About / Source / license links in its corner), and below it the view with its controls. Narrow stages put the view's controls in strips below it; the table collapses to one row on phones and short windows. `css/categories.css`: element-category colors, shared with the print page. |
 | `STYLE.md` | Style guide for the controls on the view and in the dock (bar, orbital chips, popovers, tools, the eye, ⓘ): halo legibility, both themes, toggle/slider anatomy, tap/hover behaviour, icons, tooltips. Follow it when moving a panel control onto the view. |
 | `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme) and model notes. State comes in the URL (`js/settings.js`, as the app reads its own). |
 | `js/main.js` | App state, frame loop, resize, render scale (Auto/Full/Half), spin, selection actions. |
@@ -63,7 +63,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/press.js` | Long-press (touch stand-in for shift-click) and hover preview (orbital chips, palettes). |
 | `js/atomnav.js` | Element steppers on the view: ‹ › under each pane's tile (A and B step on their own, past each other), ⇆ while comparing; `navSpots` mirrors the overlay's tile layout. |
 | `js/details.js`, `js/overlaylayout.js` | The eye's details on the view (radial chart from `radial.js`, frame rate), and the overlay's shared layout (compact panes, scale bar, details, top-right pane) used by the canvas and the DOM over it. |
-| `js/infoui.js` | ⓘ in the dock: model notes for the atoms shown (dot while any apply), keys, About and AGPL source links. |
+| `js/infoui.js`, `js/notesui.js` | ⓘ in the dock: what the picture is and the keys. The model notes for the atoms shown, in the expanded periodic table's gap with a leader line to each atom's cell (collapsed: a dot on ▾). |
 | `js/popover.js` | A bar button's row above it (palette picker, Exposure, Tone and Depth fog sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |

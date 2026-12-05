@@ -108,9 +108,12 @@ Then open <http://localhost:8000/> in a browser that supports WebGL2 (almost all
 
 - **Resolution** auto, full or half 
   
-- **ⓘ** opens the model notes for the atoms shown (an amber dot marks
-  when there are any), the keys, and the links to this page and the
-  source code.
+- **Model notes** for the atoms shown sit in the periodic table, above
+  the transition metals, with a line to each atom's cell; when the table
+  is collapsed, an amber dot on its ▾ says there are some.
+
+- **ⓘ** lists the keys. The links to this page, the source code and the
+  license are in the top bar's bottom-right corner.
 
 - **The eye** (or `o`) cycles three states. *Shown* is the default. *Details*
   adds the element's period and group, electronegativity and ionization

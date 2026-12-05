@@ -6,9 +6,10 @@ import { ELEMENTS } from './elements.js';
 import { atomsOf, collapsedRows, tablePlace, tableRow, TABLE_COLUMNS } from './selection.js';
 import { categoryClass } from './tile.js';
 import { onLongPress } from './press.js';
-import { modelNotes } from './facts.js';
+import { atomNotes } from './facts.js';
 import { buildAtomNav, syncAtomNav } from './atomnav.js';
-import { buildInfo, syncInfo } from './infoui.js';
+import { buildInfo } from './infoui.js';
+import { buildNotes, syncNotes } from './notesui.js';
 import { buildDetails, syncPerf } from './details.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
 import { buildPaletteControl, syncPaletteControl } from './paletteui.js';
@@ -64,9 +65,14 @@ export function buildUI( app ) {
   }
   $( '#ptable-toggle' ).addEventListener( 'click', () => app.setTableCollapsed( !app.tableCollapsed ));
   // The table's width doesn't depend on its layout (it takes the dock's
-  // free width), so switching can't feed back into the measurement.
-  new ResizeObserver(() => fitTable( app )).observe( pt );
+  // free width), so switching can't feed back into the measurement. The
+  // leader lines are measured too, and the size of the table's place (table,
+  // collapsed strip or render bar) decides where the dock's links fit.
+  const placed = new ResizeObserver(() => { fitTable( app ); syncTableNotes( app ); fitLinks(); });
+  placed.observe( pt );
+  placed.observe( $( '#recbar' ));
   pt.append( h( 'div', { id: 'pick-hint', class: 'pick-hint', hidden: '' }, 'Tap an element to compare' ));
+  buildNotes();
 
   buildValueControls( app );
   buildOrbitalControls( app );
@@ -106,6 +112,19 @@ function fitTable( app ) {
   updateTable( app );                                 // the view's own observer sees the new height
 }
 
+// The About / Source links stack under the tools where the table's place is
+// tall enough; otherwise (a collapsed strip, the render bar, the tools' own
+// row on a narrow stage) .short puts them left of the tools, so they never
+// make the dock taller.
+export function fitLinks() {
+  const dock = $( '#dock' ), pt = $( '#ptable' );
+  const place = pt.hidden ? $( '#recbar' ) : pt;
+  dock.classList.remove( 'short' );
+  const column = getComputedStyle( dock ).flexDirection === 'column';
+  const need = $( '#vtools' ).offsetHeight + $( '#dock-links' ).offsetHeight;
+  dock.classList.toggle( 'short', column || need > place.offsetHeight );
+}
+
 export function updateTable( app ) {
   const atoms = atomsOf( app.state );
   const [ A, B ] = atoms;
@@ -138,21 +157,31 @@ export function updateTable( app ) {
     c.style.gridColumn = wide ? c.dataset.wideCol : c.dataset.col;
     c.style.gridRow = layout ? ( info ? info.gridRow : 1 ) : row;
   }
+  // The model notes sit in the expanded table's gap; collapsed, a dot on
+  // the ▾ says there are some (model limits stay visible: AGENTS.md).
+  const noted = atoms.reduce(( n, el ) => n + atomNotes( el ).length, 0 );
   const t = $( '#ptable-toggle' );
   t.textContent = app.tableCollapsed ? '▾' : '▴';     // the table sits above the view: it opens downward
-  t.title = app.tableCollapsed ? 'Show the whole periodic table' : 'Collapse to the current row';
+  t.title = app.tableCollapsed
+    ? 'Show the whole periodic table' + ( noted ? ` (${ noted } model note${ noted > 1 ? 's' : '' } for the atoms shown)` : '' )
+    : 'Collapse to the current row';
   t.setAttribute( 'aria-expanded', String( !app.tableCollapsed ));
+  t.classList.toggle( 'noted', app.tableCollapsed && noted > 0 );
   $( '#ptable' ).classList.toggle( 'collapsed', app.tableCollapsed );
   $( '#ptable' ).classList.toggle( 'wide', wide );
   $( '#ptable' ).classList.toggle( 'picking', !!app.pickingSecond );
   $( '#pick-hint' ).hidden = !app.pickingSecond;
+  syncTableNotes( app );
+  fitLinks();
+}
+
+function syncTableNotes( app ) {
+  syncNotes({ atoms: atomsOf( app.state ), collapsed: app.tableCollapsed,
+    columns: app.tableWide ? TABLE_COLUMNS.wide : TABLE_COLUMNS.standard });
 }
 
 export function updateElement( app ) {
-  const { state } = app;
-  const atoms = atomsOf( state );
   updateTable( app );
-  syncInfo( modelNotes( atoms ));
   syncOrbitalControls( app );
   syncAtomNav( app );
 }

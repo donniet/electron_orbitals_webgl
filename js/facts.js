@@ -1,5 +1,5 @@
 // Element facts and model notes as text, shared by the view (the eye's
-// details, the ⓘ sheet) and the print page.
+// details, the notes in the periodic table's gap) and the print page.
 
 import { SUBSHELLS, CAPACITY, HUND_ORDER } from './orbitals.js';
 import { meanR2, BOHR_PM } from './math.js';
@@ -43,3 +43,6 @@ export function modelNotes( atoms ) {
   }
   return notes;
 }
+
+/** The notes for one atom (the view shows them per atom, beside its cell). */
+export const atomNotes = el => modelNotes([ el ]);

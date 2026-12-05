@@ -1832,19 +1832,15 @@ await testAsync( 'app: Equalize and Fixed scale toggles on the view', async () =
   f.remove();
 });
 
-await testAsync( 'app: ⓘ in the dock: model notes (with a dot), keys and the About / Source links', async () => {
+await testAsync( 'app: ⓘ in the dock: what the picture is and the keys', async () => {
   const f = await loadApp( 'z=26&paused=1&spin=0' );
-  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel );
+  const q = sel => f.contentDocument.querySelector( sel );
   assert( q( '#vtools #v-info' ) && q( '#v-info-pop' ).hidden, 'in the dock, closed' );
   q( '#v-info' ).click();
   assert( !q( '#v-info-pop' ).hidden, 'opens' );
-  assert( q( '#v-info' ).classList.contains( 'noted' ) && /Partly filled 3d/.test( q( '#v-info-notes' ).textContent ), 'Fe: the Hund note' );
-  const links = [ ...q( '#v-info-pop' ).querySelectorAll( 'a' )].map( a => a.textContent ).join( ' | ' );
-  assert( /Source code/.test( links ) && /About/.test( links ) && /AGPL/.test( q( '#v-info-pop' ).textContent ), links );
-  app.setElement( 10 );
-  assert( !q( '#v-info' ).classList.contains( 'noted' ) && q( '#v-info-notes' ).textContent === '', 'Ne: no notes, no dot' );
-  app.setElement( 86 );
-  assert( /relativistic/.test( q( '#v-info-notes' ).textContent ), 'Rn: the relativistic note' );
+  assert( !/Partly filled/.test( q( '#v-info-pop' ).textContent ) && !q( '#v-info-pop a' ), 'no notes or links in it' );
+  const pop = q( '#v-info-pop' );
+  assert( pop.scrollWidth <= pop.clientWidth, `no sideways scroll (${ pop.scrollWidth } > ${ pop.clientWidth })` );
   // The key list is the command table's: every command is a key, a
   // button on the page, or a gesture listed in the help; keys are unique.
   const keys = [ ...q( '#v-info-pop .vinfo-keys' ).querySelectorAll( 'dt' )].map( dt => dt.textContent );
@@ -1855,6 +1851,89 @@ await testAsync( 'app: ⓘ in the dock: model notes (with a dot), keys and the A
     assert( c.run || ( c.help && !c.keys && !c.button ), `command without an action: ${ c.help ?? c.button }` );
     if( c.button ) assert( q( `#${ c.button }` ), `no button #${ c.button }` );
   }
+  f.remove();
+});
+
+await testAsync( 'app: model notes in the table gap, a leader line to each atom; a dot on ▾ when collapsed', async () => {
+  const f = await loadApp( 'z=26&paused=1&spin=0' );
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel );
+  const qa = sel => [ ...f.contentDocument.querySelectorAll( sel )];
+  const was = app.tableCollapsed;
+  app.setTableCollapsed( false );
+  const rect = el => el.getBoundingClientRect();
+  const cell = z => q( `#ptable .pt-cell[data-z="${ z }"]` );
+  // A line's last point lies on its cell's border (in the table's coordinates).
+  const endsAt = z => {
+    const g = q( `#pt-leaders g[data-z="${ z }"]` );
+    if( !g ) return false;
+    const pts = g.querySelector( '.pt-leader' ).getAttribute( 'points' ).trim().split( ' ' ).map( p => p.split( ',' ).map( Number ));
+    const [ x, y ] = pts.at( -1 ), o = rect( q( '#ptable' )), c = rect( cell( z ));
+    const l = c.left - o.left, t = c.top - o.top, r = c.right - o.left, b = c.bottom - o.top;
+    const inside = x >= l - 2 && x <= r + 2 && y >= t - 2 && y <= b + 2;
+    const onEdge = Math.min( Math.abs( x - l ), Math.abs( x - r ), Math.abs( y - t ), Math.abs( y - b )) <= 2;
+    return inside && onEdge;
+  };
+  const notes = () => q( '#pt-notes' ).hidden ? '' : q( '#pt-notes' ).textContent;
+  // Fe: the Hund note, in the gap above the transition metals, a line to Fe.
+  assert( /Partly filled 3d/.test( notes()) && qa( '#pt-leaders g' ).length === 1 && endsAt( 26 ), `Fe: ${ notes()}` );
+  const gap = rect( q( '#pt-notes' )), sc = rect( cell( 21 )), be = rect( cell( 4 )), b = rect( cell( 5 ));
+  assert( gap.left >= be.right && gap.right <= b.left && gap.bottom <= sc.top + 0.5, 'the notes sit in the gap' );
+  // Ne: nothing to note.
+  app.setElement( 10 );
+  assert( notes() === '' && qa( '#pt-leaders g' ).length === 0, 'Ne: no notes, no line' );
+  app.setElement( 86 );
+  assert( /relativistic/.test( notes()) && endsAt( 86 ), 'Rn: the relativistic note' );
+  // Two atoms: a block each, left to right as their lines go, each line to its own cell.
+  app.setElement( 82 );
+  app.toggleSecond( 26 );
+  const heads = qa( '#pt-notes .pt-note-head b' ).map( b => b.textContent ).join( ' ' );
+  assert( heads === 'Fe Pb' && endsAt( 26 ) && endsAt( 82 ), `Pb + Fe: ${ heads }` );
+  assert( qa( '#pt-notes .pt-note-badge' ).map( b => b.textContent ).join( '' ) === 'BA', 'A/B badges' );
+  app.clearSecond();
+  // Collapsed: no gap, so a dot on the ▾ (model limits stay visible).
+  app.setElement( 26 );
+  app.setTableCollapsed( true );
+  const t = q( '#ptable-toggle' );
+  assert( notes() === '' && qa( '#pt-leaders g' ).length === 0, 'collapsed: no notes' );
+  assert( t.classList.contains( 'noted' ) && /1 model note\b/.test( t.title ), `collapsed Fe: dot (${ t.title })` );
+  app.setElement( 10 );
+  assert( !t.classList.contains( 'noted' ), 'collapsed Ne: no dot' );
+  app.setTableCollapsed( false );
+  assert( !t.classList.contains( 'noted' ), 'expanded: no dot' );
+  app.setTableCollapsed( was );
+  f.remove();
+});
+
+await testAsync( 'app: About, Source code and license in the dock corner; the dock no taller for them', async () => {
+  const check = async ( query, what, size ) => {
+    const f = await loadApp( query, size );
+    const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel );
+    const links = [ ...q( '#dock #dock-links' ).querySelectorAll( 'a' )];
+    assert( links.map( a => a.textContent ).join( ' | ' ) === 'About | Source code | AGPL-3.0', what );
+    assert( links.every( a => a.getClientRects().length && /github\.com\/donniet\/electron_orbitals_webgl/.test( a.href )), `${ what }: shown, links` );
+    const r = sel => q( sel ).getBoundingClientRect();
+    const d = r( '#dock' ), box = r( '#dock-links' );
+    assert( box.right <= d.right + 0.5 && box.bottom <= d.bottom + 0.5, `${ what }: in the dock` );
+    const main = q( '#ptable' ).hidden ? '#recbar' : '#ptable';
+    if( getComputedStyle( q( '#dock' )).flexDirection === 'row' ) {
+      // The dock is as tall as what holds the table's place (table or render bar), plus its border.
+      assert( Math.abs( d.height - r( main ).height - 1 ) <= 1, `${ what }: dock ${ d.height } vs ${ main } ${ r( main ).height }` );
+    } else {
+      // Narrow: the tools' own row, which the links don't make taller.
+      assert( box.bottom <= r( '#vtools' ).bottom + 0.5 && box.right <= r( '#vtools' ).left + 0.5, `${ what }: links left of the tools (${ JSON.stringify([ box, r( '#vtools' )].map(({ left, right, top, bottom }) => [ left, right, top, bottom ].map( Math.round )))})` );
+    }
+    return { f, app };
+  };
+  let { f, app } = await check( 'z=26&paused=1&spin=0', 'wide stage' );
+  const was = app.tableCollapsed;
+  app.setTableCollapsed( !was );
+  f.remove();
+  ({ f } = await check( 'z=26&paused=1&spin=0', `table ${ was ? 'expanded' : 'collapsed' }` ));
+  f.contentWindow.orbitalsApp.setTableCollapsed( was );
+  f.remove();
+  ({ f } = await check( 'z=26&paused=1&spin=0&record=1', 'render bar' ));
+  f.remove();
+  ({ f } = await check( 'z=26&paused=1&spin=0', 'phone', 'width:390px;height:844px' ));
   f.remove();
 });
 

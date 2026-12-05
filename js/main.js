@@ -24,7 +24,7 @@ import { DEFAULTS, readSettings, settingsParams } from './settings.js';
 import { createScaleAnimator, prefersReducedMotion, defaultOrientation } from './view.js';
 import { loadTables } from './tables.js';
 import { attachControls } from './controls.js';
-import { buildUI, syncControls, updateElement, updateTable, updatePerf } from './ui.js';
+import { buildUI, syncControls, updateElement, updateTable, updatePerf, fitLinks } from './ui.js';
 import { drawOverlay, overlayKey } from './overlay.js';
 import { atomsOf, paneViews } from './selection.js';
 import { configModel } from './orbitalpick.js';
@@ -328,6 +328,7 @@ const recorder = createRecorderUI({
     pt.hidden = hidden;
     return h;
   },
+  fitDock: fitLinks,
 });
 let detailsKey = '';
 syncControls( state );

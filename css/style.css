@@ -404,9 +404,32 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   display: flex; align-items: flex-start;
   background: var(--panel); border-bottom: 1px solid var(--border);
 }
+.dock-side {
+  flex: none; align-self: stretch;
+  display: flex; flex-direction: column; align-items: flex-end;
+}
 .vtools {
   flex: none; display: flex; align-items: center; gap: 2px; padding: 6px 8px 6px 4px;
 }
+/* About, Source code and the license: stacked in the dock's bottom-right
+   corner, whatever the dock shows (table, collapsed strip, render bar).
+   They never make the dock taller: where the strip is too short to stack
+   them under the tools, and on a narrow stage (the tools' own row), the
+   dock is .short (js/ui.js fitLinks) and they sit left of the tools in two
+   lines. */
+.dock-links {
+  margin: auto 0 0; padding: 0 10px 6px;
+  display: flex; flex-direction: column; align-items: flex-end;
+  font: 11px/1.3 system-ui, sans-serif;
+}
+.dock.short .dock-side { flex-direction: row; align-items: flex-start; }
+.dock.short .dock-links {
+  order: -1; margin: 0; padding: 4px 4px 0 10px;
+  display: grid; grid-template-columns: auto auto; column-gap: 8px; justify-items: start;
+  font-size: 10px; line-height: 12px;
+}
+.dock-links a { color: var(--muted); text-decoration: none; white-space: nowrap; }
+.dock-links a:hover { color: var(--accent); text-decoration: underline; }
 /* On the panel, not the picture: the panel's colors, no halo. */
 .vtools .vt { color: var(--fg); }
 .vtools .v-ico { filter: none; }
@@ -429,14 +452,9 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   color: var(--ov-fg); font: 11px ui-monospace, monospace; opacity: 0.75;
   text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo);
 }
-/* ⓘ (js/infoui.js): a sheet below the dock, over the view, in the panel's colors; a dot on
-   the button while a model note applies to the atoms shown. */
+/* ⓘ (js/infoui.js): a sheet below the dock, over the view, in the panel's colors: what the
+   picture is, and the keys. */
 #v-info-wrap { margin-left: 4px; }
-#v-info { position: relative; }
-#v-info.noted::after {
-  content: ''; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%;
-  background: #f0a050;
-}
 .vinfo {
   top: 100%; bottom: auto; margin-top: 4px;
   left: auto; right: 0; transform: none; width: min(360px, calc(100vw - 24px));
@@ -444,14 +462,10 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   background: var(--panel-2); color: var(--fg); border: 1px solid var(--border); border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 1.45; z-index: 3;
 }
-.vinfo h3 { margin: 0 0 4px; font-size: 12px; }
 .vinfo p { margin: 0 0 8px; color: var(--muted); }
-.vinfo .vinfo-note { color: #f0c08a; }
-.vinfo-keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 1px 8px; margin: 0 0 8px; }
+.vinfo-keys { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }
 .vinfo-keys dt { color: var(--fg); font-weight: 600; white-space: nowrap; }
 .vinfo-keys dd { margin: 0; color: var(--muted); }
-.vinfo-links { margin: 0 !important; }
-.vinfo a { color: var(--accent); }
 /* Labels off (the eye): a clean picture. Everything over the view hides:
    the canvas labels (not drawn), the steppers, the bar and the orbital
    controls. Strips below a narrow view stay (they cover nothing). */
@@ -459,7 +473,9 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 /* Narrow stage: the tools on their own row, above the table strip. */
 @container (max-width: 619px) {
   .dock { flex-direction: column; align-items: stretch; }
-  .vtools { order: -1; justify-content: flex-end; padding: 4px 8px 0; }
+  .dock-side { order: -1; }
+  .dock.short .dock-side > .dock-links { margin-right: auto; }     /* the tools stay right-aligned */
+  .vtools { justify-content: flex-end; padding: 4px 8px 0; }
   /* The strips below the view cover nothing, so labels off keeps them. */
   #viewport.labels-off .vbar, #viewport.labels-off .vorbs { display: flex; }
 }
@@ -521,6 +537,38 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   font: 12px/1 system-ui, sans-serif; cursor: pointer;
 }
 #ptable-toggle:hover { border-color: var(--accent); }
+/* Collapsed while a model note applies: a dot (the notes are in the expanded table's gap). */
+#ptable-toggle { position: relative; }
+#ptable-toggle.noted::after {
+  content: ''; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%;
+  background: #f0a050;
+}
+/* Model notes (js/notesui.js) in the gap above the transition metals, with
+   a leader line to each atom's cell. The box is laid over its grid area, so
+   long notes scroll rather than grow the rows. */
+.pt-notes { position: relative; min-width: 0; min-height: 0; }
+.pt-notes[hidden] { display: none; }
+.pt-notes-box {
+  position: absolute; inset: 0 6px 4px;
+  display: flex; align-items: flex-start; justify-content: center; gap: 14px;
+  overflow: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  font: 11px/1.3 system-ui, sans-serif;
+}
+/* As tall as its text (the leader line leaves from its edge), and a
+   readable width where the wide table's gap is long. */
+.pt-note { flex: 1 1 0; min-width: 0; max-width: 32em; }
+.pt-note-head { color: var(--fg); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-note-head b { font-weight: 600; }
+.pt-note-badge {
+  display: inline-block; width: 13px; height: 13px; margin-right: 5px; border-radius: 50%;
+  background: #fff; color: #111; font: 700 9px/13px system-ui, sans-serif; text-align: center; vertical-align: 1px;
+}
+.pt-note p { margin: 0 0 3px; color: #f0c08a; }
+.pt-leaders { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pt-leaders polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pt-leader-halo { stroke: var(--panel); stroke-width: 3.5; stroke-opacity: 0.8; }
+.pt-leader { stroke: #f0a050; stroke-width: 1.3; }
+.pt-leader-dot { fill: #f0a050; }
 /* Elements the model can't represent (see data/elements.json unsupportedReason). */
 .pt-cell.unsupported {
   background: #3a3f4b;
@@ -571,6 +619,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
   .pt-z { display: none; }
   .pt-sym { font-size: 11px; }
   .pt-cell { border-radius: 3px; }
+  .pt-notes-box { font-size: 10px; gap: 10px; inset: 0 2px 2px; }
 }
 
 /* Short screens (phones in landscape): smaller strip cells. */
