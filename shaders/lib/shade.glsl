@@ -76,7 +76,7 @@ vec3 nearestRGB( Nearest n ) {
   vec2 chroma = vec2( 0.0 );
   float total = 0.0;
   if( n.slot >= 0 ) {
-    Orbital o = uOrbitals[ n.slot ];
+    Orbital o = orbitalAt( n.slot );
     total = toneAmount( n.k );
     chroma = orbitalChroma( o, total );
 #ifdef PALETTES
@@ -96,7 +96,7 @@ vec3 nearestRGB( Nearest n ) {
     if( uFog > 0.0 ) {
       // Scaling chroma and total together dims the detection, keeping its
       // hue and purity; applied before the theme, so white stays the dual.
-      float front = uCut != 0.0 ? 0.0 : uFogRadius;
+      float front = cutAway() ? 0.0 : uFogRadius;
       float dist = clamp(( front - n.t ) / ( front + uFogRadius ), 0.0, 1.0 );
       float k = FOG_SCALE * uFog * dist;
       float fog = exp( -k * k );

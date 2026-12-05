@@ -28,7 +28,7 @@
 #define MOMENTUM_TRIES 48
 
 // Inverse CDF of each row's radial momentum density (scaled momentum
-// q = p n / Z at F = (i + 0.5) / N, uTableN x rows, R32F), the view -> atom
+// q = p n / Z at F = (i + 0.5) / N, N x rows, R32F), the view -> atom
 // rotation (as in the vertex shader) and the streak half-length per unit of
 // projected q (render-buffer pixels).
 uniform sampler2D uMomentumTables;
@@ -59,8 +59,9 @@ vec3 momentumDirection( Orbital o, uvec4 key ) {
 // Scaled momentum q for uniform F from the inverse-CDF table (lerp,
 // clamped at the ends).
 float momentumQ( int row, float F ) {
-  float x = clamp( F * float( uTableN ) - 0.5, 0.0, float( uTableN - 1 ));
-  int i = min( int( x ), uTableN - 2 );
+  int N = textureSize( uMomentumTables, 0 ).x;
+  float x = clamp( F * float( N ) - 0.5, 0.0, float( N - 1 ));
+  int i = min( int( x ), N - 2 );
   float f = x - float( i );
   return mix( texelFetch( uMomentumTables, ivec2( i, row ), 0 ).r,
               texelFetch( uMomentumTables, ivec2( i + 1, row ), 0 ).r, f );

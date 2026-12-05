@@ -27,6 +27,11 @@ uniform sampler2D uOddTables;
 // at double gain so front/back-symmetric parts keep their brightness.
 uniform float uCut;
 
+// Whether the cut-away view is on (see uCut).
+bool cutAway() {
+  return uCut != 0.0;
+}
+
 // Occupied, visible orbitals, packed into the first uCount slots of a
 // uniform block (std140) in canonical order.
 struct Orbital {
@@ -49,6 +54,11 @@ uniform int uCount;
 // depend on the order: a march stops early only once its orbital can no
 // longer be the nearest.
 uniform int uOrder[ NUM_ORBITALS ];
+
+// The orbital in a slot, 0 <= slot < uCount (e.g. Nearest.slot).
+Orbital orbitalAt( int slot ) {
+  return uOrbitals[ slot ];
+}
 
 #define FOR_EACH_ORBITAL(o, i, body) \
   for( int i = 0; i < uCount && i < NUM_ORBITALS; i++ ) { \

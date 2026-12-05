@@ -31,7 +31,7 @@ layout( location = 1 ) out vec4 outStreak;
 void main() {
   uvec4 key = uvec4( uvec2( gl_FragCoord.xy ), uSeed, 0 );
   Nearest n = nearestDetection( vP, vD, key );
-  vec2 h = n.slot >= 0 ? streakHalf( uOrbitals[ n.slot ], key, n.X ) : vec2( 0.0 );
+  vec2 h = n.slot >= 0 ? streakHalf( orbitalAt( n.slot ), key, n.X ) : vec2( 0.0 );
   outColor = vec4( nearestRGB( n ), 1.0 );
   outStreak = vec4( h, n.t, float( n.slot ));
 }

@@ -15,14 +15,9 @@
 uniform sampler2D uRadialTables;
 
 
-// Radial factor q2 at u (manual lerp, 0 beyond the table).
+// Radial factor q2 at u (momentAt's lerp on the same grid, 0 beyond the table).
 float radialAt( int row, float u ) {
-  float x = u / uTableUMax * float( uTableN - 1 );
-  if( x >= float( uTableN - 1 )) return 0.0;
-  int i = int( x );
-  float f = x - float( i );
-  return mix( texelFetch( uRadialTables, ivec2( i, row ), 0 ).r,
-              texelFetch( uRadialTables, ivec2( i + 1, row ), 0 ).r, f );
+  return momentAt( uRadialTables, row, u ).r;
 }
 
 // Density along the scaled ray per unit of the march variable s, where
@@ -50,7 +45,7 @@ float nearestDepthRef( Orbital o, vec3 P, vec3 d, int k, float massRef, float v,
   float ext = o.kind.w;
   if( u2 >= ext * ext ) return 0.0;
   float H = sqrt( ext * ext - u2 );
-  float sHi = uCut != 0.0 ? 0.0 : 1.0;
+  float sHi = cutAway() ? 0.0 : 1.0;
   float hs = ( sHi + 1.0 ) / float( NEAREST_STEPS );
   int row = int( o.kind.y + 0.5 );
   vec4 A = angularPoly( o, P, d );
@@ -97,7 +92,7 @@ Nearest nearestDetection( vec3 p, vec3 d, uvec4 key ) {
     if( k == 0 ) \
       continue; \
     float v = u01( pcg4d( incKey( key, STREAM_NEAREST + uint( i ))).x ); \
-    float massRef = uCut != 0.0 ? 0.5 * colRef : colRef; \
+    float massRef = cutAway() ? 0.5 * colRef : colRef; \
     float tRef = nearestDepthRef( o, P, d, k, massRef, v, n.t * kappa ); \
     if( tRef / kappa > n.t ) \
       n = Nearest( i, k, tRef / kappa, P + tRef * d ); \
