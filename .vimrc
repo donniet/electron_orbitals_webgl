@@ -14,9 +14,11 @@
 "
 " - Indents are 2 spaces, except Python (tools/, tests/), which keeps 4.
 " - In JS and GLSL, brackets get a space inside: f( a, b ), [ 1, 2 ],
-"   { x: 1 }. An empty pair stays empty: f(). Enter drops the trailing space
-"   left by `{ ` or `= `. The mappings also fire in strings and comments;
-"   Ctrl-V ( inserts a bare bracket.
+"   { x: 1 }. An empty pair stays empty, f(), and brackets next to each
+"   other get no space between them: f({ x: 1 }), g( h( x )). A control
+"   keyword takes its parenthesis directly: `if (` becomes if(. Enter drops
+"   the trailing space left by `{ ` or `= `. The mappings also fire in
+"   strings and comments; Ctrl-V ( inserts a bare bracket.
 
 if &filetype !=# 'python'
   setlocal shiftwidth=2 softtabstop=2 expandtab
@@ -27,12 +29,24 @@ function! ProjectBeforeCursor() abort
   return strpart(getline('.'), 0, col('.') - 1)
 endfunction
 
-" A closing bracket: `( ` + ) -> (), `a` + ) -> a ), else just ).
+" An opening bracket and a space, but no space after another opener or
+" after a control keyword: `( ` + { -> ({ , `if ` + ( -> if( .
+function! ProjectOpen(c) abort
+  let before = ProjectBeforeCursor()
+  if before =~# '[([{] $'
+        \ || (a:c ==# '(' && before =~# '\<\(if\|for\|while\|switch\|catch\) $')
+    return "\<BS>" . a:c . ' '
+  endif
+  return a:c . ' '
+endfunction
+
+" A closing bracket: `( ` + ) -> (), `a` + ) -> a ), and after another
+" closer or a space just ): `}` + ) -> }).
 function! ProjectClose(c) abort
   let before = ProjectBeforeCursor()
   if before =~# '[([{] $'
     return "\<BS>" . a:c
-  elseif before =~# '\S$'
+  elseif before =~# '[^ \t)\]}]$'
     return ' ' . a:c
   endif
   return a:c
@@ -51,9 +65,9 @@ function! ProjectTrimBeforeCursor() abort
 endfunction
 
 if index(['javascript', 'glsl'], &filetype) >= 0
-  inoremap <buffer> ( (<Space>
-  inoremap <buffer> [ [<Space>
-  inoremap <buffer> { {<Space>
+  inoremap <buffer> <expr> ( ProjectOpen('(')
+  inoremap <buffer> <expr> [ ProjectOpen('[')
+  inoremap <buffer> <expr> { ProjectOpen('{')
   inoremap <buffer> <expr> ) ProjectClose(')')
   inoremap <buffer> <expr> ] ProjectClose(']')
   inoremap <buffer> <expr> } ProjectClose('}')
