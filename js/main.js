@@ -32,15 +32,15 @@ import { placeAtomNav } from './atomnav.js';
 import { placeDetails, drawDetails, detailsShown, detailsImage } from './details.js';
 import { createRecorderUI } from './recordui.js';
 
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams( location.search );
 
 
 // Default orientation: see view.js. Gentle spin at start (about view +y),
 // unless the viewer prefers reduced motion or ?spin=0. A fling replaces it;
 // grabbing the atom stops it.
 function defaultSpin() {
-  if (params.get('spin') === '0' || prefersReducedMotion()) return null;
-  return { axis: [0, 1, 0], rate: 0.0025 };            // rad/ms (~14 deg/s)
+  if( params.get( 'spin' ) === '0' || prefersReducedMotion()) return null;
+  return { axis: [ 0, 1, 0 ], rate: 0.0025 };            // rad/ms (~14 deg/s)
 }
 
 // The view's settings (js/settings.js) plus what only the live app has.
@@ -48,14 +48,14 @@ function defaultSpin() {
 // the details chart ('auto' | 'shell' | 'subshell' | 'compare'); overlay /
 // details: the eye (labels and controls on the view, and the details).
 const state = {
-  ...readSettings(params),
+  ...readSettings( params ),
   get fog() { return this.fogOn ? this.fogStrength : 0; },   // what the renderer reads
   spin: defaultSpin(),           // { axis, rate } in view space, or null
-  mode: params.get('mode') === 'white' ? 'white' : 'dark',
+  mode: params.get( 'mode' ) === 'white' ? 'white' : 'dark',
   preview: null,                 // orbitals shown while hovering an orbital control
   schemePreview: null,           // palette shown while hovering the palette picker
-  paused: params.get('paused') === '1',
-  debugSeed: params.get('debug') === '1',
+  paused: params.get( 'paused' ) === '1',
+  debugSeed: params.get( 'debug' ) === '1',
   frame: 0,
   seed: 0,
 };
@@ -63,35 +63,35 @@ const state = {
 // After A or B changes: re-apply the orbital pick to the new atoms, re-try
 // full resolution for the new workload, refresh the controls and redraw.
 function selectionChanged() {
-  if (app.orbPick) state.visible = configModel.mask(app.orbPick, atomsOf(state));   // e.g. a new common core
-  if (state.resMode === 'auto') { renderK = 1; slowSince = null; }
-  updateElement(app);
+  if( app.orbPick ) state.visible = configModel.mask( app.orbPick, atomsOf( state ));   // e.g. a new common core
+  if( state.resMode === 'auto' ) { renderK = 1; slowSince = null; }
+  updateElement( app );
   dirty = true;
 }
 
 function loadCollapsed() {
   try {
-    const v = localStorage.getItem('orbitals.tableCollapsed');
-    if (v === '1' || v === '0') return v === '1';
+    const v = localStorage.getItem( 'orbitals.tableCollapsed' );
+    if( v === '1' || v === '0' ) return v === '1';
   } catch { /* storage unavailable */ }
   // Starts collapsed where the full table would crowd the view: phones (either way up) and short windows.
-  return matchMedia('(max-width: 640px), (orientation: portrait) and (max-width: 1024px), (max-height: 600px)').matches;
+  return matchMedia( '(max-width: 640px), (orientation: portrait) and (max-width: 1024px), (max-height: 600px)' ).matches;
 }
 
-const glCanvas = document.getElementById('gl');
-const overlay = document.getElementById('overlay');
-const view = document.getElementById('view');
+const glCanvas = document.getElementById( 'gl' );
+const overlay = document.getElementById( 'overlay' );
+const view = document.getElementById( 'view' );
 
 // Exact device-pixel size of the view. Per-pixel noise must map 1:1 onto
 // device pixels: any non-integer browser rescale (e.g. a 2x canvas on a 3x
 // screen) turns white noise into a periodic moire.
 let deviceSize = null;
 try {
-  const ro = new ResizeObserver(entries => {
-    const box = entries[0].devicePixelContentBoxSize?.[0];
-    deviceSize = box ? [box.inlineSize, box.blockSize] : null;
+  const ro = new ResizeObserver( entries => {
+    const box = entries[ 0 ].devicePixelContentBoxSize?.[ 0 ];
+    deviceSize = box ? [ box.inlineSize, box.blockSize ] : null;
   });
-  try { ro.observe(view, { box: 'device-pixel-content-box' }); } catch { ro.observe(view); }
+  try { ro.observe( view, { box: 'device-pixel-content-box' }); } catch { ro.observe( view ); }
 } catch { /* no ResizeObserver: fall back to clientWidth * devicePixelRatio */ }
 
 // Render scale k (1 = native): the noise is rendered at 1/k of the device
@@ -103,13 +103,13 @@ let lastDevice = '';                      // Auto: when frames started being slo
 let renderer, tables;
 try {
   tables = await loadTables();
-  renderer = createRenderer(glCanvas, tables);
+  renderer = createRenderer( glCanvas, tables );
   // Momentum lines need float render targets (js/renderer.js canStreak).
   state.canStreak = renderer.canStreak;
-  if (!state.canStreak) state.streaks = false;
-} catch (err) {
-  document.getElementById('error').textContent = err.message;
-  document.getElementById('error').hidden = false;
+  if( !state.canStreak ) state.streaks = false;
+} catch( err ) {
+  document.getElementById( 'error' ).textContent = err.message;
+  document.getElementById( 'error' ).hidden = false;
   throw err;
 }
 
@@ -118,128 +118,128 @@ let lastViews = null;          // [{ element, geo }] of the last rendered frame
 
 const app = {
   state,
-  setResMode(m) { state.resMode = m; renderK = m === 'half' ? 2 : 1; slowSince = null; syncControls(state); dirty = true; },
+  setResMode( m ) { state.resMode = m; renderK = m === 'half' ? 2 : 1; slowSince = null; syncControls( state ); dirty = true; },
   // Side-by-side comparison (undocumented): shift-click another element to
   // show it next to the primary; shift-click it again or press Esc to clear.
   // Shift-click / long-press an element, or tap one while "Compare" is
   // armed: it becomes atom B (or stops being B if it already is).
-  toggleSecond(z) {
-    const el = z && elementByZ(z);
+  toggleSecond( z ) {
+    const el = z && elementByZ( z );
     app.pickingSecond = false;
-    if (el && el.supported && el !== state.element) {
+    if( el && el.supported && el !== state.element ) {
       state.second = state.second === el ? null : el;
       selectionChanged();
     } else {
-      updateTable(app);
-      updateElement(app);
+      updateTable( app );
+      updateElement( app );
     }
   },
   clearSecond() {
     const had = !!state.second;
     state.second = null;
-    if (had) selectionChanged();
+    if( had ) selectionChanged();
   },
   // ‹ › (on the view, ← →): step atom A (which = 0) or B (1)
   // to the next selectable element, past the other atom, so a pair stays a
   // pair. What is shown carries over (a pick is re-applied to the new
   // atoms), so one subshell can be followed along a period.
-  stepAtom(which, dir) {
-    const [el, other] = which ? [state.second, state.element] : [state.element, state.second];
-    const z = el && stepElement(el.z, dir, other?.z);
-    if (!z) return;
-    if (which) state.second = elementByZ(z); else state.element = elementByZ(z);
+  stepAtom( which, dir ) {
+    const [ el, other ] = which ? [ state.second, state.element ] : [ state.element, state.second ];
+    const z = el && stepElement( el.z, dir, other?.z );
+    if( !z ) return;
+    if( which ) state.second = elementByZ( z ); else state.element = elementByZ( z );
     selectionChanged();
   },
   swapAtoms() {
-    if (!state.second) return;
-    [state.element, state.second] = [state.second, state.element];
+    if( !state.second ) return;
+    [ state.element, state.second ] = [ state.second, state.element ];
     selectionChanged();
   },
   pickingSecond: false,
   togglePicking() {
     app.pickingSecond = !app.pickingSecond;
-    updateElement(app);
+    updateElement( app );
   },
-  setElement(z) {
-    const el = z && elementByZ(z);
-    if (!el || !el.supported) return;          // greyed-out elements can't be selected
-    if (state.second === el) state.second = null;   // stepping onto the second atom
+  setElement( z ) {
+    const el = z && elementByZ( z );
+    if( !el || !el.supported ) return;          // greyed-out elements can't be selected
+    if( state.second === el ) state.second = null;   // stepping onto the second atom
     state.element = el;
-    state.visible = ORBITALS.map(() => true);
+    state.visible = ORBITALS.map(() => true );
     app.orbPick = null;
     selectionChanged();
   },
-  setDensity(d) { state.density = d; syncControls(state); dirty = true; },
-  setGamma(g) { state.gamma = g; syncControls(state); dirty = true; },
-  setEqualize(b) { state.equalize = b; syncControls(state); dirty = true; },
-  setFixedScale(b) { state.fixedScale = b; syncControls(state); dirty = true; },
-  setCut(b) { state.cut = b; syncControls(state); dirty = true; },
-  setColor(m) { state.color = m; syncControls(state); dirty = true; },
-  setScheme(s) {
+  setDensity( d ) { state.density = d; syncControls( state ); dirty = true; },
+  setGamma( g ) { state.gamma = g; syncControls( state ); dirty = true; },
+  setEqualize( b ) { state.equalize = b; syncControls( state ); dirty = true; },
+  setFixedScale( b ) { state.fixedScale = b; syncControls( state ); dirty = true; },
+  setCut( b ) { state.cut = b; syncControls( state ); dirty = true; },
+  setColor( m ) { state.color = m; syncControls( state ); dirty = true; },
+  setScheme( s ) {
     state.scheme = s;
     state.schemePreview = null;
-    if (NEAREST_ONLY_SCHEMES.has(s)) state.color = 'nearest';   // they color detections
-    syncControls(state); updateElement(app); dirty = true;
+    if( NEAREST_ONLY_SCHEMES.has( s )) state.color = 'nearest';   // they color detections
+    syncControls( state ); updateElement( app ); dirty = true;
   },
-  setStreaks(m) { state.streaks = m; syncControls(state); dirty = true; },
-  setFog(on) { state.fogOn = on; syncControls(state); dirty = true; },
-  setFogStrength(s) { state.fogStrength = s; syncControls(state); dirty = true; },
-  setRadialMode(m) { state.radialMode = m; dirty = true; },   // the details chart: shell | subshell | compare
-  setMode(m) { state.mode = m; syncControls(state); dirty = true; },
-  setPaused(p) { state.paused = p; syncControls(state); },
+  setStreaks( m ) { state.streaks = m; syncControls( state ); dirty = true; },
+  setFog( on ) { state.fogOn = on; syncControls( state ); dirty = true; },
+  setFogStrength( s ) { state.fogStrength = s; syncControls( state ); dirty = true; },
+  setRadialMode( m ) { state.radialMode = m; dirty = true; },   // the details chart: shell | subshell | compare
+  setMode( m ) { state.mode = m; syncControls( state ); dirty = true; },
+  setPaused( p ) { state.paused = p; syncControls( state ); },
   // The eye: 'shown' (labels and controls), 'details' (and the element
   // facts, radial chart and frame rate), 'hidden' (a clean picture).
-  setLabels(mode) {
+  setLabels( mode ) {
     state.overlay = mode !== 'hidden';
     state.details = mode === 'details';
-    syncControls(state);
+    syncControls( state );
     dirty = true;
   },
   cycleLabels() {
     const now = !state.overlay ? 'hidden' : state.details ? 'details' : 'shown';
-    app.setLabels({ shown: 'details', details: 'hidden', hidden: 'shown' }[now]);
+    app.setLabels({ shown: 'details', details: 'hidden', hidden: 'shown' }[ now ]);
   },
   // Orbital controls on the view (js/orbitalpick.js, js/orbitalui.js): the
   // pick says what was chosen; state.visible is written from it.
   orbPick: null,
-  setOrbPick(pick) {
+  setOrbPick( pick ) {
     app.orbPick = pick;
-    state.visible = configModel.mask(pick, atomsOf(state));
+    state.visible = configModel.mask( pick, atomsOf( state ));
     state.preview = null;
-    updateElement(app);
+    updateElement( app );
     dirty = true;
   },
   // Tap (show only key; again: one level up) or, with add, add / remove it.
-  tapOrb(key, add = false) {
+  tapOrb( key, add = false ) {
     const m = configModel;
-    app.setOrbPick(add ? m.toggle(app.orbPick, key) : m.tap(app.orbPick, key, atomsOf(state)));
+    app.setOrbPick( add ? m.toggle( app.orbPick, key ) : m.tap( app.orbPick, key, atomsOf( state )));
   },
-  orbValence() { app.setOrbPick(configModel.valence()); },
-  previewOrbitals(mask) { state.preview = mask; dirty = true; },
+  orbValence() { app.setOrbPick( configModel.valence()); },
+  previewOrbitals( mask ) { state.preview = mask; dirty = true; },
   // Palette picker hover: draw with this palette (and nearest color if it
   // needs it) without changing either.
-  previewScheme(s) { state.schemePreview = s; dirty = true; },
+  previewScheme( s ) { state.schemePreview = s; dirty = true; },
   // Periodic-table strip: collapsed shows only the current row. Remembered
   // per viewer; starts collapsed on phones.
   tableCollapsed: loadCollapsed(),
-  setTableCollapsed(b) {
+  setTableCollapsed( b ) {
     app.tableCollapsed = b;
-    try { localStorage.setItem('orbitals.tableCollapsed', b ? '1' : '0'); } catch { /* storage unavailable */ }
-    updateTable(app);
+    try { localStorage.setItem( 'orbitals.tableCollapsed', b ? '1' : '0' ); } catch { /* storage unavailable */ }
+    updateTable( app );
   },
   // Reset: the view (orientation, zoom, spin), every rendering setting and
   // the orbitals shown go back to the defaults. The atoms, the background,
   // play / pause, the eye and the table's layout stay.
   reset() {
-    Object.assign(state, DEFAULTS);
+    Object.assign( state, DEFAULTS );
     state.schemePreview = null;
     state.orientation = defaultOrientation();
     state.zoom = 1;
     state.spin = defaultSpin();
     renderK = 1;
     slowSince = null;
-    app.setOrbPick(null);              // every orbital; refreshes the controls
-    syncControls(state);
+    app.setOrbPick( null );              // every orbital; refreshes the controls
+    syncControls( state );
     recorder.refresh();
     dirty = true;
   },
@@ -247,34 +247,34 @@ const app = {
   // Download what is on screen: the WebGL frame (kept by
   // preserveDrawingBuffer) plus the 2D overlay when it is shown.
   savePng() {
-    const out = document.createElement('canvas');
+    const out = document.createElement( 'canvas' );
     out.width = glCanvas.width;
     out.height = glCanvas.height;
-    const ctx = out.getContext('2d');
-    ctx.drawImage(glCanvas, 0, 0);
-    if (state.overlay) ctx.drawImage(overlay, 0, 0);
-    const d = detailsImage(state);              // the details chart is a canvas of its own
-    if (d) {
+    const ctx = out.getContext( '2d' );
+    ctx.drawImage( glCanvas, 0, 0 );
+    if( state.overlay ) ctx.drawImage( overlay, 0, 0 );
+    const d = detailsImage( state );              // the details chart is a canvas of its own
+    if( d ) {
       const k = out.width / overlay.clientWidth;
-      ctx.drawImage(d.canvas, d.x * k, d.y * k, d.w * k, d.h * k);
+      ctx.drawImage( d.canvas, d.x * k, d.y * k, d.w * k, d.h * k );
     }
-    out.toBlob(blob => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `orbitals-${state.element.symbol}-${state.mode}.png`;
+    out.toBlob( blob => {
+      const a = document.createElement( 'a' );
+      a.href = URL.createObjectURL( blob );
+      a.download = `orbitals-${ state.element.symbol }-${ state.mode }.png`;
       a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }, 'image/png');
+      setTimeout(() => URL.revokeObjectURL( a.href ), 1000 );
+    }, 'image/png' );
   },
   // Printable page (print.html) in a new tab: this view on white, with
   // the element details. Everything it needs is in the URL (see
   // settingsParams in js/settings.js), so the page can be reloaded or bookmarked.
   openPrintPage() {
-    window.open(`print.html?${settingsParams(state)}`, '_blank', 'noopener');
+    window.open( `print.html?${ settingsParams( state )}`, '_blank', 'noopener' );
   },
 };
 
-attachControls(glCanvas, {
+attachControls( glCanvas, {
   getOrientation: () => state.orientation,
   setOrientation: q => { state.orientation = q; dirty = true; },
   getZoom: () => state.zoom,
@@ -282,7 +282,7 @@ attachControls(glCanvas, {
   setSpin: s => { state.spin = s; recorder?.refresh(); },
 });
 
-buildUI(app);
+buildUI( app );
 app.tables = tables;
 // Video recording (red dot over the view). While it renders, the live view
 // is frozen (see frame()).
@@ -290,91 +290,91 @@ const recorder = createRecorderUI({
   app,
   viewInfo: () => ({
     width: glCanvas.width, height: glCanvas.height,
-    bohrPerPixel: lastViews?.[0]?.geo.bohrPerPixel ??
-      viewGeometry(state.element, glCanvas.width, glCanvas.height, state.zoom, state.fixedScale).bohrPerPixel,
+    bohrPerPixel: lastViews?.[ 0 ]?.geo.bohrPerPixel ??
+      viewGeometry( state.element, glCanvas.width, glCanvas.height, state.zoom, state.fixedScale ).bohrPerPixel,
     dpr: glCanvas.width / view.clientWidth || 1,
-    panes: lastViews?.map(v => v.geo.rect) ?? [{ x: 0, y: 0, w: glCanvas.width, h: glCanvas.height }],
+    panes: lastViews?.map( v => v.geo.rect ) ?? [{ x: 0, y: 0, w: glCanvas.width, h: glCanvas.height }],
   }),
-  views: () => paneViews(state),
+  views: () => paneViews( state ),
   changed: () => { dirty = true; },
   // While a video renders, the view shows each finished frame, scaled to
   // fit and letterboxed, on the overlay canvas (the live view is paused
   // underneath; it is redrawn when rendering ends). Smoothing averages the
   // noise when scaling down, which avoids moiré in this preview.
   preview: frame => {
-    const g = overlay.getContext('2d');
+    const g = overlay.getContext( '2d' );
     const W = overlay.width, H = overlay.height;
-    const s = Math.min(W / frame.width, H / frame.height);
-    const w = Math.round(frame.width * s), h = Math.round(frame.height * s);
+    const s = Math.min( W / frame.width, H / frame.height );
+    const w = Math.round( frame.width * s ), h = Math.round( frame.height * s );
     g.save();
     g.fillStyle = '#000';
-    g.fillRect(0, 0, W, H);
+    g.fillRect( 0, 0, W, H );
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(frame, Math.round((W - w) / 2), Math.round((H - h) / 2), w, h);
+    g.drawImage( frame, Math.round(( W - w ) / 2 ), Math.round(( H - h ) / 2 ), w, h );
     g.restore();
   },
   // Lay the strip out collapsed for a moment (no paint happens in between)
   // to measure it, whatever its current state.
   tableHeight: () => {
-    const pt = document.getElementById('ptable');
+    const pt = document.getElementById( 'ptable' );
     const hidden = pt.hidden, collapsed = app.tableCollapsed;
     pt.hidden = false;
-    if (!collapsed) { app.tableCollapsed = true; updateTable(app); }
+    if( !collapsed ) { app.tableCollapsed = true; updateTable( app ); }
     const h = pt.getBoundingClientRect().height;
-    if (!collapsed) { app.tableCollapsed = false; updateTable(app); }
+    if( !collapsed ) { app.tableCollapsed = false; updateTable( app ); }
     pt.hidden = hidden;
     return h;
   },
 });
 let detailsKey = '';
-syncControls(state);
-updateElement(app);
-if (params.get('record') === '1') recorder.open();
-if (params.get('pick')) {
-  params.get('pick').split(',').forEach((key, i) => app.tapOrb(key, i > 0));
+syncControls( state );
+updateElement( app );
+if( params.get( 'record' ) === '1' ) recorder.open();
+if( params.get( 'pick' )) {
+  params.get( 'pick' ).split( ',' ).forEach(( key, i ) => app.tapOrb( key, i > 0 ));
 }
 
 // The state to draw: with a palette preview, that palette (and nearest color
 // if it needs it) over the real state, which is left unchanged.
-function previewed(s) {
+function previewed( s ) {
   const p = s.schemePreview;
-  if (!p) return s;
-  return Object.create(s, {
+  if( !p ) return s;
+  return Object.create( s, {
     scheme: { value: p },
-    color: { value: NEAREST_ONLY_SCHEMES.has(p) ? 'nearest' : s.color },
+    color: { value: NEAREST_ONLY_SCHEMES.has( p ) ? 'nearest' : s.color },
   });
 }
 
 function advance() {
   state.frame++;
-  state.seed = state.debugSeed ? state.frame : (Math.random() * 4294967296) >>> 0;
+  state.seed = state.debugSeed ? state.frame : ( Math.random() * 4294967296 ) >>> 0;
 }
 
 function resize() {
   const dpr = window.devicePixelRatio || 1;
-  const [dw, dh] = deviceSize ||
-    [Math.round(view.clientWidth * dpr), Math.round(view.clientHeight * dpr)];
-  if (`${dw}x${dh}` !== lastDevice) {             // new size: Auto re-tries full resolution
-    lastDevice = `${dw}x${dh}`;
-    if (state.resMode === 'auto') { renderK = 1; slowSince = null; }
+  const [ dw, dh ] = deviceSize ||
+    [ Math.round( view.clientWidth * dpr ), Math.round( view.clientHeight * dpr )];
+  if( `${ dw }x${ dh }` !== lastDevice ) {             // new size: Auto re-tries full resolution
+    lastDevice = `${ dw }x${ dh }`;
+    if( state.resMode === 'auto' ) { renderK = 1; slowSince = null; }
     recorder.refresh();
   }
-  if (overlay.width !== dw || overlay.height !== dh) { overlay.width = dw; overlay.height = dh; dirty = true; }
+  if( overlay.width !== dw || overlay.height !== dh ) { overlay.width = dw; overlay.height = dh; dirty = true; }
   // The canvas always matches device pixels exactly; render scale is
   // applied inside the renderer (low-res pass + exact integer blit).
-  if (glCanvas.width !== dw || glCanvas.height !== dh) { glCanvas.width = dw; glCanvas.height = dh; dirty = true; }
+  if( glCanvas.width !== dw || glCanvas.height !== dh ) { glCanvas.width = dw; glCanvas.height = dh; dirty = true; }
 }
 
 // Auto resolution: if frames stay under ~45 fps for 1.5 s, halve the
 // noise-canvas resolution (k = 1 -> 2 -> 3). It is reset to full on
 // element changes and resizes rather than probing upward, so it never
 // oscillates.
-function autoResolution(t) {
-  if (state.resMode !== 'auto' || state.paused) { slowSince = null; return; }
-  if (fps > 0 && fps < 45) {
-    if (slowSince == null) slowSince = t;
-    else if (t - slowSince > 1500 && renderK < 3) { renderK++; slowSince = null; fps = 50; dirty = true; }
+function autoResolution( t ) {
+  if( state.resMode !== 'auto' || state.paused ) { slowSince = null; return; }
+  if( fps > 0 && fps < 45 ) {
+    if( slowSince == null ) slowSince = t;
+    else if( t - slowSince > 1500 && renderK < 3 ) { renderK++; slowSince = null; fps = 50; dirty = true; }
   } else {
     slowSince = null;
   }
@@ -385,57 +385,57 @@ const scaleAnim = createScaleAnimator({ duration: prefersReducedMotion() ? 0 : 4
 
 let lastFrameT = null;
 
-function frame(t) {
-  if (recorder.phase() === 'rendering') {      // frozen while a video renders
+function frame( t ) {
+  if( recorder.phase() === 'rendering' ) {      // frozen while a video renders
     lastFrameT = null;
-    requestAnimationFrame(frame);
+    requestAnimationFrame( frame );
     return;
   }
   resize();
-  if (!state.paused) advance();
+  if( !state.paused ) advance();
   // Keep spinning (paused stops it too; dt capped so a background tab
   // doesn't jump on return).
-  const dtSpin = lastFrameT == null ? 0 : Math.min(100, t - lastFrameT);
+  const dtSpin = lastFrameT == null ? 0 : Math.min( 100, t - lastFrameT );
   lastFrameT = t;
-  if (state.spin && !state.paused && dtSpin > 0) {
-    const dq = qAxisAngle(state.spin.axis, state.spin.rate * dtSpin);
-    state.orientation = qNormalize(qMul(dq, state.orientation));
+  if( state.spin && !state.paused && dtSpin > 0 ) {
+    const dq = qAxisAngle( state.spin.axis, state.spin.rate * dtSpin );
+    state.orientation = qNormalize( qMul( dq, state.orientation ));
     dirty = true;
   }
   // Ease the view scale toward the element's (or fixed) scale; with two
   // atoms, the larger of the two so their sizes compare directly.
-  const atoms = atomsOf(state);
-  state.baseHalf = scaleAnim.value(Math.max(...atoms.map(el => baseHalf(el, state.fixedScale))), t);
-  if (scaleAnim.animating) dirty = true;
-  if (!state.paused || dirty) {
-    if (state.paused && state.debugSeed) state.seed = state.frame; // keep reproducible
-    const rects = splitViews(glCanvas.width, glCanvas.height, renderK, atoms.length);
-    const views = paneViews(state).map((v, i) => ({ ...v, rect: rects[i] }));
-    const geos = renderer.renderViews(previewed(state), renderK, views);
-    lastViews = views.map((v, i) => ({ element: v.element, geo: geos[i] }));
-    drawOverlay(overlay, state, lastViews);
-    placeAtomNav(lastViews, overlay, state.overlay);
-    if (placeDetails(lastViews, overlay, state)) detailsKey = '';
-    recorder.drawCrop(overlay);
+  const atoms = atomsOf( state );
+  state.baseHalf = scaleAnim.value( Math.max( ...atoms.map( el => baseHalf( el, state.fixedScale ))), t );
+  if( scaleAnim.animating ) dirty = true;
+  if( !state.paused || dirty ) {
+    if( state.paused && state.debugSeed ) state.seed = state.frame; // keep reproducible
+    const rects = splitViews( glCanvas.width, glCanvas.height, renderK, atoms.length );
+    const views = paneViews( state ).map(( v, i ) => ({ ...v, rect: rects[ i ]}));
+    const geos = renderer.renderViews( previewed( state ), renderK, views );
+    lastViews = views.map(( v, i ) => ({ element: v.element, geo: geos[ i ]}));
+    drawOverlay( overlay, state, lastViews );
+    placeAtomNav( lastViews, overlay, state.overlay );
+    if( placeDetails( lastViews, overlay, state )) detailsKey = '';
+    recorder.drawCrop( overlay );
     dirty = false;
     // The details chart only changes with the atoms, the *target* view
     // scale, its mode and the theme, so it redraws once per switch rather
     // than every animation frame (or when placeDetails resized it).
-    const target = viewGeometry(state.element, glCanvas.width, glCanvas.height, state.zoom, state.fixedScale);
-    const key = `${state.element.z}|${state.second?.z ?? 0}|${state.fixedScale}|${target.halfExtent[1].toFixed(4)}` +
-      `|${state.radialMode}|${state.mode}|${detailsShown(state)}`;
-    if (key !== detailsKey) { detailsKey = key; drawDetails(state, target); }
+    const target = viewGeometry( state.element, glCanvas.width, glCanvas.height, state.zoom, state.fixedScale );
+    const key = `${ state.element.z }|${ state.second?.z ?? 0 }|${ state.fixedScale }|${ target.halfExtent[ 1 ].toFixed( 4 )}` +
+      `|${ state.radialMode }|${ state.mode }|${ detailsShown( state )}`;
+    if( key !== detailsKey ) { detailsKey = key; drawDetails( state, target ); }
   }
   const dt = t - lastT;
   lastT = t;
-  if (dt > 0) fps = fps * 0.9 + (1000 / dt) * 0.1;
-  autoResolution(t);
-  updatePerf(fps, renderK, state.paused);
-  requestAnimationFrame(frame);
+  if( dt > 0 ) fps = fps * 0.9 + ( 1000 / dt ) * 0.1;
+  autoResolution( t );
+  updatePerf( fps, renderK, state.paused );
+  requestAnimationFrame( frame );
 }
 
-if (state.paused) advance();   // have a valid first frame/seed
-requestAnimationFrame(frame);
+if( state.paused ) advance();   // have a valid first frame/seed
+requestAnimationFrame( frame );
 
 // Expose for the console / tests.
 window.orbitalsApp = app;

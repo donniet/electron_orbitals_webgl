@@ -18,7 +18,7 @@ flat out vec3 vD;          // ray direction (atom frame); the same for every pix
 void main() {
   // Full-screen triangle; no vertex buffers needed. p is 0 or 2 per axis.
   vec2 p = triangleCorner();
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+  gl_Position = vec4( p * 2.0 - 1.0, 0.0, 1.0 );
 
   // At render scale k each fragment of the 1/k buffer stands for the centre
   // of a k x k block of device pixels; the buffer overhangs the canvas by
@@ -26,6 +26,6 @@ void main() {
   // native-resolution view exactly.
   vec2 ndc = p * 2.0 * uNdcScale - 1.0;
   vec2 xy = ndc * uHalfExtent;
-  vP = uRot * vec3(xy, 0.0);
-  vD = uRot * vec3(0.0, 0.0, 1.0);
+  vP = uRot * vec3( xy, 0.0 );
+  vD = uRot * vec3( 0.0, 0.0, 1.0 );
 }

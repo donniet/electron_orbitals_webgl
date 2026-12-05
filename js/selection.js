@@ -10,8 +10,8 @@
 import { ORBITALS, isValence } from './orbitals.js';
 
 /** [A] or [A, B]. */
-export function atomsOf(state) {
-  return state.second ? [state.element, state.second] : [state.element];
+export function atomsOf( state ) {
+  return state.second ? [ state.element, state.second ] : [ state.element ];
 }
 
 /**
@@ -21,15 +21,15 @@ export function atomsOf(state) {
  * While the pointer rests on an orbital control, state.preview stands in
  * for it (the visibility itself is unchanged).
  */
-export function paneViews(state) {
+export function paneViews( state ) {
   const visible = state.preview ?? state.visible;
-  return atomsOf(state).map(element => ({ element, visible }));
+  return atomsOf( state ).map( element => ({ element, visible }));
 }
 
 /** Orbital indices that are valence in any of the atoms. */
-export function valenceUnion(atoms) {
+export function valenceUnion( atoms ) {
   const out = new Set();
-  ORBITALS.forEach((o, i) => { if (atoms.some(el => isValence(o, el))) out.add(i); });
+  ORBITALS.forEach(( o, i ) => { if( atoms.some( el => isValence( o, el ))) out.add( i ); });
   return out;
 }
 
@@ -38,19 +38,19 @@ export function valenceUnion(atoms) {
  * full, plus thin "peek" rows for the neighbours of a full row (in table
  * order). Returns [{ row, peek, gridRow }] in display order.
  */
-export function collapsedRows(allRows, fullRows) {
-  const rows = [...new Set(allRows)].sort((a, b) => a - b);
-  const full = new Set(fullRows);
+export function collapsedRows( allRows, fullRows ) {
+  const rows = [ ...new Set( allRows )].sort(( a, b ) => a - b );
+  const full = new Set( fullRows );
   const shown = new Map();                         // row -> peek?
-  rows.forEach((r, i) => {
-    if (!full.has(r)) return;
-    shown.set(r, false);
-    for (const j of [i - 1, i + 1]) {
-      if (j >= 0 && j < rows.length && !full.has(rows[j]) && !shown.has(rows[j])) shown.set(rows[j], true);
+  rows.forEach(( r, i ) => {
+    if( !full.has( r )) return;
+    shown.set( r, false );
+    for( const j of [ i - 1, i + 1 ]) {
+      if( j >= 0 && j < rows.length && !full.has( rows[ j ]) && !shown.has( rows[ j ])) shown.set( rows[ j ], true );
     }
   });
-  return [...shown.entries()].sort((a, b) => a[0] - b[0])
-    .map(([row, peek], i) => ({ row, peek, gridRow: i + 1 }));
+  return [ ...shown.entries()].sort(( a, b ) => a[ 0 ] - b[ 0 ])
+    .map(([ row, peek ], i ) => ({ row, peek, gridRow: i + 1 }));
 }
 
 /**
@@ -60,16 +60,16 @@ export function collapsedRows(allRows, fullRows) {
  * Wide (32 columns): the f-block sits in its period. Group 3 is Sc, Y, Lu,
  * Lr (IUPAC), so La-Yb and Ac-No fill the 14 columns after group 2.
  */
-export function tablePlace(el, wide = false) {
-  if (el.group != null) return { row: el.period, col: wide && el.group > 2 ? el.group + 14 : el.group };
-  const k = el.z - (el.period === 6 ? 57 : 89);              // 0 (La / Ac) .. 14 (Lu / Lr)
-  if (!wide) return { row: el.period + 2, col: 3 + k };
+export function tablePlace( el, wide = false ) {
+  if( el.group != null ) return { row: el.period, col: wide && el.group > 2 ? el.group + 14 : el.group };
+  const k = el.z - ( el.period === 6 ? 57 : 89 );              // 0 (La / Ac) .. 14 (Lu / Lr)
+  if( !wide ) return { row: el.period + 2, col: 3 + k };
   return { row: el.period, col: k < 14 ? 3 + k : 17 };
 }
 
 /** Periodic-table row of an element (see tablePlace). */
-export function tableRow(el, wide = false) {
-  return tablePlace(el, wide).row;
+export function tableRow( el, wide = false ) {
+  return tablePlace( el, wide ).row;
 }
 
 /** Columns of the table's layouts (see tablePlace). */

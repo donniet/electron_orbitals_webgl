@@ -25,13 +25,13 @@ uniform uint uSeed;          // per-frame random seed
 in vec3 vP;                  // closest point of the ray to the nucleus
 flat in vec3 vD;             // unit direction
 
-layout(location = 0) out vec4 outColor;
-layout(location = 1) out vec4 outStreak;
+layout( location = 0 ) out vec4 outColor;
+layout( location = 1 ) out vec4 outStreak;
 
 void main() {
-  uvec3 key = uvec3(uvec2(gl_FragCoord.xy), uSeed);
-  Nearest n = nearestDetection(vP, vD, key);
-  vec2 h = n.slot >= 0 ? streakHalf(uOrbitals[n.slot], key, n.X) : vec2(0.0);
-  outColor = vec4(nearestRGB(n), 1.0);
-  outStreak = vec4(h, n.t, float(n.slot));
+  uvec3 key = uvec3( uvec2( gl_FragCoord.xy ), uSeed );
+  Nearest n = nearestDetection( vP, vD, key );
+  vec2 h = n.slot >= 0 ? streakHalf( uOrbitals[ n.slot ], key, n.X ) : vec2( 0.0 );
+  outColor = vec4( nearestRGB( n ), 1.0 );
+  outStreak = vec4( h, n.t, float( n.slot ));
 }

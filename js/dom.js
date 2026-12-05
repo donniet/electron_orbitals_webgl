@@ -1,6 +1,6 @@
 // DOM helpers shared by the page's modules.
 
-export const $ = sel => document.querySelector(sel);
+export const $ = sel => document.querySelector( sel );
 
 /**
  * Create an element: h('button', { class: 'vt', title: '…', onclick: f }, child, …).
@@ -8,27 +8,27 @@ export const $ = sel => document.querySelector(sel);
  * as an attribute (true: present and empty; false or null: left out).
  * Children: nodes or strings, nested arrays flattened, null skipped.
  */
-export function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
+export function h( tag, attrs = {}, ...children ) {
+  const el = document.createElement( tag );
 
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) 
+  for( const [ k, v ] of Object.entries( attrs )) {
+    if( v == null || v === false ) 
       continue;
 
-    if (k === 'class') 
+    if( k === 'class' ) 
       el.className = v;
-    else if (k === 'html') 
+    else if( k === 'html' ) 
       el.innerHTML = v;
-    else if (k.startsWith('on') && typeof v === 'function') 
-      el.addEventListener(k.slice(2), v);
+    else if( k.startsWith( 'on' ) && typeof v === 'function' ) 
+      el.addEventListener( k.slice( 2 ), v );
     else 
-      el.setAttribute(k, v === true ? '' : v);
+      el.setAttribute( k, v === true ? '' : v );
 
   }
 
-  for (const c of children.flat()) 
-    if (c != null) 
-      el.append(c);
+  for( const c of children.flat()) 
+    if( c != null ) 
+      el.append( c );
   return el;
 }
 

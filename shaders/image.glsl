@@ -32,21 +32,21 @@ flat in vec3 vD;             // unit direction
 out vec4 outColor;
 
 void main() {
-  uvec3 key = uvec3(uvec2(gl_FragCoord.xy), uSeed);
+  uvec3 key = uvec3( uvec2( gl_FragCoord.xy ), uSeed );
   vec3 rgb;
-  if (uColorMode == 0) {
+  if( uColorMode == 0 ) {
     // Blend: every orbital's tone-mapped count in its own hue, summed.
-    vec2 chroma = vec2(0.0);
+    vec2 chroma = vec2( 0.0 );
     float total = 0.0;
-    for (int i = 0; i < uCount && i < NUM_ORBITALS; i++) {
-      Orbital o = uOrbitals[i];
-      float sat = toneAmount(detections(o, columnRef(o, o.orb.y * vP, vD), key, i));
-      chroma += orbitalChroma(o, sat);
+    for( int i = 0; i < uCount && i < NUM_ORBITALS; i++ ) {
+      Orbital o = uOrbitals[ i ];
+      float sat = toneAmount( detections( o, columnRef( o, o.orb.y * vP, vD ), key, i ));
+      chroma += orbitalChroma( o, sat );
       total += sat;
     }
-    rgb = shade(chroma, total);
+    rgb = shade( chroma, total );
   } else {
-    rgb = nearestRGB(nearestDetection(vP, vD, key));
+    rgb = nearestRGB( nearestDetection( vP, vD, key ));
   }
-  outColor = vec4(rgb, 1.0);
+  outColor = vec4( rgb, 1.0 );
 }

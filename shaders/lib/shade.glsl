@@ -34,72 +34,72 @@ uniform vec2  uMomentumRange;
 #endif
 
 // Tone curve: k detections -> amount in [0, 1].
-float toneAmount(int k) {
-  return k > 0 ? min(1.0, pow(float(k) / uKMax, uGamma)) : 0.0;
+float toneAmount( int k ) {
+  return k > 0 ? min( 1.0, pow( float( k ) / uKMax, uGamma )) : 0.0;
 }
 
 // Orbital o's hue as a chroma vector of length amount * its chroma.
-vec2 orbitalChroma(Orbital o, float amount) {
+vec2 orbitalChroma( Orbital o, float amount ) {
   float h = o.orb.z * TWO_PI;
-  return amount * o.kind.z * vec2(cos(h), sin(h));
+  return amount * o.kind.z * vec2( cos( h ), sin( h ));
 }
 
-vec3 hsv2rgb(vec3 c) {
-  vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
-  return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+vec3 hsv2rgb( vec3 c ) {
+  vec3 p = abs( fract( c.xxx + vec3( 1.0, 2.0 / 3.0, 1.0 / 3.0 )) * 6.0 - 3.0 );
+  return c.z * mix( vec3( 1.0 ), clamp( p - 1.0, 0.0, 1.0 ), c.y );
 }
 
 // The summed chroma vectors and amounts of a pixel's orbitals -> RGB.
-vec3 shade(vec2 chroma, float total) {
-  float hue = fract(atan(chroma.y, chroma.x) / TWO_PI + 1.0);
-  float purity = total > 0.0 ? length(chroma) / total : 0.0;
-  float amount = min(total, 1.0);
-  if (uMode == 0) {
+vec3 shade( vec2 chroma, float total ) {
+  float hue = fract( atan( chroma.y, chroma.x ) / TWO_PI + 1.0 );
+  float purity = total > 0.0 ? length( chroma ) / total : 0.0;
+  float amount = min( total, 1.0 );
+  if( uMode == 0 ) {
     // Dark (light on black): detections emit in the orbital hue; overlaps
     // mix toward white.
-    return hsv2rgb(vec3(hue, purity, amount));
+    return hsv2rgb( vec3( hue, purity, amount ));
   }
   // White (ink on paper): the exact dual of the dark image -- the negative
   // of the dark image computed with every hue rotated 180 degrees. Rotating
   // all orbital hues rotates the summed hue vector, so that is just
   // hue + 1/2. A single detection becomes its orbital color as ink, empty
   // space is white, and overlaps mix toward black.
-  return vec3(1.0) - hsv2rgb(vec3(fract(hue + 0.5), purity, amount));
+  return vec3( 1.0 ) - hsv2rgb( vec3( fract( hue + 0.5 ), purity, amount ));
 }
 
 // Color mode "nearest": only the nearest orbital's detections are shown, in
 // its own color (or the detection's palette color), dimmed by depth fog.
-vec3 nearestRGB(Nearest n) {
-  vec2 chroma = vec2(0.0);
+vec3 nearestRGB( Nearest n ) {
+  vec2 chroma = vec2( 0.0 );
   float total = 0.0;
-  if (n.slot >= 0) {
-    Orbital o = uOrbitals[n.slot];
-    total = toneAmount(n.k);
-    chroma = orbitalChroma(o, total);
+  if( n.slot >= 0 ) {
+    Orbital o = uOrbitals[ n.slot ];
+    total = toneAmount( n.k );
+    chroma = orbitalChroma( o, total );
 #ifdef PALETTES
-    if (uPalette != 0) {
+    if( uPalette != 0 ) {
       // Per-detection palettes color the nearest detection itself.
-      vec2 h0 = vec2(cos(TWO_PI * uPaletteHues.x), sin(TWO_PI * uPaletteHues.x));
-      vec2 h1 = vec2(cos(TWO_PI * uPaletteHues.y), sin(TWO_PI * uPaletteHues.y));
-      if (uPalette == 1) {
-        chroma = total * (psiSign(o, n.X) >= 0.0 ? h0 : h1);
+      vec2 h0 = vec2( cos( TWO_PI * uPaletteHues.x ), sin( TWO_PI * uPaletteHues.x ));
+      vec2 h1 = vec2( cos( TWO_PI * uPaletteHues.y ), sin( TWO_PI * uPaletteHues.y ));
+      if( uPalette == 1 ) {
+        chroma = total * ( psiSign( o, n.X ) >= 0.0 ? h0 : h1 );
       } else {
-        float t = (log(localMomentum(o, n.X)) - uMomentumRange.x)
-                / (uMomentumRange.y - uMomentumRange.x);
-        chroma = total * mix(h0, h1, clamp(t, 0.0, 1.0));
+        float t = ( log( localMomentum( o, n.X )) - uMomentumRange.x )
+                / ( uMomentumRange.y - uMomentumRange.x );
+        chroma = total * mix( h0, h1, clamp( t, 0.0, 1.0 ));
       }
     }
 #endif
-    if (uFog > 0.0) {
+    if( uFog > 0.0 ) {
       // Scaling chroma and total together dims the detection, keeping its
       // hue and purity; applied before the theme, so white stays the dual.
       float front = uCut != 0.0 ? 0.0 : uFogRadius;
-      float dist = clamp((front - n.t) / (front + uFogRadius), 0.0, 1.0);
+      float dist = clamp(( front - n.t ) / ( front + uFogRadius ), 0.0, 1.0 );
       float k = FOG_SCALE * uFog * dist;
-      float fog = exp(-k * k);
+      float fog = exp( -k * k );
       chroma *= fog;
       total *= fog;
     }
   }
-  return shade(chroma, total);
+  return shade( chroma, total );
 }

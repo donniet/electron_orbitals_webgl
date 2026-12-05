@@ -13,37 +13,37 @@ import { concat } from './bytes.js';
 const enc = new TextEncoder();
 
 // Element size as an EBML variable-length integer (shortest form).
-function vint(n) {
-  for (let len = 1; len <= 8; len++) {
-    if (n < 2 ** (7 * len) - 1) {
-      const b = new Uint8Array(len);
+function vint( n ) {
+  for( let len = 1; len <= 8; len++ ) {
+    if( n < 2 ** ( 7 * len ) - 1 ) {
+      const b = new Uint8Array( len );
       let x = n;
-      for (let i = len - 1; i >= 0; i--) { b[i] = x % 256; x = Math.floor(x / 256); }
-      b[0] |= 1 << (8 - len);
+      for( let i = len - 1; i >= 0; i-- ) { b[ i ] = x % 256; x = Math.floor( x / 256 ); }
+      b[ 0 ] |= 1 << ( 8 - len );
       return b;
     }
   }
-  throw new Error('EBML size too large');
+  throw new Error( 'EBML size too large' );
 }
 
 // Unsigned integer, big-endian, in `width` bytes (default: shortest).
-function uint(x, width = 0) {
+function uint( x, width = 0 ) {
   const bytes = [];
-  do { bytes.unshift(x % 256); x = Math.floor(x / 256); } while (x > 0);
-  while (bytes.length < width) bytes.unshift(0);
-  return new Uint8Array(bytes);
+  do { bytes.unshift( x % 256 ); x = Math.floor( x / 256 ); } while( x > 0 );
+  while( bytes.length < width ) bytes.unshift( 0 );
+  return new Uint8Array( bytes );
 }
 
-function float64(x) {
-  const b = new Uint8Array(8);
-  new DataView(b.buffer).setFloat64(0, x);
+function float64( x ) {
+  const b = new Uint8Array( 8 );
+  new DataView( b.buffer ).setFloat64( 0, x );
   return b;
 }
 
 // Element ids are written with their length marker included, as in the spec.
-function el(id, ...payload) {
-  const body = concat(payload.map(p => (typeof p === 'string' ? enc.encode(p) : p)));
-  return concat([uint(id), vint(body.length), body]);
+function el( id, ...payload ) {
+  const body = concat( payload.map( p => ( typeof p === 'string' ? enc.encode( p ) : p )));
+  return concat([ uint( id ), vint( body.length ), body ]);
 }
 
 const ID = {
@@ -71,61 +71,61 @@ export const WEBM_CODEC_IDS = { vp8: 'V_VP8', vp09: 'V_VP9', av01: 'V_AV1' };
  * Returns a Uint8Array.
  */
 export function muxWebm({ width, height, fps, codec, description, chunks }) {
-  if (!chunks.length) throw new Error('muxWebm: no frames');
-  const codecId = WEBM_CODEC_IDS[codec.split('.')[0]];
-  if (!codecId) throw new Error(`muxWebm: unsupported codec ${codec}`);
-  const ms = us => Math.round(us / 1000);
-  const durationMs = ms(chunks[chunks.length - 1].pts) + 1000 / fps;
+  if( !chunks.length ) throw new Error( 'muxWebm: no frames' );
+  const codecId = WEBM_CODEC_IDS[ codec.split( '.' )[ 0 ]];
+  if( !codecId ) throw new Error( `muxWebm: unsupported codec ${ codec }` );
+  const ms = us => Math.round( us / 1000 );
+  const durationMs = ms( chunks[ chunks.length - 1 ].pts ) + 1000 / fps;
 
-  const header = el(ID.EBML,
-    el(ID.EBMLVersion, uint(1)), el(ID.EBMLReadVersion, uint(1)),
-    el(ID.EBMLMaxIDLength, uint(4)), el(ID.EBMLMaxSizeLength, uint(8)),
-    el(ID.DocType, 'webm'), el(ID.DocTypeVersion, uint(4)), el(ID.DocTypeReadVersion, uint(2)));
+  const header = el( ID.EBML,
+    el( ID.EBMLVersion, uint( 1 )), el( ID.EBMLReadVersion, uint( 1 )),
+    el( ID.EBMLMaxIDLength, uint( 4 )), el( ID.EBMLMaxSizeLength, uint( 8 )),
+    el( ID.DocType, 'webm' ), el( ID.DocTypeVersion, uint( 4 )), el( ID.DocTypeReadVersion, uint( 2 )));
 
-  const info = el(ID.Info,
-    el(ID.TimestampScale, uint(1000000)), el(ID.Duration, float64(durationMs)),
-    el(ID.MuxingApp, 'electron-orbitals'), el(ID.WritingApp, 'electron-orbitals'));
+  const info = el( ID.Info,
+    el( ID.TimestampScale, uint( 1000000 )), el( ID.Duration, float64( durationMs )),
+    el( ID.MuxingApp, 'electron-orbitals' ), el( ID.WritingApp, 'electron-orbitals' ));
 
   const priv = description
-    ? [el(ID.CodecPrivate, new Uint8Array(description instanceof ArrayBuffer ? description : description.buffer,
-        description.byteOffset || 0, description.byteLength))]
+    ? [ el( ID.CodecPrivate, new Uint8Array( description instanceof ArrayBuffer ? description : description.buffer,
+        description.byteOffset || 0, description.byteLength ))]
     : [];
-  const tracks = el(ID.Tracks, el(ID.TrackEntry,
-    el(ID.TrackNumber, uint(1)), el(ID.TrackUID, uint(1)), el(ID.TrackType, uint(1)),
-    el(ID.FlagLacing, uint(0)), el(ID.DefaultDuration, uint(Math.round(1e9 / fps))),
-    el(ID.CodecID, codecId), ...priv,
-    el(ID.Video, el(ID.PixelWidth, uint(width)), el(ID.PixelHeight, uint(height)))));
+  const tracks = el( ID.Tracks, el( ID.TrackEntry,
+    el( ID.TrackNumber, uint( 1 )), el( ID.TrackUID, uint( 1 )), el( ID.TrackType, uint( 1 )),
+    el( ID.FlagLacing, uint( 0 )), el( ID.DefaultDuration, uint( Math.round( 1e9 / fps ))),
+    el( ID.CodecID, codecId ), ...priv,
+    el( ID.Video, el( ID.PixelWidth, uint( width )), el( ID.PixelHeight, uint( height )))));
 
   // Clusters: a new one at every keyframe (and before the 16-bit relative
   // block timestamp would overflow).
   const clusters = [];
   let cur = null;
-  for (const c of chunks) {
-    const t = ms(c.pts);
-    if (!cur || c.key || t - cur.t > 30000) { cur = { t, key: c.key, blocks: [] }; clusters.push(cur); }
+  for( const c of chunks ) {
+    const t = ms( c.pts );
+    if( !cur || c.key || t - cur.t > 30000 ) { cur = { t, key: c.key, blocks: []}; clusters.push( cur ); }
     const rel = t - cur.t;
-    cur.blocks.push(el(ID.SimpleBlock, vint(1), new Uint8Array([(rel >> 8) & 0xff, rel & 0xff, c.key ? 0x80 : 0]), c.data));
+    cur.blocks.push( el( ID.SimpleBlock, vint( 1 ), new Uint8Array([( rel >> 8 ) & 0xff, rel & 0xff, c.key ? 0x80 : 0 ]), c.data ));
   }
-  const clusterBytes = clusters.map(cl => el(ID.Cluster, el(ID.Timestamp, uint(cl.t)), ...cl.blocks));
+  const clusterBytes = clusters.map( cl => el( ID.Cluster, el( ID.Timestamp, uint( cl.t )), ...cl.blocks ));
 
   // Positions are relative to the start of the Segment's payload. The
   // SeekHead uses fixed 8-byte positions so its size is known up front.
-  const seekHeadWith = (pInfo, pTracks, pCues) => el(ID.SeekHead,
-    ...[[ID.Info, pInfo], [ID.Tracks, pTracks], [ID.Cues, pCues]].map(([id, pos]) =>
-      el(ID.Seek, el(ID.SeekID, uint(id)), el(ID.SeekPosition, uint(pos, 8)))));
-  const seekSize = seekHeadWith(0, 0, 0).length;
+  const seekHeadWith = ( pInfo, pTracks, pCues ) => el( ID.SeekHead,
+    ...[[ ID.Info, pInfo ], [ ID.Tracks, pTracks ], [ ID.Cues, pCues ]].map(([ id, pos ]) =>
+      el( ID.Seek, el( ID.SeekID, uint( id )), el( ID.SeekPosition, uint( pos, 8 )))));
+  const seekSize = seekHeadWith( 0, 0, 0 ).length;
   const pInfo = seekSize, pTracks = pInfo + info.length;
   let pos = pTracks + tracks.length;
   const cuePoints = [];
-  clusters.forEach((cl, i) => {
-    if (cl.key) {
-      cuePoints.push(el(ID.CuePoint, el(ID.CueTime, uint(cl.t)),
-        el(ID.CueTrackPositions, el(ID.CueTrack, uint(1)), el(ID.CueClusterPosition, uint(pos)))));
+  clusters.forEach(( cl, i ) => {
+    if( cl.key ) {
+      cuePoints.push( el( ID.CuePoint, el( ID.CueTime, uint( cl.t )),
+        el( ID.CueTrackPositions, el( ID.CueTrack, uint( 1 )), el( ID.CueClusterPosition, uint( pos )))));
     }
-    pos += clusterBytes[i].length;
+    pos += clusterBytes[ i ].length;
   });
-  const cues = el(ID.Cues, ...cuePoints);
-  const segmentBody = [seekHeadWith(pInfo, pTracks, pos), info, tracks, ...clusterBytes, cues];
-  const segmentSize = segmentBody.reduce((s, p) => s + p.length, 0);
-  return concat([header, uint(ID.Segment), vint(segmentSize), ...segmentBody]);
+  const cues = el( ID.Cues, ...cuePoints );
+  const segmentBody = [ seekHeadWith( pInfo, pTracks, pos ), info, tracks, ...clusterBytes, cues ];
+  const segmentSize = segmentBody.reduce(( s, p ) => s + p.length, 0 );
+  return concat([ header, uint( ID.Segment ), vint( segmentSize ), ...segmentBody ]);
 }

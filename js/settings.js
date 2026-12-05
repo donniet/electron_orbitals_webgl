@@ -25,50 +25,50 @@ export const DEFAULTS = {
   fogOn: false, fogStrength: 0.6, resMode: 'auto',
 };
 
-const RADIAL_MODES = ['shell', 'subshell', 'compare'];
+const RADIAL_MODES = [ 'shell', 'subshell', 'compare' ];
 
 /**
  * The settings in `params` (URLSearchParams): { element, second, orientation,
  * zoom, visible, overlay, details, radialMode, ...DEFAULTS' keys }. Missing or
  * invalid values give the defaults; A defaults to carbon.
  */
-export function readSettings(params) {
-  const positive = (name, dflt) => {
-    const v = parseFloat(params.get(name));
-    return Number.isFinite(v) && v > 0 ? v : dflt;
+export function readSettings( params ) {
+  const positive = ( name, dflt ) => {
+    const v = parseFloat( params.get( name ));
+    return Number.isFinite( v ) && v > 0 ? v : dflt;
   };
   const atom = name => {
-    const z = parseInt(params.get(name), 10);
-    const el = Number.isFinite(z) && z >= 1 && z <= ELEMENTS.length ? elementByZ(z) : null;
+    const z = parseInt( params.get( name ), 10 );
+    const el = Number.isFinite( z ) && z >= 1 && z <= ELEMENTS.length ? elementByZ( z ) : null;
     return el && el.supported ? el : null;
   };
-  const element = atom('z') || elementByZ(6);
-  const second = atom('z2');
-  const q = (params.get('q') || '').split(',').map(Number);
-  const fog = parseFloat(params.get('fog'));
-  const hidden = new Set((params.get('hide') || '').split(',').filter(Boolean).map(Number));
+  const element = atom( 'z' ) || elementByZ( 6 );
+  const second = atom( 'z2' );
+  const q = ( params.get( 'q' ) || '' ).split( ',' ).map( Number );
+  const fog = parseFloat( params.get( 'fog' ));
+  const hidden = new Set(( params.get( 'hide' ) || '' ).split( ',' ).filter( Boolean ).map( Number ));
   return {
     element,
     second: second && second !== element ? second : null,
-    orientation: q.length === 4 && q.every(Number.isFinite) && Math.hypot(...q) > 0
-      ? qNormalize(q) : defaultOrientation(),
-    zoom: positive('zoom', 1),
-    density: positive('density', DEFAULTS.density),
-    kMax: positive('kmax', DEFAULTS.kMax),
-    gamma: positive('gamma', DEFAULTS.gamma),
-    equalize: params.get('equalize') === '1',
-    fixedScale: params.get('scale') === 'fixed',
-    cut: params.get('cut') === '1',                 // cut-away: only the cloud behind the nucleus
-    color: params.get('color') === 'blend' ? 'blend' : 'nearest',
-    streaks: streakParam(params.get('streaks')),    // momentum streaks: false | 'local' | 'global'
-    scheme: schemeParam(params.get('scheme')),      // color scheme: what hue encodes
+    orientation: q.length === 4 && q.every( Number.isFinite ) && Math.hypot( ...q ) > 0
+      ? qNormalize( q ) : defaultOrientation(),
+    zoom: positive( 'zoom', 1 ),
+    density: positive( 'density', DEFAULTS.density ),
+    kMax: positive( 'kmax', DEFAULTS.kMax ),
+    gamma: positive( 'gamma', DEFAULTS.gamma ),
+    equalize: params.get( 'equalize' ) === '1',
+    fixedScale: params.get( 'scale' ) === 'fixed',
+    cut: params.get( 'cut' ) === '1',                 // cut-away: only the cloud behind the nucleus
+    color: params.get( 'color' ) === 'blend' ? 'blend' : 'nearest',
+    streaks: streakParam( params.get( 'streaks' )),    // momentum streaks: false | 'local' | 'global'
+    scheme: schemeParam( params.get( 'scheme' )),      // color scheme: what hue encodes
     fogOn: fog > 0,                                 // depth fog (nearest color)
-    fogStrength: fog > 0 ? Math.min(1, fog) : DEFAULTS.fogStrength,
-    resMode: ['full', 'half'].includes(params.get('res')) ? params.get('res') : DEFAULTS.resMode,
-    overlay: params.get('overlay') !== '0',         // labels on the view (the eye)
-    details: params.get('overlay') === 'details',   // ...with the details
-    radialMode: RADIAL_MODES.includes(params.get('radial')) ? params.get('radial') : 'auto',
-    visible: ORBITALS.map((o, i) => !hidden.has(i)),
+    fogStrength: fog > 0 ? Math.min( 1, fog ) : DEFAULTS.fogStrength,
+    resMode: [ 'full', 'half' ].includes( params.get( 'res' )) ? params.get( 'res' ) : DEFAULTS.resMode,
+    overlay: params.get( 'overlay' ) !== '0',         // labels on the view (the eye)
+    details: params.get( 'overlay' ) === 'details',   // ...with the details
+    radialMode: RADIAL_MODES.includes( params.get( 'radial' )) ? params.get( 'radial' ) : 'auto',
+    visible: ORBITALS.map(( o, i ) => !hidden.has( i )),
   };
 }
 
@@ -78,27 +78,27 @@ export function readSettings(params) {
  * is always white there; the seed is not passed (the page draws a fresh
  * sample, re-rollable; ?seed= fixes it).
  */
-export function settingsParams(s) {
+export function settingsParams( s ) {
   const p = new URLSearchParams({ z: s.element.z });
-  if (s.second) p.set('z2', s.second.z);
-  p.set('q', s.orientation.map(c => +c.toFixed(6)).join(','));
-  if (s.zoom !== 1) p.set('zoom', +s.zoom.toFixed(4));
-  p.set('density', +s.density.toFixed(4));
-  p.set('kmax', s.kMax);
-  p.set('gamma', s.gamma);
-  if (s.equalize) p.set('equalize', '1');
-  if (s.fixedScale) p.set('scale', 'fixed');
-  if (s.cut) p.set('cut', '1');
-  if (s.color !== 'nearest') p.set('color', s.color);
-  if (s.scheme !== 'shape') p.set('scheme', s.scheme);
-  if (s.streaks) p.set('streaks', s.streaks);
-  if (s.fogOn) p.set('fog', s.fogStrength);
-  if (!s.overlay) p.set('overlay', '0');
-  if (s.radialMode !== 'auto') p.set('radial', s.radialMode);
-  const hidden = s.visible.flatMap((v, i) => (v ? [] : [i]));
-  if (hidden.length) p.set('hide', hidden.join(','));
+  if( s.second ) p.set( 'z2', s.second.z );
+  p.set( 'q', s.orientation.map( c => +c.toFixed( 6 )).join( ',' ));
+  if( s.zoom !== 1 ) p.set( 'zoom', +s.zoom.toFixed( 4 ));
+  p.set( 'density', +s.density.toFixed( 4 ));
+  p.set( 'kmax', s.kMax );
+  p.set( 'gamma', s.gamma );
+  if( s.equalize ) p.set( 'equalize', '1' );
+  if( s.fixedScale ) p.set( 'scale', 'fixed' );
+  if( s.cut ) p.set( 'cut', '1' );
+  if( s.color !== 'nearest' ) p.set( 'color', s.color );
+  if( s.scheme !== 'shape' ) p.set( 'scheme', s.scheme );
+  if( s.streaks ) p.set( 'streaks', s.streaks );
+  if( s.fogOn ) p.set( 'fog', s.fogStrength );
+  if( !s.overlay ) p.set( 'overlay', '0' );
+  if( s.radialMode !== 'auto' ) p.set( 'radial', s.radialMode );
+  const hidden = s.visible.flatMap(( v, i ) => ( v ? [] : [ i ]));
+  if( hidden.length ) p.set( 'hide', hidden.join( ',' ));
   return p.toString();
 }
 
 /** Exposure (mean detections per pixel) as written in the UI and captions. */
-export const exposureText = d => d.toFixed(d < 0.1 ? 3 : 2);
+export const exposureText = d => d.toFixed( d < 0.1 ? 3 : 2 );

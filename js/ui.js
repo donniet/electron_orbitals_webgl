@@ -19,22 +19,22 @@ import { bindCommands, syncCommands } from './commands.js';
 
 
 
-export function buildUI(app) {
+export function buildUI( app ) {
   // ---------------------------------------------------- periodic table
   // Two layouts (tablePlace): standard, 18 columns, with the f-block (La-Lu,
   // Ac-Lr) in two rows below, behind "57–71" and "89–103" markers in group 3;
   // and wide, 32 columns, with the f-block in its periods, used while it fits
   // (fitTable). Every cell records its place in both, so the strip can
   // collapse to the current element's row in either.
-  const pt = $('#ptable');
-  for (const el of ELEMENTS) {
+  const pt = $( '#ptable' );
+  for( const el of ELEMENTS ) {
     const fBlock = el.group == null;
-    const { row, col } = tablePlace(el);
-    const wide = tablePlace(el, true);
-    const cell = h('button', {
-      class: `pt-cell ${categoryClass(el.category)}` + (el.supported ? '' : ' unsupported') +
-        (fBlock ? ' f-row' : ''),
-      title: el.supported ? el.name : `${el.name} — not available: ${el.unsupportedReason}`,
+    const { row, col } = tablePlace( el );
+    const wide = tablePlace( el, true );
+    const cell = h( 'button', {
+      class: `pt-cell ${ categoryClass( el.category )}` + ( el.supported ? '' : ' unsupported' ) +
+        ( fBlock ? ' f-row' : '' ),
+      title: el.supported ? el.name : `${ el.name } — not available: ${ el.unsupportedReason }`,
       'data-z': el.z, 'data-row': row, 'data-col': col, 'data-wide-row': wide.row, 'data-wide-col': wide.col,
       // A collapsed table shows the neighbouring rows as thin "peek" slivers;
       // clicking one expands the table rather than picking a tiny target.
@@ -42,127 +42,127 @@ export function buildUI(app) {
       // second atom side by side; a plain click goes back to a single atom.
       onclick: e => {
         const c = e.currentTarget;
-        if (c.dataset.longpressed) { delete c.dataset.longpressed; return; }   // handled on press
-        if (c.classList.contains('peek')) app.setTableCollapsed(false);
-        else if (e.shiftKey || app.pickingSecond) app.toggleSecond(el.z);
-        else { app.clearSecond(); app.setElement(el.z); }
+        if( c.dataset.longpressed ) { delete c.dataset.longpressed; return; }   // handled on press
+        if( c.classList.contains( 'peek' )) app.setTableCollapsed( false );
+        else if( e.shiftKey || app.pickingSecond ) app.toggleSecond( el.z );
+        else { app.clearSecond(); app.setElement( el.z ); }
       },
     },
-    h('span', { class: 'pt-z' }, String(el.z)),
-    h('span', { class: 'pt-sym' }, el.symbol));
+    h( 'span', { class: 'pt-z' }, String( el.z )),
+    h( 'span', { class: 'pt-sym' }, el.symbol ));
     cell.dataset.title = cell.title;
-    onLongPress(cell, () => { if (!cell.classList.contains('peek')) app.toggleSecond(el.z); });
-    pt.append(cell);
+    onLongPress( cell, () => { if( !cell.classList.contains( 'peek' )) app.toggleSecond( el.z ); });
+    pt.append( cell );
   }
-  for (const [period, cat, label, title] of [
-    [6, 'cat-lanthanide', '57–71', 'Lanthanides (57–71), shown below the table'],
-    [7, 'cat-actinide', '89–103', 'Actinides (89–103), shown below the table'],
+  for( const [ period, cat, label, title ] of [
+    [ 6, 'cat-lanthanide', '57–71', 'Lanthanides (57–71), shown below the table' ],
+    [ 7, 'cat-actinide', '89–103', 'Actinides (89–103), shown below the table' ],
   ]) {
-    if (!ELEMENTS.some(el => el.group == null && el.period === period)) continue;
-    pt.append(h('div', { class: `pt-cell pt-marker ${cat}`, 'data-row': period, 'data-col': 3, title },
-      h('span', { class: 'pt-sym' }, label)));
+    if( !ELEMENTS.some( el => el.group == null && el.period === period )) continue;
+    pt.append( h( 'div', { class: `pt-cell pt-marker ${ cat }`, 'data-row': period, 'data-col': 3, title },
+      h( 'span', { class: 'pt-sym' }, label )));
   }
-  $('#ptable-toggle').addEventListener('click', () => app.setTableCollapsed(!app.tableCollapsed));
+  $( '#ptable-toggle' ).addEventListener( 'click', () => app.setTableCollapsed( !app.tableCollapsed ));
   // The table's width doesn't depend on its layout (it takes the dock's
   // free width), so switching can't feed back into the measurement.
-  new ResizeObserver(() => fitTable(app)).observe(pt);
-  pt.append(h('div', { id: 'pick-hint', class: 'pick-hint', hidden: '' }, 'Tap an element to compare'));
+  new ResizeObserver(() => fitTable( app )).observe( pt );
+  pt.append( h( 'div', { id: 'pick-hint', class: 'pick-hint', hidden: '' }, 'Tap an element to compare' ));
 
-  buildValueControls(app);
-  buildOrbitalControls(app);
-  buildPaletteControl(app);
-  buildAtomNav(app);
+  buildValueControls( app );
+  buildOrbitalControls( app );
+  buildPaletteControl( app );
+  buildAtomNav( app );
   buildInfo();
-  buildDetails(app);
-  bindCommands(app);
+  buildDetails( app );
+  bindCommands( app );
 }
 
 // ------------------------------------------------------------ syncing
 // The controls on the view (#vbar) and in the tools dock (#vtools; see
 // STYLE.md) show the state: syncControls() after a setting changes.
 
-export function syncControls(state) {
-  document.body.classList.toggle('mode-white', state.mode === 'white');
-  syncCommands(state);
-  syncValueControls(state);
-  syncPaletteControl(state);
+export function syncControls( state ) {
+  document.body.classList.toggle( 'mode-white', state.mode === 'white' );
+  syncCommands( state );
+  syncValueControls( state );
+  syncPaletteControl( state );
 }
 
 // The wide layout is used when its 32 columns fit at WIDE_MIN of the
 // standard layout's cell size (--pt-cell, which the compact strips shrink).
 const WIDE_MIN = 0.8;
 
-function fitTable(app) {
-  const pt = $('#ptable');
-  if (pt.hidden) return;                            // the render bar has its place: keep the layout
-  const cs = getComputedStyle(pt);
-  const width = pt.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const cell = parseFloat(cs.getPropertyValue('--pt-cell'));
-  const gap = parseFloat(cs.columnGap) || 0;
+function fitTable( app ) {
+  const pt = $( '#ptable' );
+  if( pt.hidden ) return;                            // the render bar has its place: keep the layout
+  const cs = getComputedStyle( pt );
+  const width = pt.clientWidth - parseFloat( cs.paddingLeft ) - parseFloat( cs.paddingRight );
+  const cell = parseFloat( cs.getPropertyValue( '--pt-cell' ));
+  const gap = parseFloat( cs.columnGap ) || 0;
   const n = TABLE_COLUMNS.wide;
-  const wide = width >= n * WIDE_MIN * cell + (n - 1) * gap;
-  if (wide === !!app.tableWide) return;
+  const wide = width >= n * WIDE_MIN * cell + ( n - 1 ) * gap;
+  if( wide === !!app.tableWide ) return;
   app.tableWide = wide;
-  updateTable(app);                                 // the view's own observer sees the new height
+  updateTable( app );                                 // the view's own observer sees the new height
 }
 
-export function updateTable(app) {
-  const atoms = atomsOf(app.state);
-  const [A, B] = atoms;
+export function updateTable( app ) {
+  const atoms = atomsOf( app.state );
+  const [ A, B ] = atoms;
   const wide = !!app.tableWide;
-  const all = [...document.querySelectorAll('#ptable .pt-cell')];
+  const all = [ ...document.querySelectorAll( '#ptable .pt-cell' )];
   // The wide layout has no f-block markers.
-  for (const m of all) if (m.classList.contains('pt-marker')) m.hidden = wide;
-  const cells = wide ? all.filter(c => !c.classList.contains('pt-marker')) : all;
-  const rowOf = c => +(wide ? c.dataset.wideRow : c.dataset.row);
+  for( const m of all ) if( m.classList.contains( 'pt-marker' )) m.hidden = wide;
+  const cells = wide ? all.filter( c => !c.classList.contains( 'pt-marker' )) : all;
+  const rowOf = c => +( wide ? c.dataset.wideRow : c.dataset.row );
   // Collapsed: the rows of the selected atoms in full, plus thin "peek"
   // slivers of their neighbouring rows (in table order: periods, then the
   // f-block rows), hinting that there is a whole table to expand.
   const layout = app.tableCollapsed
-    ? new Map(collapsedRows(cells.map(rowOf), atoms.map(el => tableRow(el, wide))).map(r => [r.row, r]))
+    ? new Map( collapsedRows( cells.map( rowOf ), atoms.map( el => tableRow( el, wide ))).map( r => [ r.row, r ]))
     : null;
-  for (const c of cells) {
+  for( const c of cells ) {
     const z = +c.dataset.z;
-    c.classList.toggle('active', z === A.z);
-    c.classList.toggle('second', !!B && z === B.z);
-    if (B && (z === A.z || z === B.z)) c.dataset.badge = z === A.z ? 'A' : 'B';
+    c.classList.toggle( 'active', z === A.z );
+    c.classList.toggle( 'second', !!B && z === B.z );
+    if( B && ( z === A.z || z === B.z )) c.dataset.badge = z === A.z ? 'A' : 'B';
     else delete c.dataset.badge;
-    const row = rowOf(c);
-    const info = layout?.get(row);
+    const row = rowOf( c );
+    const info = layout?.get( row );
     const peek = !!info?.peek;
-    c.classList.toggle('peek', peek);
+    c.classList.toggle( 'peek', peek );
     c.hidden = !!layout && !info;
-    if (c.tagName === 'BUTTON') c.tabIndex = peek ? -1 : 0;
-    if (peek) c.title = 'Show the whole periodic table';
-    else if (c.dataset.title) c.title = c.dataset.title;
+    if( c.tagName === 'BUTTON' ) c.tabIndex = peek ? -1 : 0;
+    if( peek ) c.title = 'Show the whole periodic table';
+    else if( c.dataset.title ) c.title = c.dataset.title;
     c.style.gridColumn = wide ? c.dataset.wideCol : c.dataset.col;
-    c.style.gridRow = layout ? (info ? info.gridRow : 1) : row;
+    c.style.gridRow = layout ? ( info ? info.gridRow : 1 ) : row;
   }
-  const t = $('#ptable-toggle');
+  const t = $( '#ptable-toggle' );
   t.textContent = app.tableCollapsed ? '▾' : '▴';     // the table sits above the view: it opens downward
   t.title = app.tableCollapsed ? 'Show the whole periodic table' : 'Collapse to the current row';
-  t.setAttribute('aria-expanded', String(!app.tableCollapsed));
-  $('#ptable').classList.toggle('collapsed', app.tableCollapsed);
-  $('#ptable').classList.toggle('wide', wide);
-  $('#ptable').classList.toggle('picking', !!app.pickingSecond);
-  $('#pick-hint').hidden = !app.pickingSecond;
+  t.setAttribute( 'aria-expanded', String( !app.tableCollapsed ));
+  $( '#ptable' ).classList.toggle( 'collapsed', app.tableCollapsed );
+  $( '#ptable' ).classList.toggle( 'wide', wide );
+  $( '#ptable' ).classList.toggle( 'picking', !!app.pickingSecond );
+  $( '#pick-hint' ).hidden = !app.pickingSecond;
 }
 
-export function updateElement(app) {
+export function updateElement( app ) {
   const { state } = app;
-  const atoms = atomsOf(state);
-  updateTable(app);
-  syncInfo(modelNotes(atoms));
-  syncOrbitalControls(app);
-  syncAtomNav(app);
+  const atoms = atomsOf( state );
+  updateTable( app );
+  syncInfo( modelNotes( atoms ));
+  syncOrbitalControls( app );
+  syncAtomNav( app );
 }
 
 // Frame rate and render resolution: the eye's details (js/details.js).
-export function updatePerf(fps, renderK = 1, paused = false) {
-  const res = renderK > 1 ? `1/${renderK} resolution` : 'full resolution';
-  const perf = (paused ? 'paused' : `${fps.toFixed(0)} fps`) + ` · ${res}`;
-  syncPerf(perf);
+export function updatePerf( fps, renderK = 1, paused = false ) {
+  const res = renderK > 1 ? `1/${ renderK } resolution` : 'full resolution';
+  const perf = ( paused ? 'paused' : `${ fps.toFixed( 0 )} fps` ) + ` · ${ res }`;
+  syncPerf( perf );
   // The resolution icon shows what is drawn (Auto may have dropped to half).
-  const v = $('#v-res'), k = String(renderK > 1 ? 2 : 1);
-  if (v.dataset.k !== k) v.dataset.k = k;
+  const v = $( '#v-res' ), k = String( renderK > 1 ? 2 : 1 );
+  if( v.dataset.k !== k ) v.dataset.k = k;
 }

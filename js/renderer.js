@@ -17,8 +17,8 @@ export const STREAK_LEN = 2;
 export const STREAK_MODES = { global: 0, local: 1 };
 
 // URL value -> state.streaks: local | global (also 1) | anything else off.
-export function streakParam(v) {
-  if (v === '1' || v === 'global') return 'global';
+export function streakParam( v ) {
+  if( v === '1' || v === 'global' ) return 'global';
   return v === 'local' ? v : false;
 }
 
@@ -30,17 +30,17 @@ const PALETTES = { phase: 1, momentum: 2 };
 // (<q^2> = 1), so the range runs from half the slowest occupied orbital's
 // kappa to twice the fastest's (the 1s), the middle (neutral) at their
 // geometric mean.
-export function momentumRange(elements) {
+export function momentumRange( elements ) {
   let lo = Infinity, hi = 0;
-  for (const el of elements) {
-    ORBITALS.forEach((o, i) => {
-      if (!(el.occupancy[i] > 0)) return;
-      const kappa = el.zeff[i] / o.n;
-      lo = Math.min(lo, kappa);
-      hi = Math.max(hi, kappa);
+  for( const el of elements ) {
+    ORBITALS.forEach(( o, i ) => {
+      if( !( el.occupancy[ i ] > 0 )) return;
+      const kappa = el.zeff[ i ] / o.n;
+      lo = Math.min( lo, kappa );
+      hi = Math.max( hi, kappa );
     });
   }
-  return [Math.log(lo / 2), Math.log(hi * 2)];
+  return [ Math.log( lo / 2 ), Math.log( hi * 2 )];
 }
 
 // ------------------------------------------------------------ peaks
@@ -51,60 +51,60 @@ export function momentumRange(elements) {
 //  d, f: numerical search over directions and image-plane points.
 const PEAK_CACHE = new WeakMap();
 
-function searchPeak(tables, orbital) {
+function searchPeak( tables, orbital ) {
   let best = 0;
   const nDir = 120, nR = 48, nPhi = 24, uHi = 12;
-  for (let k = 0; k < nDir; k++) {
+  for( let k = 0; k < nDir; k++ ) {
     // Fibonacci hemisphere (column density is symmetric under d -> -d)
-    const z = 1 - (k + 0.5) / nDir;
-    const r = Math.sqrt(1 - z * z), phi = k * 2.399963229728653;
-    const d = [r * Math.cos(phi), r * Math.sin(phi), z];
-    const a = Math.abs(d[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-    let e1 = [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]];
-    const n1 = Math.hypot(...e1);
-    e1 = e1.map(c => c / n1);
-    const e2 = [d[1] * e1[2] - d[2] * e1[1], d[2] * e1[0] - d[0] * e1[2], d[0] * e1[1] - d[1] * e1[0]];
-    for (let i = 0; i < nR; i++) {
-      const u = (i / (nR - 1)) * uHi;
-      for (let j = 0; j < nPhi; j++) {
-        const t = (2 * Math.PI * j) / nPhi;
-        const P = [0, 1, 2].map(c => u * (Math.cos(t) * e1[c] + Math.sin(t) * e2[c]));
-        best = Math.max(best, columnRef(tables, orbital, P, d));
+    const z = 1 - ( k + 0.5 ) / nDir;
+    const r = Math.sqrt( 1 - z * z ), phi = k * 2.399963229728653;
+    const d = [ r * Math.cos( phi ), r * Math.sin( phi ), z ];
+    const a = Math.abs( d[ 0 ]) < 0.9 ? [ 1, 0, 0 ] : [ 0, 1, 0 ];
+    let e1 = [ a[ 1 ] * d[ 2 ] - a[ 2 ] * d[ 1 ], a[ 2 ] * d[ 0 ] - a[ 0 ] * d[ 2 ], a[ 0 ] * d[ 1 ] - a[ 1 ] * d[ 0 ]];
+    const n1 = Math.hypot( ...e1 );
+    e1 = e1.map( c => c / n1 );
+    const e2 = [ d[ 1 ] * e1[ 2 ] - d[ 2 ] * e1[ 1 ], d[ 2 ] * e1[ 0 ] - d[ 0 ] * e1[ 2 ], d[ 0 ] * e1[ 1 ] - d[ 1 ] * e1[ 0 ]];
+    for( let i = 0; i < nR; i++ ) {
+      const u = ( i / ( nR - 1 )) * uHi;
+      for( let j = 0; j < nPhi; j++ ) {
+        const t = ( 2 * Math.PI * j ) / nPhi;
+        const P = [ 0, 1, 2 ].map( c => u * ( Math.cos( t ) * e1[ c ] + Math.sin( t ) * e2[ c ]));
+        best = Math.max( best, columnRef( tables, orbital, P, d ));
       }
     }
   }
   return best;
 }
 
-function computePeak(tables, o) {
-  const du = tables.uMax / (tables.N - 1);
-  if (o.l >= 2) return searchPeak(tables, o);
+function computePeak( tables, o ) {
+  const du = tables.uMax / ( tables.N - 1 );
+  if( o.l >= 2 ) return searchPeak( tables, o );
   {
     let best = 0;
-    for (let i = 0; i < tables.N; i++) {
+    for( let i = 0; i < tables.N; i++ ) {
       const u = i * du;
-      const I0 = momentLookup(tables, o.row, 0, u);
-      if (o.l === 0) best = Math.max(best, I0 / (4 * Math.PI));
-      else best = Math.max(best, u * u * I0, momentLookup(tables, o.row, 2, u));
+      const I0 = momentLookup( tables, o.row, 0, u );
+      if( o.l === 0 ) best = Math.max( best, I0 / ( 4 * Math.PI ));
+      else best = Math.max( best, u * u * I0, momentLookup( tables, o.row, 2, u ));
     }
-    return o.l === 1 ? best * (3 / (4 * Math.PI)) : best;
+    return o.l === 1 ? best * ( 3 / ( 4 * Math.PI )) : best;
   }
 }
 
 // Reference-unit peak of orbital shape i, computed lazily (the d search
 // takes a moment, so atoms without d electrons never pay for it).
-export function shapePeak(tables, i) {
-  if (!PEAK_CACHE.has(tables)) PEAK_CACHE.set(tables, new Array(ORBITALS.length).fill(null));
-  const peaks = PEAK_CACHE.get(tables);
-  if (peaks[i] === null) peaks[i] = computePeak(tables, ORBITALS[i]);
-  return peaks[i];
+export function shapePeak( tables, i ) {
+  if( !PEAK_CACHE.has( tables )) PEAK_CACHE.set( tables, new Array( ORBITALS.length ).fill( null ));
+  const peaks = PEAK_CACHE.get( tables );
+  if( peaks[ i ] === null ) peaks[ i ] = computePeak( tables, ORBITALS[ i ]);
+  return peaks[ i ];
 }
 
 // Peak column density (electrons / Bohr^2) of orbital i of `element`.
-export function orbitalPeak(tables, element, i) {
-  if (!element.occupancy[i]) return 0;
-  const k = element.zeff[i] / ORBITALS[i].n;
-  return element.occupancy[i] * k * k * shapePeak(tables, i);
+export function orbitalPeak( tables, element, i ) {
+  if( !element.occupancy[ i ]) return 0;
+  const k = element.zeff[ i ] / ORBITALS[ i ].n;
+  return element.occupancy[ i ] * k * k * shapePeak( tables, i );
 }
 
 // In equalized mode the exposure value `density` maps to this peak count.
@@ -113,11 +113,11 @@ export const EQUALIZE_PEAK_PER_DENSITY = 20;
 // Per-orbital gain: lambda_i = occ * col_i * gain_i.
 //  - physical: one shared gain; sum over pixels of lambda ~= density * pixels
 //  - equalized: each orbital's peak lambda = density * EQUALIZE_PEAK_PER_DENSITY
-export function orbitalGains(tables, element, density, viewArea, equalize) {
-  return ORBITALS.map((o, i) => {
-    if (!equalize) return (density * viewArea) / element.z;
-    const peak = orbitalPeak(tables, element, i);
-    return peak > 0 ? (density * EQUALIZE_PEAK_PER_DENSITY) / peak : 0;
+export function orbitalGains( tables, element, density, viewArea, equalize ) {
+  return ORBITALS.map(( o, i ) => {
+    if( !equalize ) return ( density * viewArea ) / element.z;
+    const peak = orbitalPeak( tables, element, i );
+    return peak > 0 ? ( density * EQUALIZE_PEAK_PER_DENSITY ) / peak : 0;
   });
 }
 
@@ -130,17 +130,17 @@ export function orbitalGains(tables, element, density, viewArea, equalize) {
 export const VIEW_FILL = 0.9;
 
 // Rahm atomic radius in Bohr.
-export function viewRadius(element) {
+export function viewRadius( element ) {
   return element.atomicRadius / BOHR_PM;
 }
 
 // Largest atomic radius over all supported elements. Fixed-scale mode uses
 // it for every element so that sizes can be compared directly.
-export const MAX_VIEW_RADIUS = Math.max(...ELEMENTS.filter(el => el.supported).map(viewRadius));
+export const MAX_VIEW_RADIUS = Math.max( ...ELEMENTS.filter( el => el.supported ).map( viewRadius ));
 
 // Target half-extent (Bohr, shorter screen half-dimension) before zoom.
-export function baseHalf(element, fixedScale = false) {
-  return (fixedScale ? MAX_VIEW_RADIUS : viewRadius(element)) / VIEW_FILL;
+export function baseHalf( element, fixedScale = false ) {
+  return ( fixedScale ? MAX_VIEW_RADIUS : viewRadius( element )) / VIEW_FILL;
 }
 
 // View geometry (Bohr) for a canvas of the given pixel size. `baseOverride`
@@ -148,17 +148,17 @@ export function baseHalf(element, fixedScale = false) {
 // between two panes); `bohrPerPixel`, if given, fixes the scale outright
 // (video recording: the output frame is a centre crop of the view at a
 // different resolution). `radius` is always the element's own atomic radius.
-export function viewGeometry(element, width, height, zoom = 1, fixedScale = false, baseOverride = null,
-                             bohrPerPixel = null) {
+export function viewGeometry( element, width, height, zoom = 1, fixedScale = false, baseOverride = null,
+                              bohrPerPixel = null ) {
   let halfExtent;
-  if (bohrPerPixel) {
-    halfExtent = [(width / 2) * bohrPerPixel, (height / 2) * bohrPerPixel];
+  if( bohrPerPixel ) {
+    halfExtent = [( width / 2 ) * bohrPerPixel, ( height / 2 ) * bohrPerPixel ];
   } else {
-    const half = (baseOverride ?? baseHalf(element, fixedScale)) / zoom;  // shorter half-dimension
+    const half = ( baseOverride ?? baseHalf( element, fixedScale )) / zoom;  // shorter half-dimension
     const aspect = width / height;
-    halfExtent = aspect >= 1 ? [half * aspect, half] : [half, half / aspect];
+    halfExtent = aspect >= 1 ? [ half * aspect, half ] : [ half, half / aspect ];
   }
-  return { radius: viewRadius(element), halfExtent, bohrPerPixel: (2 * halfExtent[1]) / height };
+  return { radius: viewRadius( element ), halfExtent, bohrPerPixel: ( 2 * halfExtent[ 1 ]) / height };
 }
 
 // Split a W x H canvas (device px) into n panes for side-by-side atoms:
@@ -166,13 +166,13 @@ export function viewGeometry(element, width, height, zoom = 1, fixedScale = fals
 // the GL origin (bottom-left) and every split falls on a multiple of the
 // render scale k, so each pane maps exactly onto k x k blocks. Pane 0 is
 // the primary atom (left / top).
-export function splitViews(W, H, k = 1, n = 1) {
-  if (n < 2) return [{ x: 0, y: 0, w: W, h: H }];
-  if (W >= H) {
-    const wl = Math.max(k, Math.floor(W / (2 * k)) * k);
+export function splitViews( W, H, k = 1, n = 1 ) {
+  if( n < 2 ) return [{ x: 0, y: 0, w: W, h: H }];
+  if( W >= H ) {
+    const wl = Math.max( k, Math.floor( W / ( 2 * k )) * k );
     return [{ x: 0, y: 0, w: wl, h: H }, { x: wl, y: 0, w: W - wl, h: H }];
   }
-  const hb = Math.max(k, Math.floor(H / (2 * k)) * k);       // bottom pane height
+  const hb = Math.max( k, Math.floor( H / ( 2 * k )) * k );       // bottom pane height
   return [{ x: 0, y: hb, w: W, h: H - hb }, { x: 0, y: 0, w: W, h: hb }];
 }
 
@@ -188,21 +188,21 @@ export function splitViews(W, H, k = 1, n = 1) {
 // setup (drawPhysics). The streak path needs float render targets
 // (EXT_color_buffer_float); without them renderer.canStreak is false and
 // streaks are not drawn (the plain nearest image instead).
-export function createRenderer(canvas, tables) {
-  const gl = createContext(canvas);
-  const canStreak = !!gl.getExtension('EXT_color_buffer_float');
-  const tex = createTableTexture(gl, tables.data, tables.N, tables.rows.length);
-  const oddTex = createTableTexture(gl, tables.odd, tables.N, tables.rows.length);
-  const radialTex = createTableTexture(gl, tables.radial, tables.N, tables.rows.length, { channels: 1 });
-  const momentumTex = createTableTexture(gl, tables.momentum, tables.N, tables.rows.length, { channels: 1 });
-  createEmptyVAO(gl);
+export function createRenderer( canvas, tables ) {
+  const gl = createContext( canvas );
+  const canStreak = !!gl.getExtension( 'EXT_color_buffer_float' );
+  const tex = createTableTexture( gl, tables.data, tables.N, tables.rows.length );
+  const oddTex = createTableTexture( gl, tables.odd, tables.N, tables.rows.length );
+  const radialTex = createTableTexture( gl, tables.radial, tables.N, tables.rows.length, { channels: 1 });
+  const momentumTex = createTableTexture( gl, tables.momentum, tables.N, tables.rows.length, { channels: 1 });
+  createEmptyVAO( gl );
 
   // Texture units: 0-3 the tables; 4-5 the streak path's targets (below).
-  [tex, oddTex, radialTex, momentumTex].forEach((t, i) => {
-    gl.activeTexture(gl.TEXTURE0 + i);
-    gl.bindTexture(gl.TEXTURE_2D, t);
+  [ tex, oddTex, radialTex, momentumTex ].forEach(( t, i ) => {
+    gl.activeTexture( gl.TEXTURE0 + i );
+    gl.bindTexture( gl.TEXTURE_2D, t );
   });
-  gl.activeTexture(gl.TEXTURE0);
+  gl.activeTexture( gl.TEXTURE0 );
 
   // Per-orbital data lives in a std140 uniform block: 5 vec4 per orbital
   // (orb, kind, c0, c1, c2). Static shape data is prepared once; each frame
@@ -210,38 +210,38 @@ export function createRenderer(canvas, tables) {
   // the first uCount slots.
   const STRIDE = 20;                                   // floats per Orbital
   // Radial polynomials of every table row (palettes, local streak modes).
-  const polys = new Float32Array(8 * tables.rows.length);
-  tables.rows.forEach((r, i) => polys.set(radialPolyRef(r.n, r.l).poly, 8 * i));
+  const polys = new Float32Array( 8 * tables.rows.length );
+  tables.rows.forEach(( r, i ) => polys.set( radialPolyRef( r.n, r.l ).poly, 8 * i ));
 
   // The physics programs (image, and the streak path's detect pass),
   // compiled on first use per feature set: PALETTES adds the per-detection
   // palettes (phase, momentum), kept out of the default programs, which are
   // measurably faster without them.
   const physics = new Map();
-  function physicsProgram(frag, palettes) {
+  function physicsProgram( frag, palettes ) {
     const streaks = frag === STREAK_DETECT;
-    const key = `${streaks ? 'streaks' : 'image'}${palettes ? '+palettes' : ''}`;
-    if (!physics.has(key)) {
+    const key = `${ streaks ? 'streaks' : 'image' }${ palettes ? '+palettes' : '' }`;
+    if( !physics.has( key )) {
       const defines = { ...SHADER_DEFINES, NUM_ROWS: tables.rows.length };
-      if (streaks) defines.STREAK_R = STREAK_R;
-      if (palettes) defines.PALETTES = 1;
-      const p = createProgram(gl, VERT, frag, { defines });
+      if( streaks ) defines.STREAK_R = STREAK_R;
+      if( palettes ) defines.PALETTES = 1;
+      const p = createProgram( gl, VERT, frag, { defines });
       const { prog, uniforms: u } = p;
-      gl.useProgram(prog);
-      gl.uniform1i(u.uTables, 0);
-      gl.uniform1i(u.uOddTables, 1);
-      gl.uniform1i(u.uRadialTables, 2);
-      gl.uniform1i(u.uMomentumTables, 3);
-      gl.uniform1i(u.uTableN, tables.N);
-      gl.uniform1f(u.uTableUMax, tables.uMax);
-      if (u.uRadialPoly) gl.uniform4fv(u.uRadialPoly, polys);
-      if (streaks) gl.uniform1f(u.uStreakLen, STREAK_LEN);
-      gl.uniformBlockBinding(prog, gl.getUniformBlockIndex(prog, 'Orbitals'), 0);
-      physics.set(key, p);
+      gl.useProgram( prog );
+      gl.uniform1i( u.uTables, 0 );
+      gl.uniform1i( u.uOddTables, 1 );
+      gl.uniform1i( u.uRadialTables, 2 );
+      gl.uniform1i( u.uMomentumTables, 3 );
+      gl.uniform1i( u.uTableN, tables.N );
+      gl.uniform1f( u.uTableUMax, tables.uMax );
+      if( u.uRadialPoly ) gl.uniform4fv( u.uRadialPoly, polys );
+      if( streaks ) gl.uniform1f( u.uStreakLen, STREAK_LEN );
+      gl.uniformBlockBinding( prog, gl.getUniformBlockIndex( prog, 'Orbitals' ), 0 );
+      physics.set( key, p );
     }
-    return physics.get(key);
+    return physics.get( key );
   }
-  physicsProgram(IMAGE, false);                        // the default up front
+  physicsProgram( IMAGE, false );                        // the default up front
 
   // The streak path: its pass-1 targets (color; streak) and its draw pass.
   const STREAK_TARGETS = [
@@ -250,25 +250,25 @@ export function createRenderer(canvas, tables) {
   ];
   let streakTargets = null;                            // created on first use, 1/k buffer size
   let streakDraw = null;
-  if (canStreak) {
-    physicsProgram(STREAK_DETECT, false);
-    streakDraw = createProgram(gl, FULLSCREEN, STREAK_DRAW, { defines: { STREAK_R } });
-    gl.useProgram(streakDraw.prog);
-    gl.uniform1i(streakDraw.uniforms.uColors, STREAK_TARGETS[0].unit);
-    gl.uniform1i(streakDraw.uniforms.uStreaks, STREAK_TARGETS[1].unit);
+  if( canStreak ) {
+    physicsProgram( STREAK_DETECT, false );
+    streakDraw = createProgram( gl, FULLSCREEN, STREAK_DRAW, { defines: { STREAK_R }});
+    gl.useProgram( streakDraw.prog );
+    gl.uniform1i( streakDraw.uniforms.uColors, STREAK_TARGETS[ 0 ].unit );
+    gl.uniform1i( streakDraw.uniforms.uStreaks, STREAK_TARGETS[ 1 ].unit );
   }
 
   const ubo = gl.createBuffer();
-  gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
-  gl.bufferData(gl.UNIFORM_BUFFER, STRIDE * 4 * NUM_ORBITALS, gl.DYNAMIC_DRAW);
-  gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, ubo);
-  const blockData = new Float32Array(STRIDE * NUM_ORBITALS);
+  gl.bindBuffer( gl.UNIFORM_BUFFER, ubo );
+  gl.bufferData( gl.UNIFORM_BUFFER, STRIDE * 4 * NUM_ORBITALS, gl.DYNAMIC_DRAW );
+  gl.bindBufferBase( gl.UNIFORM_BUFFER, 0, ubo );
+  const blockData = new Float32Array( STRIDE * NUM_ORBITALS );
   // 14 floats: l, row, 12 angular coefficients; the last (c2.w, unused by
   // the coefficients) holds the bound on A^2 for momentum directions.
-  const shapeData = ORBITALS.map(o => {
-    const coefs = angularCoefs(o);
-    coefs[11] = angularMax2(o);
-    return [o.l, o.row, ...coefs];
+  const shapeData = ORBITALS.map( o => {
+    const coefs = angularCoefs( o );
+    coefs[ 11 ] = angularMax2( o );
+    return [ o.l, o.row, ...coefs ];
   });
 
   /**
@@ -305,101 +305,101 @@ export function createRenderer(canvas, tables) {
   // the canvas with an exact integer nearest-neighbour blit (k x k blocks),
   // independent of CSS / browser scaling.
   let fbo = null, rbo = null, fboW = 0, fboH = 0;
-  function lowResTarget(bw, bh) {
-    if (!fbo) { fbo = gl.createFramebuffer(); rbo = gl.createRenderbuffer(); }
-    if (bw !== fboW || bh !== fboH) {
-      gl.bindRenderbuffer(gl.RENDERBUFFER, rbo);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, bw, bh);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rbo);
+  function lowResTarget( bw, bh ) {
+    if( !fbo ) { fbo = gl.createFramebuffer(); rbo = gl.createRenderbuffer(); }
+    if( bw !== fboW || bh !== fboH ) {
+      gl.bindRenderbuffer( gl.RENDERBUFFER, rbo );
+      gl.renderbufferStorage( gl.RENDERBUFFER, gl.RGBA8, bw, bh );
+      gl.bindFramebuffer( gl.FRAMEBUFFER, fbo );
+      gl.framebufferRenderbuffer( gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rbo );
       fboW = bw; fboH = bh;
     }
     return fbo;
   }
 
-  const ALL_VISIBLE = ORBITALS.map(() => true);
-  const orderData = new Int32Array(NUM_ORBITALS);
+  const ALL_VISIBLE = ORBITALS.map(() => true );
+  const orderData = new Int32Array( NUM_ORBITALS );
 
   // Pack the occupied, visible orbitals of `el` into the uniform block (slot
   // order = canonical order; the random streams are keyed by slot) and
   // return their count and visiting order: in nearest color largest
   // physical extent (extent / kappa) first, see uOrder in lib/nearest.glsl.
-  function uploadOrbitals(el, visible, gains, scheme, nearest) {
+  function uploadOrbitals( el, visible, gains, scheme, nearest ) {
     let count = 0;
     const reach = [];
-    ORBITALS.forEach((o, i) => {
-      if (!(el.occupancy[i] > 0) || !visible[i]) return;
+    ORBITALS.forEach(( o, i ) => {
+      if( !( el.occupancy[ i ] > 0 ) || !visible[ i ]) return;
       const b = STRIDE * count++;
-      const [l, row, ...coefs] = shapeData[i];
-      const { hue, chroma } = orbitalColor(o, el, scheme);
-      blockData[b] = el.occupancy[i];
-      blockData[b + 1] = el.zeff[i] / o.n;
-      blockData[b + 2] = hue / 360;
-      blockData[b + 3] = gains[i];
-      blockData[b + 4] = l;
-      blockData[b + 5] = row;
-      blockData[b + 6] = chroma;
-      blockData[b + 7] = tables.rows[row].extent;
-      reach.push(tables.rows[row].extent / (el.zeff[i] / o.n));
-      blockData.set(coefs, b + 8);
+      const [ l, row, ...coefs ] = shapeData[ i ];
+      const { hue, chroma } = orbitalColor( o, el, scheme );
+      blockData[ b ] = el.occupancy[ i ];
+      blockData[ b + 1 ] = el.zeff[ i ] / o.n;
+      blockData[ b + 2 ] = hue / 360;
+      blockData[ b + 3 ] = gains[ i ];
+      blockData[ b + 4 ] = l;
+      blockData[ b + 5 ] = row;
+      blockData[ b + 6 ] = chroma;
+      blockData[ b + 7 ] = tables.rows[ row ].extent;
+      reach.push( tables.rows[ row ].extent / ( el.zeff[ i ] / o.n ));
+      blockData.set( coefs, b + 8 );
     });
-    gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
-    gl.bufferSubData(gl.UNIFORM_BUFFER, 0, blockData, 0, Math.max(1, count) * STRIDE);
-    const order = reach.map((r, slot) => slot);
-    if (nearest) order.sort((a, b) => reach[b] - reach[a] || a - b);
+    gl.bindBuffer( gl.UNIFORM_BUFFER, ubo );
+    gl.bufferSubData( gl.UNIFORM_BUFFER, 0, blockData, 0, Math.max( 1, count ) * STRIDE );
+    const order = reach.map(( r, slot ) => slot );
+    if( nearest ) order.sort(( a, b ) => reach[ b ] - reach[ a ] || a - b );
     return { count, order };
   }
 
   // Phase and momentum palettes color each detection, so need nearest
   // color (and the PALETTES programs); in blend they fall back to the
   // orbitals' shape colors.
-  const palettesOn = state => state.color === 'nearest' && NEAREST_ONLY_SCHEMES.has(state.scheme);
+  const palettesOn = state => state.color === 'nearest' && NEAREST_ONLY_SCHEMES.has( state.scheme );
 
   // Run a physics program (image or streak detect) over every pane into
   // the bound framebuffer: the uniforms shared by all panes, then each
   // pane's orbitals and view geometry. Returns one geometry per view.
   // It sets the uniforms of both programs: a uniform a program does not
   // have has a null location, and WebGL ignores values set through it.
-  function drawPhysics({ prog, uniforms: u }, state, k, views) {
+  function drawPhysics({ prog, uniforms: u }, state, k, views ) {
     const nearest = state.color === 'nearest';
-    const perDetection = palettesOn(state);
-    const scheme = !nearest && NEAREST_ONLY_SCHEMES.has(state.scheme) ? 'shape' : state.scheme;
-    gl.useProgram(prog);
-    gl.uniformMatrix3fv(u.uRot, false, mat3ToGL(viewToAtom(state.orientation)));
-    gl.uniform1ui(u.uSeed, state.seed >>> 0);
-    gl.uniform1f(u.uKMax, state.kMax);
-    gl.uniform1f(u.uGamma, state.gamma);
-    gl.uniform1i(u.uMode, state.mode === 'white' ? 1 : 0);
-    gl.uniform1f(u.uCut, state.cut ? -1 : 0);              // every pane
-    gl.uniform1i(u.uColorMode, nearest ? 1 : 0);           // image only
-    gl.uniform1f(u.uFog, state.fog ?? 0);
-    gl.uniform1i(u.uStreakMode, STREAK_MODES[state.streaks === true ? 'global' : state.streaks] ?? 0);
-    if (perDetection) {
-      gl.uniform1i(u.uPalette, PALETTES[state.scheme]);
-      const [a, b] = Object.values(PALETTE_COLORS[state.scheme]);
-      gl.uniform2f(u.uPaletteHues, a[0] / 360, b[0] / 360);
-      gl.uniform2f(u.uMomentumRange, ...momentumRange(views.map(v => v.element)));
+    const perDetection = palettesOn( state );
+    const scheme = !nearest && NEAREST_ONLY_SCHEMES.has( state.scheme ) ? 'shape' : state.scheme;
+    gl.useProgram( prog );
+    gl.uniformMatrix3fv( u.uRot, false, mat3ToGL( viewToAtom( state.orientation )));
+    gl.uniform1ui( u.uSeed, state.seed >>> 0 );
+    gl.uniform1f( u.uKMax, state.kMax );
+    gl.uniform1f( u.uGamma, state.gamma );
+    gl.uniform1i( u.uMode, state.mode === 'white' ? 1 : 0 );
+    gl.uniform1f( u.uCut, state.cut ? -1 : 0 );              // every pane
+    gl.uniform1i( u.uColorMode, nearest ? 1 : 0 );           // image only
+    gl.uniform1f( u.uFog, state.fog ?? 0 );
+    gl.uniform1i( u.uStreakMode, STREAK_MODES[ state.streaks === true ? 'global' : state.streaks ] ?? 0 );
+    if( perDetection ) {
+      gl.uniform1i( u.uPalette, PALETTES[ state.scheme ]);
+      const [ a, b ] = Object.values( PALETTE_COLORS[ state.scheme ]);
+      gl.uniform2f( u.uPaletteHues, a[ 0 ] / 360, b[ 0 ] / 360 );
+      gl.uniform2f( u.uMomentumRange, ...momentumRange( views.map( v => v.element )));
     }
 
     return views.map(({ element: el, visible = ALL_VISIBLE, rect }) => {
-      const bw = Math.ceil(rect.w / k), bh = Math.ceil(rect.h / k);
-      gl.viewport(rect.x / k, rect.y / k, bw, bh);
-      const geo = viewGeometry(el, rect.w, rect.h, state.zoom, state.fixedScale, state.baseHalf ?? null,
-        state.bohrPerPixel ?? null);
-      const viewArea = 4 * geo.halfExtent[0] * geo.halfExtent[1];
-      const gains = orbitalGains(tables, el, state.density, viewArea, state.equalize);
-      const { count, order } = uploadOrbitals(el, visible, gains, scheme, nearest);
-      orderData.fill(0).set(order);
-      gl.uniform1iv(u.uOrder, orderData);
+      const bw = Math.ceil( rect.w / k ), bh = Math.ceil( rect.h / k );
+      gl.viewport( rect.x / k, rect.y / k, bw, bh );
+      const geo = viewGeometry( el, rect.w, rect.h, state.zoom, state.fixedScale, state.baseHalf ?? null,
+        state.bohrPerPixel ?? null );
+      const viewArea = 4 * geo.halfExtent[ 0 ] * geo.halfExtent[ 1 ];
+      const gains = orbitalGains( tables, el, state.density, viewArea, state.equalize );
+      const { count, order } = uploadOrbitals( el, visible, gains, scheme, nearest );
+      orderData.fill( 0 ).set( order );
+      gl.uniform1iv( u.uOrder, orderData );
 
       // The pane's 1/k buffer region covers bw*k x bh*k device pixels
       // (>= rect); the vertex shader scales its NDC so geometry matches
       // the native view.
-      gl.uniform2f(u.uNdcScale, (bw * k) / rect.w, (bh * k) / rect.h);
-      gl.uniform2f(u.uHalfExtent, geo.halfExtent[0], geo.halfExtent[1]);
-      gl.uniform1f(u.uFogRadius, geo.radius);
-      gl.uniform1i(u.uCount, count);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.uniform2f( u.uNdcScale, ( bw * k ) / rect.w, ( bh * k ) / rect.h );
+      gl.uniform2f( u.uHalfExtent, geo.halfExtent[ 0 ], geo.halfExtent[ 1 ]);
+      gl.uniform1f( u.uFogRadius, geo.radius );
+      gl.uniform1i( u.uCount, count );
+      gl.drawArrays( gl.TRIANGLES, 0, 3 );
       geo.gains = gains;
       geo.rect = rect;
       return geo;
@@ -407,26 +407,26 @@ export function createRenderer(canvas, tables) {
   }
 
   // The image path: one pass straight into `output`.
-  function renderImage(state, k, views, output) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, output);
-    return drawPhysics(physicsProgram(IMAGE, palettesOn(state)), state, k, views);
+  function renderImage( state, k, views, output ) {
+    gl.bindFramebuffer( gl.FRAMEBUFFER, output );
+    return drawPhysics( physicsProgram( IMAGE, palettesOn( state )), state, k, views );
   }
 
   // The streak path: pass 1 (detect) into the two streak targets, pass 2
   // (draw) from them into `output`, pane by pane: a pane's draw reads only
   // its own detections, so no streak reaches across a pane boundary.
-  function renderStreaks(state, k, views, output, BW, BH) {
-    streakTargets ??= createTextureTarget(gl, STREAK_TARGETS);
-    resizeTextureTarget(gl, streakTargets, BW, BH);       // binds it
-    const geos = drawPhysics(physicsProgram(STREAK_DETECT, palettesOn(state)), state, k, views);
+  function renderStreaks( state, k, views, output, BW, BH ) {
+    streakTargets ??= createTextureTarget( gl, STREAK_TARGETS );
+    resizeTextureTarget( gl, streakTargets, BW, BH );       // binds it
+    const geos = drawPhysics( physicsProgram( STREAK_DETECT, palettesOn( state )), state, k, views );
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, output);
-    gl.useProgram(streakDraw.prog);
-    for (const { rect } of views) {
-      const x = rect.x / k, y = rect.y / k, bw = Math.ceil(rect.w / k), bh = Math.ceil(rect.h / k);
-      gl.viewport(x, y, bw, bh);
-      gl.uniform4i(streakDraw.uniforms.uPane, x, y, bw, bh);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer( gl.FRAMEBUFFER, output );
+    gl.useProgram( streakDraw.prog );
+    for( const { rect } of views ) {
+      const x = rect.x / k, y = rect.y / k, bw = Math.ceil( rect.w / k ), bh = Math.ceil( rect.h / k );
+      gl.viewport( x, y, bw, bh );
+      gl.uniform4i( streakDraw.uniforms.uPane, x, y, bw, bh );
+      gl.drawArrays( gl.TRIANGLES, 0, 3 );
     }
     return geos;
   }
@@ -440,42 +440,42 @@ export function createRenderer(canvas, tables) {
    * are multiples of k), followed by a single exact blit.
    * Returns one geometry per view (radius, halfExtent, gains, rect).
    */
-  function renderViews(state, k, views) {
+  function renderViews( state, k, views ) {
     const W = canvas.width, H = canvas.height;
-    const BW = Math.ceil(W / k), BH = Math.ceil(H / k);
-    const output = k > 1 ? lowResTarget(BW, BH) : null;
+    const BW = Math.ceil( W / k ), BH = Math.ceil( H / k );
+    const output = k > 1 ? lowResTarget( BW, BH ) : null;
     const streaks = canStreak && state.color === 'nearest' && !!state.streaks;
-    const geos = streaks ? renderStreaks(state, k, views, output, BW, BH) : renderImage(state, k, views, output);
+    const geos = streaks ? renderStreaks( state, k, views, output, BW, BH ) : renderImage( state, k, views, output );
 
-    if (k > 1) {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-      gl.blitFramebuffer(0, 0, BW, BH, 0, 0, BW * k, BH * k, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if( k > 1 ) {
+      gl.bindFramebuffer( gl.READ_FRAMEBUFFER, fbo );
+      gl.bindFramebuffer( gl.DRAW_FRAMEBUFFER, null );
+      gl.blitFramebuffer( 0, 0, BW, BH, 0, 0, BW * k, BH * k, gl.COLOR_BUFFER_BIT, gl.NEAREST );
+      gl.bindFramebuffer( gl.FRAMEBUFFER, null );
     }
     return geos;
   }
 
   // Single atom filling the canvas.
-  function render(state, k = 1) {
+  function render( state, k = 1 ) {
     const rect = { x: 0, y: 0, w: canvas.width, h: canvas.height };
-    return renderViews(state, k, [{ element: state.element, visible: state.visible, rect }])[0];
+    return renderViews( state, k, [{ element: state.element, visible: state.visible, rect }])[ 0 ];
   }
 
   // Tests: the streak path's pass-1 targets of the last streak frame, or
   // null: color (RGBA8 bytes) and streak (RGBA32F: half-vector x, y, depth,
   // slot; see streaks/detect.glsl), w x h texels each.
   function readStreakTargets() {
-    if (!streakTargets) return null;
+    if( !streakTargets ) return null;
     const { w, h } = streakTargets;
-    const color = new Uint8Array(w * h * 4), streak = new Float32Array(w * h * 4);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, streakTargets.fbo);
-    gl.readBuffer(gl.COLOR_ATTACHMENT0);
-    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, color);
-    gl.readBuffer(gl.COLOR_ATTACHMENT1);
-    gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, streak);
-    gl.readBuffer(gl.COLOR_ATTACHMENT0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const color = new Uint8Array( w * h * 4 ), streak = new Float32Array( w * h * 4 );
+    gl.bindFramebuffer( gl.FRAMEBUFFER, streakTargets.fbo );
+    gl.readBuffer( gl.COLOR_ATTACHMENT0 );
+    gl.readPixels( 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, color );
+    gl.readBuffer( gl.COLOR_ATTACHMENT1 );
+    gl.readPixels( 0, 0, w, h, gl.RGBA, gl.FLOAT, streak );
+    gl.readBuffer( gl.COLOR_ATTACHMENT0 );
+    gl.bindFramebuffer( gl.FRAMEBUFFER, null );
     return { color, streak, w, h };
   }
 

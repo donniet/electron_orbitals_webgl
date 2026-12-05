@@ -5,5 +5,5 @@
 #include "lib/triangle.glsl"
 
 void main() {
-  gl_Position = vec4(triangleCorner() * 2.0 - 1.0, 0.0, 1.0);
+  gl_Position = vec4( triangleCorner() * 2.0 - 1.0, 0.0, 1.0 );
 }

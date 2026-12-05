@@ -18,7 +18,7 @@ import { ORBITALS, SUBSHELLS, SUBSHELL, orbitalsOf } from './orbitals.js';
 import { nobleCore, NOBLE_CORES } from './elements.js';
 import { valenceUnion } from './selection.js';
 
-const ALL = () => ORBITALS.map(() => true);
+const ALL = () => ORBITALS.map(() => true );
 
 // ------------------------------------------------------------ configuration
 
@@ -27,12 +27,12 @@ const ALL = () => ORBITALS.map(() => true);
  * cores, since cores nest), or null. Periods 1-2 have none: their full
  * configuration is short enough, as in shortConfig.
  */
-export function commonCore(atoms) {
+export function commonCore( atoms ) {
   let best = null;
-  for (const el of atoms) {
-    const c = el.z > 10 ? nobleCore(el.z, el.subshells) : null;
-    if (!c) return null;
-    if (!best || c.z < best.z) best = c;
+  for( const el of atoms ) {
+    const c = el.z > 10 ? nobleCore( el.z, el.subshells ) : null;
+    if( !c ) return null;
+    if( !best || c.z < best.z ) best = c;
   }
   return best;
 }
@@ -42,11 +42,11 @@ export function commonCore(atoms) {
  * [{ symbol, z, ids: [subshell ids] }]. Each is a menu on the view: [Xe]
  * opens [Kr] 4d 5s 5p, [Kr] opens [Ar] 3d 4s 4p, and so on.
  */
-export function coreChain(atoms) {
-  const outer = commonCore(atoms);
-  if (!outer) return [];
-  return NOBLE_CORES.filter(([, z]) => z <= outer.z)
-    .map(([symbol, z, sub]) => ({ symbol, z, ids: Object.keys(sub) }));
+export function coreChain( atoms ) {
+  const outer = commonCore( atoms );
+  if( !outer ) return [];
+  return NOBLE_CORES.filter(([ , z ]) => z <= outer.z )
+    .map(([ symbol, z, sub ]) => ({ symbol, z, ids: Object.keys( sub )}));
 }
 
 /**
@@ -56,92 +56,92 @@ export function coreChain(atoms) {
  * atoms' subshells outside the shared core. A chip is { id, l, counts } with
  * one electron count per atom (0 where an atom has none), in written order.
  */
-export function configChips(atoms) {
-  const chain = coreChain(atoms);
-  const chip = sh => ({ id: sh.id, l: sh.l, counts: atoms.map(el => el.subshells[sh.id] || 0) });
-  const occupied = SUBSHELLS.filter(sh => atoms.some(el => el.subshells[sh.id]));
-  const cores = chain.map((c, k) => {
-    const inner = chain[k + 1] || null;
+export function configChips( atoms ) {
+  const chain = coreChain( atoms );
+  const chip = sh => ({ id: sh.id, l: sh.l, counts: atoms.map( el => el.subshells[ sh.id ] || 0 )});
+  const occupied = SUBSHELLS.filter( sh => atoms.some( el => el.subshells[ sh.id ]));
+  const cores = chain.map(( c, k ) => {
+    const inner = chain[ k + 1 ] || null;
     return {
-      symbol: c.symbol, label: `[${c.symbol}]`, inner: inner && inner.symbol,
-      own: occupied.filter(sh => c.ids.includes(sh.id) && !(inner && inner.ids.includes(sh.id))).map(chip),
+      symbol: c.symbol, label: `[${ c.symbol }]`, inner: inner && inner.symbol,
+      own: occupied.filter( sh => c.ids.includes( sh.id ) && !( inner && inner.ids.includes( sh.id ))).map( chip ),
     };
   });
-  const outer = chain[0];
-  return { cores, subs: occupied.filter(sh => !(outer && outer.ids.includes(sh.id))).map(chip) };
+  const outer = chain[ 0 ];
+  return { cores, subs: occupied.filter( sh => !( outer && outer.ids.includes( sh.id ))).map( chip )};
 }
 
-const orbitalByKey = new Map(ORBITALS.map((o, i) => [o.id, i]));
-const coreOf = key => (key.startsWith('core:') ? NOBLE_CORES.find(([symbol]) => `core:${symbol}` === key) : null);
+const orbitalByKey = new Map( ORBITALS.map(( o, i ) => [ o.id, i ]));
+const coreOf = key => ( key.startsWith( 'core:' ) ? NOBLE_CORES.find(([ symbol ]) => `core:${ symbol }` === key ) : null );
 // The subshell a subshell or orbital key belongs to (null for other keys).
-const subshellOfKey = key => (SUBSHELL[key] ? key
-  : orbitalByKey.has(key) ? ORBITALS[orbitalByKey.get(key)].subshell : null);
+const subshellOfKey = key => ( SUBSHELL[ key ] ? key
+  : orbitalByKey.has( key ) ? ORBITALS[ orbitalByKey.get( key )].subshell : null );
 
 // Orbital indices for one config key.
-function configKeyOrbitals(key, atoms) {
-  if (key === 'valence') return [...valenceUnion(atoms)];
-  const core = coreOf(key);
-  if (core) return Object.keys(core[2]).flatMap(orbitalsOf);
-  if (SUBSHELL[key]) return orbitalsOf(key);
-  return orbitalByKey.has(key) ? [orbitalByKey.get(key)] : [];
+function configKeyOrbitals( key, atoms ) {
+  if( key === 'valence' ) return [ ...valenceUnion( atoms )];
+  const core = coreOf( key );
+  if( core ) return Object.keys( core[ 2 ]).flatMap( orbitalsOf );
+  if( SUBSHELL[ key ]) return orbitalsOf( key );
+  return orbitalByKey.has( key ) ? [ orbitalByKey.get( key )] : [];
 }
 
 // One level up from a config key: an orbital -> its subshell; a subshell
 // -> the core whose menu holds it; a core -> the core around it; the
 // outermost core or anything else -> everything (null).
-function configParent(key, atoms) {
-  const chain = coreChain(atoms);
-  const sub = subshellOfKey(key);
-  if (sub && sub !== key) return sub;            // s orbitals share their subshell's id
-  if (sub) {
-    const holder = chain.filter(c => c.ids.includes(sub)).pop();     // the innermost holding it
-    return holder ? `core:${holder.symbol}` : null;
+function configParent( key, atoms ) {
+  const chain = coreChain( atoms );
+  const sub = subshellOfKey( key );
+  if( sub && sub !== key ) return sub;            // s orbitals share their subshell's id
+  if( sub ) {
+    const holder = chain.filter( c => c.ids.includes( sub )).pop();     // the innermost holding it
+    return holder ? `core:${ holder.symbol }` : null;
   }
-  const k = chain.findIndex(c => `core:${c.symbol}` === key);
-  return k > 0 ? `core:${chain[k - 1].symbol}` : null;
+  const k = chain.findIndex( c => `core:${ c.symbol }` === key );
+  return k > 0 ? `core:${ chain[ k - 1 ].symbol }` : null;
 }
 
 // Menus (core symbols) and axis fans (subshell ids) a set of keys opens: a
 // core opens its own menu and those around it; a subshell or orbital opens
 // the menus that hold it, and a p/d/f subshell its fan.
-function configOpens(keys, atoms) {
-  const chain = coreChain(atoms);
+function configOpens( keys, atoms ) {
+  const chain = coreChain( atoms );
   const menus = new Set(), fans = new Set();
-  for (const key of keys) {
-    const core = coreOf(key);
-    const sub = subshellOfKey(key);
-    for (const c of chain) {
-      if (core ? c.z >= core[1] : sub && c.ids.includes(sub)) menus.add(c.symbol);
+  for( const key of keys ) {
+    const core = coreOf( key );
+    const sub = subshellOfKey( key );
+    for( const c of chain ) {
+      if( core ? c.z >= core[ 1 ] : sub && c.ids.includes( sub )) menus.add( c.symbol );
     }
-    if (sub && SUBSHELL[sub].l > 0) fans.add(sub);
+    if( sub && SUBSHELL[ sub ].l > 0 ) fans.add( sub );
   }
   return { menus, fans };
 }
 
-const sameSet = (a, keys) => a.size === keys.length && keys.every(k => a.has(k));
+const sameSet = ( a, keys ) => a.size === keys.length && keys.every( k => a.has( k ));
 
 export const configModel = {
-  mask(pick, atoms) {
-    if (!pick) return ALL();
-    const on = new Set([...pick.keys].flatMap(k => configKeyOrbitals(k, atoms)));
-    return ORBITALS.map((o, i) => on.has(i));
+  mask( pick, atoms ) {
+    if( !pick ) return ALL();
+    const on = new Set([ ...pick.keys ].flatMap( k => configKeyOrbitals( k, atoms )));
+    return ORBITALS.map(( o, i ) => on.has( i ));
   },
-  tap(pick, key, atoms) {
-    if (pick && sameSet(pick.keys, [key])) {
-      const up = configParent(key, atoms);
-      return up ? { keys: new Set([up]) } : null;
+  tap( pick, key, atoms ) {
+    if( pick && sameSet( pick.keys, [ key ])) {
+      const up = configParent( key, atoms );
+      return up ? { keys: new Set([ up ])} : null;
     }
-    return { keys: new Set([key]) };
+    return { keys: new Set([ key ])};
   },
-  toggle(pick, key) {
-    const keys = new Set(pick ? pick.keys : []);
-    if (keys.has(key)) keys.delete(key); else keys.add(key);
+  toggle( pick, key ) {
+    const keys = new Set( pick ? pick.keys : []);
+    if( keys.has( key )) keys.delete( key ); else keys.add( key );
     return keys.size ? { keys } : null;
   },
-  valence: () => ({ keys: new Set(['valence']) }),
-  pressed: (pick, key) => !!pick && pick.keys.has(key),
+  valence: () => ({ keys: new Set([ 'valence' ])}),
+  pressed: ( pick, key ) => !!pick && pick.keys.has( key ),
   /** { menus, fans } open because of the pick (or, given a key, of hovering it). */
-  opens: (pick, atoms) => configOpens(pick ? pick.keys : [], atoms),
+  opens: ( pick, atoms ) => configOpens( pick ? pick.keys : [], atoms ),
   keyOrbitals: configKeyOrbitals,
 };
 
@@ -149,9 +149,9 @@ export const configModel = {
  * How much of a set of orbitals is shown: 'all' | 'some' | 'none', counting
  * only orbitals occupied in at least one atom ('empty' if there are none).
  */
-export function shownState(idx, visible, atoms) {
-  const occ = idx.filter(i => atoms.some(el => el.occupancy[i] > 0));
-  if (!occ.length) return 'empty';
-  const n = occ.filter(i => visible[i]).length;
+export function shownState( idx, visible, atoms ) {
+  const occ = idx.filter( i => atoms.some( el => el.occupancy[ i ] > 0 ));
+  if( !occ.length ) return 'empty';
+  const n = occ.filter( i => visible[ i ]).length;
   return n === occ.length ? 'all' : n ? 'some' : 'none';
 }

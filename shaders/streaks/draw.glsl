@@ -27,31 +27,31 @@ uniform ivec4 uPane;          // pane rect in render-buffer pixels (x, y, w, h)
 out vec4 outColor;
 
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy);
+  ivec2 c = ivec2( gl_FragCoord.xy );
   ivec2 shown = c;              // the pixel whose detection is shown here
   float best = -3.0e38;
   // Detections from other panes never reach into this one.
-  ivec2 lo = max(c - STREAK_R, uPane.xy);
-  ivec2 hi = min(c + STREAK_R, uPane.xy + uPane.zw - 1);
+  ivec2 lo = max( c - STREAK_R, uPane.xy );
+  ivec2 hi = min( c + STREAK_R, uPane.xy + uPane.zw - 1 );
 
-  for (int dy = -STREAK_R; dy <= STREAK_R; dy++) {
-    for (int dx = -STREAK_R; dx <= STREAK_R; dx++) {
-      ivec2 n = c + ivec2(dx, dy);
-      if (any(lessThan(n, lo)) || any(greaterThan(n, hi))) continue;
-      vec4 s = texelFetch(uStreaks, n, 0);
+  for( int dy = -STREAK_R; dy <= STREAK_R; dy++ ) {
+    for( int dx = -STREAK_R; dx <= STREAK_R; dx++ ) {
+      ivec2 n = c + ivec2( dx, dy );
+      if( any( lessThan( n, lo )) || any( greaterThan( n, hi ))) continue;
+      vec4 s = texelFetch( uStreaks, n, 0 );
       float depth = s.z;
-      if (depth == NO_DETECTION || depth <= best) continue;
+      if( depth == NO_DETECTION || depth <= best ) continue;
       // Distance from this pixel's centre to the segment n - h .. n + h:
       // under half a pixel draws a connected one-pixel-wide line.
       vec2 h = s.xy;
-      vec2 o = vec2(-dx, -dy);
-      float hh = dot(h, h);
-      float t = hh > 0.0 ? clamp(dot(o, h) / hh, -1.0, 1.0) : 0.0;
+      vec2 o = vec2( -dx, -dy );
+      float hh = dot( h, h );
+      float t = hh > 0.0 ? clamp( dot( o, h ) / hh, -1.0, 1.0 ) : 0.0;
       vec2 e = o - t * h;
-      if (dot(e, e) >= 0.25) continue;
+      if( dot( e, e ) >= 0.25 ) continue;
       best = depth;
       shown = n;
     }
   }
-  outColor = texelFetch(uColors, shown, 0);
+  outColor = texelFetch( uColors, shown, 0 );
 }

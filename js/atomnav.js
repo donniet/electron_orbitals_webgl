@@ -24,55 +24,55 @@ const ICON = {
 const icon = 
   path => `<svg class="v-ico" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"
             fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" 
-            stroke-linejoin="round">${path}</svg>`;
-const NAVS = ['#vnav-a', '#vnav-b'];
+            stroke-linejoin="round">${ path }</svg>`;
+const NAVS = [ '#vnav-a', '#vnav-b' ];
 
-export function buildAtomNav(app) {
-  NAVS.forEach((sel, i) => {
-    const nav = $(sel);
-    const button = (cls, path, onclick) => h('button', { class: `vt ${cls}`, html: icon(path), onclick });
+export function buildAtomNav( app ) {
+  NAVS.forEach(( sel, i ) => {
+    const nav = $( sel );
+    const button = ( cls, path, onclick ) => h( 'button', { class: `vt ${ cls }`, html: icon( path ), onclick });
     nav.append(
-      button('vnav-prev', ICON.prev, () => app.stepAtom(i, -1)),
-      button('vnav-next', ICON.next, () => app.stepAtom(i, +1)));
-    if (i === 0) {
+      button( 'vnav-prev', ICON.prev, () => app.stepAtom( i, -1 )),
+      button( 'vnav-next', ICON.next, () => app.stepAtom( i, +1 )));
+    if( i === 0 ) {
       nav.append(
-        button('vnav-swap', ICON.swap, () => app.swapAtoms()),
-        button('vnav-close', ICON.close, () => app.clearSecond()),
-        button('vnav-compare', ICON.compare, () => app.togglePicking()));
+        button( 'vnav-swap', ICON.swap, () => app.swapAtoms()),
+        button( 'vnav-close', ICON.close, () => app.clearSecond()),
+        button( 'vnav-compare', ICON.compare, () => app.togglePicking()));
     }
   });
 }
 
 /** After the atoms change: which steps exist, and their tooltips. */
-export function syncAtomNav(app) {
+export function syncAtomNav( app ) {
   const A = app.state.element, B = app.state.second;
-  [[A, B], [B, A]].forEach(([el, other], i) => {
-    const nav = $(NAVS[i]);
+  [[ A, B ], [ B, A ]].forEach(([ el, other ], i ) => {
+    const nav = $( NAVS[ i ]);
     nav.hidden = !el;
-    if (!el) return;
-    const who = B ? `${'AB'[i]}: ` : '';
-    for (const [cls, dir, word, key] of [['prev', -1, 'Previous', '←'], ['next', +1, 'Next', '→']]) {
-      const b = nav.querySelector(`.vnav-${cls}`);
-      const z = stepElement(el.z, dir, other?.z);
+    if( !el ) return;
+    const who = B ? `${ 'AB'[ i ]}: ` : '';
+    for( const [ cls, dir, word, key ] of [[ 'prev', -1, 'Previous', '←' ], [ 'next', +1, 'Next', '→' ]]) {
+      const b = nav.querySelector( `.vnav-${ cls }` );
+      const z = stepElement( el.z, dir, other?.z );
       b.disabled = !z;
       b.title = z
-        ? `${who}${word} element: ${elementByZ(z).name}${i === 0 ? ` (${key})` : ''}`
-        : `${who}no ${word.toLowerCase()} element to show`;
-      b.setAttribute('aria-label', b.title);
+        ? `${ who }${ word } element: ${ elementByZ( z ).name }${ i === 0 ? ` (${ key })` : '' }`
+        : `${ who }no ${ word.toLowerCase()} element to show`;
+      b.setAttribute( 'aria-label', b.title );
     }
   });
-  const label = (b, title) => { b.title = title; b.setAttribute('aria-label', title.replace(/ \(.*\)$/, '')); };
-  const swap = $('#vnav-a .vnav-swap'), close = $('#vnav-a .vnav-close'), cmp = $('#vnav-a .vnav-compare');
+  const label = ( b, title ) => { b.title = title; b.setAttribute( 'aria-label', title.replace( / \(.*\)$/, '' )); };
+  const swap = $( '#vnav-a .vnav-swap' ), close = $( '#vnav-a .vnav-close' ), cmp = $( '#vnav-a .vnav-compare' );
   swap.hidden = close.hidden = !B;
   cmp.hidden = !!B;
-  label(swap, 'Swap A and B');
-  label(close, 'Stop comparing (Esc)');
+  label( swap, 'Swap A and B' );
+  label( close, 'Stop comparing (Esc)' );
   const picking = !!app.pickingSecond;
-  cmp.setAttribute('aria-pressed', String(picking));
-  cmp.classList.toggle('on', picking);
-  label(cmp, picking
+  cmp.setAttribute( 'aria-pressed', String( picking ));
+  cmp.classList.toggle( 'on', picking );
+  label( cmp, picking
     ? 'Select Element or ESC'
-    : 'Shift-click or long press to compare');
+    : 'Shift-click or long press to compare' );
 }
 
 /**
@@ -84,33 +84,33 @@ export function syncAtomNav(app) {
  * buttons follow the canvas even when the browser scales it before the
  * next redraw (a resize while paused).
  */
-export function navSpots(rects, canvas) {
+export function navSpots( rects, canvas ) {
   const dpr = canvas.width / canvas.clientWidth || 1;
-  return rects.map(r => {
-    const k = paneK(r.w / dpr);
+  return rects.map( r => {
+    const k = paneK( r.w / dpr );
     return {
-      x: (r.x + TILE_INSET * k * dpr) / canvas.width,
-      y: (canvas.height - r.y - r.h + tileBottom(k) * dpr) / canvas.height,
-      w: (TILE_W * k * dpr) / canvas.width,
+      x: ( r.x + TILE_INSET * k * dpr ) / canvas.width,
+      y: ( canvas.height - r.y - r.h + tileBottom( k ) * dpr ) / canvas.height,
+      w: ( TILE_W * k * dpr ) / canvas.width,
     };
   });
 }
 
 let placed = '';
 /** Put the steppers under the tiles (views: the overlay's panes). Hidden with the overlay. */
-export function placeAtomNav(views, canvas, shown) {
-  if (!canvas.clientWidth) return;
-  const spots = navSpots(views.map(v => v.geo.rect), canvas);
-  const key = `${shown}|${JSON.stringify(spots)}`;
-  if (key === placed) return;
+export function placeAtomNav( views, canvas, shown ) {
+  if( !canvas.clientWidth ) return;
+  const spots = navSpots( views.map( v => v.geo.rect ), canvas );
+  const key = `${ shown }|${ JSON.stringify( spots )}`;
+  if( key === placed ) return;
   placed = key;
-  const pc = f => `${(100 * f).toFixed(4)}%`;
-  NAVS.forEach((sel, i) => {
-    const nav = $(sel), s = spots[i];
-    nav.classList.toggle('off', !shown || !s);
-    if (!s) return;
-    nav.style.left = pc(s.x);
-    nav.style.top = `calc(${pc(s.y)} + 4px)`;
-    nav.style.width = pc(s.w);
+  const pc = f => `${( 100 * f ).toFixed( 4 )}%`;
+  NAVS.forEach(( sel, i ) => {
+    const nav = $( sel ), s = spots[ i ];
+    nav.classList.toggle( 'off', !shown || !s );
+    if( !s ) return;
+    nav.style.left = pc( s.x );
+    nav.style.top = `calc(${ pc( s.y )} + 4px)`;
+    nav.style.width = pc( s.w );
   });
 }

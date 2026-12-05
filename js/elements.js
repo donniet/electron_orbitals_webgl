@@ -23,45 +23,45 @@ export { ORBITALS } from './orbitals.js';
 export const MAX_Z = 86;
 
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-const sup = n => String(n).split('').map(c => SUP[+c]).join('');
+const sup = n => String( n ).split( '' ).map( c => SUP[ +c ]).join( '' );
 
 // Ground-state subshell occupancy by the Aufbau order (used by tests; real
 // configurations, including exceptions, come from the data).
-export function aufbau(z) {
+export function aufbau( z ) {
   const out = {};
   let left = z;
-  for (const id of AUFBAU) {
-    if (left <= 0) break;
-    const cap = CAPACITY[SUBSHELLS.find(s => s.id === id).l];
-    out[id] = Math.min(cap, left);
-    left -= out[id];
+  for( const id of AUFBAU ) {
+    if( left <= 0 ) break;
+    const cap = CAPACITY[ SUBSHELLS.find( s => s.id === id ).l ];
+    out[ id ] = Math.min( cap, left );
+    left -= out[ id ];
   }
   return out;
 }
 
 // Distribute `count` electrons over the orbitals of a subshell (Hund).
-export function hundFill(count, nOrbitals) {
-  const occ = new Array(nOrbitals).fill(0);
-  for (let e = 0; e < count; e++) occ[e % nOrbitals]++;
+export function hundFill( count, nOrbitals ) {
+  const occ = new Array( nOrbitals ).fill( 0 );
+  for( let e = 0; e < count; e++ ) occ[ e % nOrbitals ]++;
   return occ;
 }
 
-export function orbitalOccupancy(subshellOcc) {
-  const occ = new Array(ORBITALS.length).fill(0);
-  for (const [id, count] of Object.entries(subshellOcc)) {
-    const idx = orbitalsOf(id);
-    if (!idx.length) continue;                   // a subshell past the model (Z > 86)
-    hundFill(count, idx.length).forEach((c, j) => { occ[idx[j]] = c; });
+export function orbitalOccupancy( subshellOcc ) {
+  const occ = new Array( ORBITALS.length ).fill( 0 );
+  for( const [ id, count ] of Object.entries( subshellOcc )) {
+    const idx = orbitalsOf( id );
+    if( !idx.length ) continue;                   // a subshell past the model (Z > 86)
+    hundFill( count, idx.length ).forEach(( c, j ) => { occ[ idx[ j ]] = c; });
   }
   return occ;
 }
 
 // Subshells in (n, l) order; ids like '7s' that SUBSHELLS lacks included.
-const byNL = (a, b) => parseInt(a) - parseInt(b) || 'spdf'.indexOf(a.slice(-1)) - 'spdf'.indexOf(b.slice(-1));
+const byNL = ( a, b ) => parseInt( a ) - parseInt( b ) || 'spdf'.indexOf( a.slice( -1 )) - 'spdf'.indexOf( b.slice( -1 ));
 
-export function electronConfig(subshellOcc) {
-  return Object.keys(subshellOcc).filter(id => subshellOcc[id]).sort(byNL)
-    .map(id => id + sup(subshellOcc[id])).join(' ');
+export function electronConfig( subshellOcc ) {
+  return Object.keys( subshellOcc ).filter( id => subshellOcc[ id ]).sort( byNL )
+    .map( id => id + sup( subshellOcc[ id ])).join( ' ' );
 }
 
 // The configuration strings are derived here rather than stored in
@@ -73,38 +73,38 @@ const AR = { '1s': 2, '2s': 2, '2p': 6, '3s': 2, '3p': 6 };
 const KR = { ...AR, '3d': 10, '4s': 2, '4p': 6 };
 const XE = { ...KR, '4d': 10, '5s': 2, '5p': 6 };
 export const NOBLE_CORES = [
-  ['Xe', 54, XE],
-  ['Kr', 36, KR],
-  ['Ar', 18, AR],
-  ['Ne', 10, { '1s': 2, '2s': 2, '2p': 6 }],
-  ['He', 2, { '1s': 2 }],
+  [ 'Xe', 54, XE ],
+  [ 'Kr', 36, KR ],
+  [ 'Ar', 18, AR ],
+  [ 'Ne', 10, { '1s': 2, '2s': 2, '2p': 6 }],
+  [ 'He', 2, { '1s': 2 }],
 ];
 
 // The largest noble-gas core whose subshells are all filled in this atom
 // (Z above the gas's own): { symbol, z, subshells: { '1s': 2, ... } }, or
 // null. Shorthand configurations and the view's core chip use it.
-export function nobleCore(z, subshellOcc) {
-  for (const [symbol, zc, core] of NOBLE_CORES) {
-    if (z <= zc) continue;
-    if (Object.entries(core).every(([id, c]) => subshellOcc[id] === c)) return { symbol, z: zc, subshells: core };
+export function nobleCore( z, subshellOcc ) {
+  for( const [ symbol, zc, core ] of NOBLE_CORES ) {
+    if( z <= zc ) continue;
+    if( Object.entries( core ).every(([ id, c ]) => subshellOcc[ id ] === c )) return { symbol, z: zc, subshells: core };
   }
   return null;
 }
 
 // "[Ne] 3s² 3p⁴" for Z > 10; the full configuration for periods 1-2,
 // which are short enough to read in full.
-export function shortConfig(z, subshellOcc) {
-  const core = z > 10 ? nobleCore(z, subshellOcc) : null;
-  if (!core) return electronConfig(subshellOcc);
-  const rest = Object.fromEntries(Object.entries(subshellOcc).filter(([id]) => !(id in core.subshells)));
-  return `[${core.symbol}] ` + electronConfig(rest);
+export function shortConfig( z, subshellOcc ) {
+  const core = z > 10 ? nobleCore( z, subshellOcc ) : null;
+  if( !core ) return electronConfig( subshellOcc );
+  const rest = Object.fromEntries( Object.entries( subshellOcc ).filter(([ id ]) => !( id in core.subshells )));
+  return `[${ core.symbol }] ` + electronConfig( rest );
 }
 
 // The per-orbital arrays (occupancy, zeff) are indexed in the shader's
 // orbital order (ORBITALS), a layout of the code rather than a property of
 // the element, so they are built here from the cited per-subshell values
 // instead of being stored in elements.json.
-function fromJson(d) {
+function fromJson( d ) {
   return {
     z: d.z, symbol: d.symbol, name: d.name, mass: d.mass, group: d.group,
     category: d.category,
@@ -114,33 +114,33 @@ function fromJson(d) {
     supported: d.supported !== false,
     unsupportedReason: d.unsupportedReason || null,
     subshells: d.subshells,                                   // { '1s': 2, ... }
-    occupancy: orbitalOccupancy(d.subshells),                 // per ORBITALS index
-    zeff: ORBITALS.map(o => d.zeff[o.subshell] ?? 0),         // per ORBITALS index
+    occupancy: orbitalOccupancy( d.subshells ),                 // per ORBITALS index
+    zeff: ORBITALS.map( o => d.zeff[ o.subshell ] ?? 0 ),         // per ORBITALS index
     zeffBySubshell: d.zeff,
     atomicRadius: d.atomicRadius,                             // pm (Rahm et al. 2016)
-    config: electronConfig(d.subshells),
-    configShort: shortConfig(d.z, d.subshells),
+    config: electronConfig( d.subshells ),
+    configShort: shortConfig( d.z, d.subshells ),
   };
 }
 
 async function loadElements() {
-  const res = await fetch(new URL('../data/elements.json', import.meta.url));
-  if (!res.ok) throw new Error(`Could not load data/elements.json (${res.status})`);
+  const res = await fetch( new URL( '../data/elements.json', import.meta.url ));
+  if( !res.ok ) throw new Error( `Could not load data/elements.json (${ res.status })` );
   const doc = await res.json();
-  return doc.elements.map(fromJson);
+  return doc.elements.map( fromJson );
 }
 
 export const ELEMENTS = await loadElements();
 
-export function elementByZ(z) {
-  return ELEMENTS[z - 1];
+export function elementByZ( z ) {
+  return ELEMENTS[ z - 1 ];
 }
 
 // Next selectable (supported) element from z in direction dir (+1 / -1),
 // passing over skip (the other atom of a pair), or null at the ends.
-export function stepElement(z, dir, skip = null) {
-  for (let k = z + dir; k >= 1 && k <= ELEMENTS.length; k += dir) {
-    if (ELEMENTS[k - 1].supported && k !== skip) return k;
+export function stepElement( z, dir, skip = null ) {
+  for( let k = z + dir; k >= 1 && k <= ELEMENTS.length; k += dir ) {
+    if( ELEMENTS[ k - 1 ].supported && k !== skip ) return k;
   }
   return null;
 }
