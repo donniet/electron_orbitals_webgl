@@ -1,3 +1,6 @@
+#ifndef __LOCAL_GLSL__
+#define __LOCAL_GLSL__
+
 // Physics at a detection's 3-D point: the sign of psi, the local momentum
 // spread (phase and momentum palettes, local streaks). Mirrored in js/math.js.
 //
@@ -93,6 +96,7 @@ mat3 hessLogPsi( Orbital o, vec3 X ) {
       A = transpose( J ) * A * J; \
       V = V * J; \
     }}
+
 vec3 jacobiEigen( mat3 A, out mat3 V ) {
   V = mat3( 1.0 );
   for( int sweep = 0; sweep < 6; sweep++ ) {
@@ -112,3 +116,5 @@ float localMomentum( Orbital o, vec3 X ) {
   float p = o.orb.y * sqrt( lam.x + lam.y + lam.z );
   return p < 1e30 ? max( p, 1e-30 ) : 1e30;               // finite, also at nodes
 }
+
+#endif // __LOCAL_GLSL__

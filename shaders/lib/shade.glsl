@@ -1,3 +1,6 @@
+#ifndef __SHADE_GLSL__
+#define __SHADE_GLSL__
+
 // Rendering: detection counts to RGB. Tone curve per orbital, hue
 // compositing, the dark and white themes; for color mode "nearest", the
 // nearest detection's color with the per-detection palettes and depth fog.
@@ -103,3 +106,22 @@ vec3 nearestRGB( Nearest n ) {
   }
   return shade( chroma, total );
 }
+
+vec3 shadeOrbitals( vec3 P, vec3 D, uvec4 key ) {
+  // Blend: every orbital's tone-mapped count in its own hue, summed.
+  vec2 chroma = vec2( 0.0 );
+  float total = 0.0;
+  int dets;
+  float sat;
+
+  FOR_EACH_ORBITAL( o, i, {                                                  \
+    dets = detections( o, columnRef( o, o.orb.y * P, D ), incKey( key, i )); \
+    sat = toneAmount( dets );                                                \
+    chroma += orbitalChroma( o, sat );                                       \
+    total += sat;                                                            \
+  });
+
+  return shade( chroma, total );
+}
+
+#endif // __SHADE_GLSL__

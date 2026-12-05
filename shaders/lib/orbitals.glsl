@@ -1,3 +1,6 @@
+#ifndef __ORBITALS_GLSL__
+#define __ORBITALS_GLSL__
+
 // Physics: the occupied orbitals and their column densities along a ray,
 // from the 1-D moment tables, and the Poisson count of detections.
 //
@@ -39,6 +42,26 @@ layout( std140 ) uniform Orbitals {
   Orbital uOrbitals[ NUM_ORBITALS ];
 };
 uniform int uCount;
+
+// Visiting order of the slots: largest physical extent first, so a
+// detection near the front is found early and the marches of orbitals lying
+// behind it stop at once (nearestDepthRef's tStop). The result does not
+// depend on the order: a march stops early only once its orbital can no
+// longer be the nearest.
+uniform int uOrder[ NUM_ORBITALS ];
+
+#define FOR_EACH_ORBITAL(o, i, body) \
+  for( int i = 0; i < uCount && i < NUM_ORBITALS; i++ ) { \
+    Orbital o = uOrbitals[ i ]; \
+    body; \
+  }
+
+#define FOR_EACH_ORBITAL_IN_ORDER(o, i, body) \
+  for( int _i = 0; _i < uCount && _i < NUM_ORBITALS; _i++ ) { \
+    int i = uOrder[ _i ]; \
+    Orbital o = uOrbitals[ i ]; \
+    body; \
+  }
 
 // Manual linear interpolation (float textures need not be filterable).
 vec4 momentAt( sampler2D tables, int row, float u ) {
@@ -125,9 +148,11 @@ float columnRef( Orbital o, vec3 P, vec3 d ) {
 // Number of detections of orbital o (in `slot`) on this pixel's ray, given
 // its column colRef (reference units, columnRef): Poisson with mean
 // lambda = occupancy * column (electrons / Bohr^2) * gain. Stream = the slot.
-int detections( Orbital o, float colRef, uvec3 key, int slot ) {
+int detections( Orbital o, float colRef, uvec4 key ) {
   float kappa = o.orb.y;
   float col = kappa * kappa * colRef;
   float lambda = o.orb.x * col * o.orb.w;
-  return poisson( lambda, key, uint( slot ));
+  return poisson( lambda, key );
 }
+
+#endif // __ORBITALS_GLSL__

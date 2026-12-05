@@ -1,3 +1,6 @@
+#ifndef __NEAREST_GLSL__
+#define __NEAREST_GLSL__ 
+
 // Physics: the detection nearest the viewer on a pixel's ray (color mode
 // "nearest"). Mirrored in js/math.js (nearestDepthRef).
 
@@ -11,12 +14,6 @@
 // as the moment tables; single channel. Used to march along a ray.
 uniform sampler2D uRadialTables;
 
-// Visiting order of the slots: largest physical extent first, so a
-// detection near the front is found early and the marches of orbitals lying
-// behind it stop at once (nearestDepthRef's tStop). The result does not
-// depend on the order: a march stops early only once its orbital can no
-// longer be the nearest.
-uniform int uOrder[ NUM_ORBITALS ];
 
 // Radial factor q2 at u (manual lerp, 0 beyond the table).
 float radialAt( int row, float u ) {
@@ -89,20 +86,24 @@ struct Nearest {
 // independent draws from its density along the ray, so its nearest sits at
 // cumulative fraction 1 - v^(1/k) from the front (v uniform); the march
 // stops early once it is behind the nearest found so far.
-Nearest nearestDetection( vec3 p, vec3 d, uvec3 key ) {
+Nearest nearestDetection( vec3 p, vec3 d, uvec4 key ) {
   Nearest n = Nearest( -1, 0, NO_DETECTION, vec3( 0.0 ));
-  for( int j = 0; j < uCount && j < NUM_ORBITALS; j++ ) {
-    int i = uOrder[ j ];                          // slot: random streams follow it
-    Orbital o = uOrbitals[ i ];
-    float kappa = o.orb.y;
-    vec3 P = kappa * p;                         // scaled ray: P + (kappa t) d
-    float colRef = columnRef( o, P, d );
-    int k = detections( o, colRef, key, i );
-    if( k == 0 ) continue;
-    float v = u01( pcg4d( uvec4( key, STREAM_NEAREST + uint( i ))).x );
-    float massRef = uCut != 0.0 ? 0.5 * colRef : colRef;       // the marched part
-    float tRef = nearestDepthRef( o, P, d, k, massRef, v, n.t * kappa );
-    if( tRef / kappa > n.t ) n = Nearest( i, k, tRef / kappa, P + tRef * d );
-  }
+  
+  FOR_EACH_ORBITAL_IN_ORDER(o, i, { \
+    float kappa = o.orb.y; \
+    vec3 P = kappa * p; \
+    float colRef = columnRef( o, P, d ); \
+    int k = detections( o, colRef, incKey( key, i )); \
+    if( k == 0 ) \
+      continue; \
+    float v = u01( pcg4d( incKey( key, STREAM_NEAREST + uint( i ))).x ); \
+    float massRef = uCut != 0.0 ? 0.5 * colRef : colRef; \
+    float tRef = nearestDepthRef( o, P, d, k, massRef, v, n.t * kappa ); \
+    if( tRef / kappa > n.t ) \
+      n = Nearest( i, k, tRef / kappa, P + tRef * d ); \
+  })
+
   return n;
 }
+
+#endif // __NEAREST_GLSL__

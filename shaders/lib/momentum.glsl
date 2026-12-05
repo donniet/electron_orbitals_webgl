@@ -1,3 +1,6 @@
+#ifndef __MOMENTUM_GLSL__
+#define __MOMENTUM_GLSL__
+
 // Physics: a momentum for each detection, drawn as its streak (prototype).
 // Mirrored in js/math.js.
 //
@@ -37,11 +40,11 @@ uniform int   uStreakMode;
 
 // Unit momentum direction with density A(p)^2: rejection from the uniform
 // sphere against the bound c2.w (s: uniform).
-vec3 momentumDirection( Orbital o, uvec3 key ) {
+vec3 momentumDirection( Orbital o, uvec4 key ) {
   bool isS = o.kind.x < 0.5;
   vec3 dir = vec3( 0.0, 0.0, 1.0 );
   for( int j = 0; j < MOMENTUM_TRIES; j++ ) {
-    uvec4 r = pcg4d( uvec4( key, STREAM_MOMENTUM_DIR + uint( j )));
+    uvec4 r = pcg4d( incKey( key, STREAM_MOMENTUM_DIR + uint( j )));
     float z = 2.0 * u01( r.x ) - 1.0;
     float s = sqrt( max( 0.0, 1.0 - z * z ));
     float ph = TWO_PI * u01( r.y );
@@ -69,15 +72,16 @@ float momentumQ( int row, float F ) {
 // uStreakLen and clamped to STREAK_R.
 //  global: q * direction from the whole momentum distribution;
 //  local:  a Gaussian sample with covariance T (negative part dropped).
-vec2 streakHalf( Orbital o, uvec3 key, vec3 X ) {
+vec2 streakHalf( Orbital o, uvec4 key, vec3 X ) {
   vec3 p;
   if( uStreakMode == 0 ) {
     vec3 dir = momentumDirection( o, key );
-    p = momentumQ( int( o.kind.y + 0.5 ), u01( pcg4d( uvec4( key, STREAM_MOMENTUM_Q )).x )) * dir;
+    p = momentumQ( int( o.kind.y + 0.5 ), 
+      u01( pcg4d( incKey( key, STREAM_MOMENTUM_Q )).x )) * dir;
   } else {
     mat3 V;
     vec3 lam = max( jacobiEigen( -0.5 * hessLogPsi( o, X ), V ), 0.0 );
-    vec4 r = vec4( pcg4d( uvec4( key, STREAM_MOMENTUM_LOCAL )) >> 8u ) * ( 1.0 / 16777216.0 );
+    vec4 r = vec4( pcg4d( incKey( key, STREAM_MOMENTUM_LOCAL )) >> 8u ) * ( 1.0 / 16777216.0 );
     vec2 m = sqrt( -2.0 * log( 1.0 - r.xz ));                 // Box-Muller, 1 - u in (0, 1]
     vec3 z = vec3( m.x * cos( TWO_PI * r.y ), m.x * sin( TWO_PI * r.y ), m.y * cos( TWO_PI * r.w ));
     vec3 zV = transpose( V ) * z;                            // z in the eigenbasis
@@ -91,3 +95,5 @@ vec2 streakHalf( Orbital o, uvec3 key, vec3 X ) {
   if( !( len < 1e30 )) return vec2( 0.0 );                    // non-finite at a node
   return len > float( STREAK_R ) ? h * ( float( STREAK_R ) / len ) : h;
 }
+
+#endif // __MOMENTUM_GLSL__

@@ -21,6 +21,14 @@ precision highp sampler2D;
 
 #include "lib/shade.glsl"
 
+#ifndef COLOR_MODE_BLEND
+#define COLOR_MODE_BLEND 0
+#endif
+
+#ifndef COLOR_MODE_NEAREST
+#define COLOR_MODE_NEAREST 1
+#endif
+
 uniform uint uSeed;          // per-frame random seed
 uniform int  uColorMode;     // 0 = blend every orbital's detections;
                              // 1 = only the orbital with the nearest detection
@@ -32,21 +40,16 @@ flat in vec3 vD;             // unit direction
 out vec4 outColor;
 
 void main() {
-  uvec3 key = uvec3( uvec2( gl_FragCoord.xy ), uSeed );
+  uvec4 key = uvec4( uvec2( gl_FragCoord.xy ), uSeed, 0 );
   vec3 rgb;
-  if( uColorMode == 0 ) {
-    // Blend: every orbital's tone-mapped count in its own hue, summed.
-    vec2 chroma = vec2( 0.0 );
-    float total = 0.0;
-    for( int i = 0; i < uCount && i < NUM_ORBITALS; i++ ) {
-      Orbital o = uOrbitals[ i ];
-      float sat = toneAmount( detections( o, columnRef( o, o.orb.y * vP, vD ), key, i ));
-      chroma += orbitalChroma( o, sat );
-      total += sat;
-    }
-    rgb = shade( chroma, total );
-  } else {
+  switch( uColorMode ) {
+  case COLOR_MODE_NEAREST:
     rgb = nearestRGB( nearestDetection( vP, vD, key ));
+    break;
+  case COLOR_MODE_BLEND:
+  default:
+    rgb = shadeOrbitals( vP, vD, key );
+    break;
   }
   outColor = vec4( rgb, 1.0 );
 }
