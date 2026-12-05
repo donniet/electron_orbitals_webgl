@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>frames: running…</title>
+  <!-- Frame comparison harness; tests/frames.py runs it (see the header of
+       tests/frames.js). The iframe sits at the top left, inside the window,
+       so the browser never throttles it as offscreen. -->
+  <style>
+    body { margin: 0; background: #111; color: #ddd; font: 12px ui-monospace, monospace; }
+    iframe { position: fixed; left: 0; top: 0; border: 0; }
+    pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <pre id="out"></pre>
+  <script type="module" src="frames.js"></script>
+</body>
+</html>

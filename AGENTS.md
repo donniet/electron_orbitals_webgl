@@ -16,10 +16,12 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 
 - Pure JavaScript (ES modules) / HTML / CSS. **No libraries, no build step,
   no package manager.** Python tools use the **standard library only**.
-- Serve the repo root with the standard server — there is no custom server:
+- The app needs only a static server of the repo root; there is no app
+  server. For development and tests use `tests/server.py` (stdlib), which
+  is `python3 -m http.server` without browser caching:
 
   ```sh
-  python3 -m http.server 8000
+  python3 tests/server.py 8000
   # app:    http://localhost:8000/
   # print:  http://localhost:8000/print.html?z=26   (the app's Print… button passes the view)
   # tests:  http://localhost:8000/tests/test.html
@@ -27,9 +29,9 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
   # bench:  http://localhost:8000/tests/bench.html?z=36,86   (also &color=blend, &cut=1)
   ```
 
-  `http.server` lets browsers cache. After editing JS or `.glsl` files,
-  hard-reload; in headless Chrome use a **fresh `--user-data-dir`**, or a
-  stale module can mix with new ones (this has caused false test failures).
+  With a caching server (`http.server`), a stale module can mix with new
+  ones after an edit (this has caused false test failures): hard-reload.
+  In headless Chrome use a **fresh `--user-data-dir`** for every run either way.
 
 ## Layout
 
@@ -65,7 +67,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/popover.js` | A bar button's row above it (palette picker, Exposure, Tone and Depth fog sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |
-| `tests/` | `test.html` + `tests.js` (browser, incl. GPU), `video.html` + `video.js` (encoders, muxers, recording; real time), `test_*.py` (stdlib unittest), `bench.*` (frame-time probe). |
+| `tests/` | `test.html` + `tests.js` (browser, incl. GPU), `video.html` + `video.js` (encoders, muxers, recording; real time), `test_*.py` (stdlib unittest), `frames.py` + `frames.html`/`frames.js` (what the app draws for a list of URL states, hashed from its canvases; compares with a git revision), `server.py` (no-cache dev server), `bench.*` (frame-time probe). |
 
 ## Physics and math (don't break these)
 
@@ -93,7 +95,8 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 - **Randomness:** counter-based `pcg4d(x, y, frameSeed, stream)`; uniforms
   from the top 24 bits (`[0,1)`, never 1.0). **Poisson:** inversion for
   λ < 10 (with a tail guard), PTRS (Hörmann 1993) for λ ≥ 10. Keep the shader
-  and `js/math.js` mirrors in sync.
+  and `js/math.js` mirrors in sync. The streams (keys) are listed in
+  `shaders/lib/random.glsl`; the tests cannot see them, `tests/frames.py` can.
 - **Display:** noise must map 1:1 onto device pixels (ResizeObserver
   `devicePixelContentBoxSize`). Reduced resolution renders 1/k into a
   framebuffer and blits by exactly k; pane splits fall on multiples of k.
@@ -131,11 +134,26 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 
 ## Verifying changes
 
-Run all of these for anything non-trivial; report results honestly.
+The checks below are meant to be deterministic: the same tree gives the
+same result on every run (`frames.py` and `tests/test.html` are verified to
+be). A failure or a difference is information about the code (or about
+the check), never noise, so **do not rerun a check hoping it goes
+away, and do not run things in duplicate "to be sure"**. If a result looks
+random, the method is wrong; find out why (see Pitfalls) before anything
+else.
+
+### Which checks
+
+| Change | Checks |
+|---|---|
+| Anything non-trivial | unit tests and `tests/test.html` (below); `tests/video.html` when recording, encoding or the renderer change |
+| Should not change what the app draws (refactor, file move, cleanup, performance) | `python3 tests/frames.py --against main`: expect `all SAME` |
+| Changes what the app draws on purpose | `frames.py --against main --save DIR`: DIFF exactly where expected, SAME elsewhere; look at the PNGs; measure claims (below) |
+| UI, layout, CSS, the dock or the controls on the view | screenshots, looked at (below): not for pixel comparisons |
 
 ```sh
-python3 -m unittest discover tests
-python3 -m http.server 8000 &
+python3 tests/server.py 8000 &                     # no-cache server (see the top)
+python3 -m unittest discover tests                 # expect: OK
 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
   --enable-unsafe-swiftshader --user-data-dir="$(mktemp -d)" \
   --virtual-time-budget=200000 --dump-dom http://localhost:8000/tests/test.html \
@@ -146,35 +164,101 @@ timeout 240 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
   --enable-unsafe-swiftshader --user-data-dir="$(mktemp -d)" \
   --enable-logging=stderr --v=0 http://localhost:8000/tests/video.html 2>&1 \
   | grep -m1 -o 'TESTS.*'                          # expect: TESTS PASS n/n
+# What the app draws, against a revision (runs its own servers; ~1 min):
+timeout 1200 python3 tests/frames.py --against main   # expect: all SAME (exit 0)
 ```
 
-- **Recordings:** check real files with `ffprobe -count_frames` (codec, size,
-  frame count, duration) and `ffmpeg -v error -i FILE -f null -` (decodes
-  cleanly). Quality presets were calibrated by comparing source frames
-  (`record({ onFrame })`) with decoded ones; re-check by eye if they change.
+### Frames: `tests/frames.py`
 
-- **Screenshots** with `--screenshot` and `--window-size` (desktop 1400×1000,
-  1366×768, phone `--window-size=390,844 --force-device-scale-factor=2`).
-  Look at them; check overlaps, clipping and both themes.
-- **Reproducible frames:** URL options `?z=26&debug=1&paused=1&spin=0&res=full`
-  (also `z2=` for a second atom, `mode=white`, `equalize=1`, `scale=fixed`, `cut=1`,
-  `color=blend` (default is nearest), `scheme=`, `record=1`, `overlay=0` /
-  `overlay=details` (the eye),
-  `density=`, `hide=`, `pick=3d`; for screenshots of things hover opens,
-  `unfold=3d` or `unfold=core:Ar`, `palettes=open`, `open=exposure`,
-  `open=tone` or `open=fog`; the view's settings, also `q=` and `zoom=`, are
-  listed in `js/settings.js`, the app's own at the top of `js/main.js`). Use these for **pixel-identical before/after comparisons** when a
-  change should not alter output (refactors, file moves).
-- For numeric/visual claims (noise quality, alignment, performance), measure:
-  spectra/autocorrelation of screenshots, GPU readbacks in a test, the bench
-  page. In headless Chrome, `performance.now()` stalls under
-  `--virtual-time-budget`; capture bench output via `console.log` and
-  `--enable-logging=stderr` instead.
-- Things headless can't do (long-press, shift-click, real-device fps, touch):
-  say so and ask the owner to check.
+It loads the app in headless Chrome for each case of a list of URL states
+(`CASES` in `tests/frames.js`: blend, nearest, cut-away, fog, dense
+(Poisson PTRS), white, phase and momentum palettes, pairs, hidden orbitals,
+zoom, streaks, half resolution, no overlay), waits until the frame has
+settled, and hashes the WebGL and overlay canvases read back directly.
+`--against REV` exports REV with `git archive` and runs the same harness
+on it; the working tree side includes uncommitted changes. Each case
+reports SAME, `DIFF (gl)` (the noise), `DIFF (overlay)` (labels, ring,
+axes) or `DIFF (size)`; exit status 0 all SAME, 1 differences, 2 a case
+did not settle or errored (no verdict). UNSETTLED means the frame was
+still changing after 40 s: a case that animates (no `paused=1`, a spin) or
+an app that keeps redrawing; ERROR, that the app showed an error or never
+drew. Hashes are for comparing on one machine: another Chrome or
+SwiftShader version may rasterize differently. `--case name:query` (repeatable)
+replaces the list, e.g. to narrow a difference down; `--save DIR` writes
+each tree's canvases as PNGs (`compare -metric AE a.png b.png diff.png`
+counts and marks the differing pixels).
+
+- Its hashes are reproducible (five runs byte-identical), and it catches
+  small changes (`NEAREST_STEPS` 48 → 47 gives `DIFF (gl)` in nearest
+  color and SAME in blend).
+- A DIFF is a real change. Find its cause: narrow it to cases with
+  `--case`, then to a file by reverting one file at a time, then measure at
+  the source (a GPU readback or the CPU mirror) rather than reasoning from
+  pictures.
+- It covers the app's view (`/`), not the print page, the video frames or
+  DOM controls. Add a case to `CASES` when a feature needs one (keep
+  `overlay=details` out: it shows the frame rate).
+
+### Screenshots: for looking, not comparing
+
+`--screenshot` with `--window-size` (desktop 1400×1000, 1366×768, phone
+`--window-size=390,844 --force-device-scale-factor=2`). Look at them:
+overlaps, clipping, both themes. Do **not** compare screenshots pixel by
+pixel: while the page lays out, the view changes size a few times, and a
+screenshot sometimes captures an earlier frame scaled to the final size
+(vertically stretched noise), so screenshots of unchanged code differ.
+`frames.py` exists for comparisons.
+
+Reproducible frames for screenshots (and for `frames.py` cases, which add
+the first four): URL options `?z=26&debug=1&paused=1&spin=0&res=full`
+(also `z2=` for a second atom, `mode=white`, `equalize=1`, `scale=fixed`,
+`cut=1`, `color=blend` (default is nearest), `scheme=`, `record=1`,
+`overlay=0` / `overlay=details` (the eye), `density=`, `hide=`, `pick=3d`;
+for things hover opens, `unfold=3d` or `unfold=core:Ar`, `palettes=open`,
+`open=exposure`, `open=tone` or `open=fog`; the view's settings, also `q=`
+and `zoom=`, are listed in `js/settings.js`, the app's own at the top of
+`js/main.js`).
+
+### Measuring
+
+- For numeric/visual claims (noise quality, alignment, performance),
+  measure: spectra/autocorrelation of frames (`frames.py --save`), GPU
+  readbacks in a test, the bench page. In headless Chrome,
+  `performance.now()` stalls under `--virtual-time-budget`; capture bench
+  output via `console.log` and `--enable-logging=stderr` instead.
+- A temporary probe (a `console.log` in the app, read with
+  `--enable-logging=stderr --v=0`; a throwaway page under `tests/`) is
+  fine for finding a cause; delete it before committing. Give
+  `--screenshot` a real file when a run is only for its console output:
+  with `--screenshot=/dev/null` no console lines came out.
+- Things headless can't do (long-press, shift-click, real-device fps,
+  touch, the GPU path on real hardware): say so and ask the owner to check.
 - When a test fails, find out whether the test or the code is wrong before
   changing either; tune tests only with a stated reason.
 - Wrap long-running commands in `timeout`.
+
+### Pitfalls that have cost time
+
+- **Screenshots of unchanged code differ** (stretched noise): a capture
+  race, above. Use `frames.py`.
+- **Stale modules** after an edit: a caching server. Use `tests/server.py`
+  and a fresh `--user-data-dir`.
+- **Random streams are not covered by the unit tests.** The CPU mirrors
+  (`js/math.js` `poisson`, ...) take a `rand()` callback, so the GPU tests
+  compare distributions and per-pixel results of the mirrored functions,
+  not which `pcg4d` key the shader hashes. A changed key (stream layout in
+  `shaders/lib/random.glsl`) passes every test and changes the picture;
+  only `frames.py` sees it.
+- **Readbacks change what they measure.** Repeated `getImageData` on a 2-D
+  canvas makes Chrome move it to software rendering, and Chrome
+  accelerates some 2-D canvases and not others from run to run; the two
+  paths anti-alias lines differently. `frames.py` polls only the WebGL
+  canvas, reads the overlay once, and runs Chrome with
+  `--disable-accelerated-2d-canvas`. Calling `getContext` on a canvas the
+  app has not set up yet creates the context, with the wrong attributes.
+- **Headless virtual time:** a newly added iframe's
+  `requestAnimationFrame` sometimes never runs right after another was
+  removed (`frames.js` waits between cases).
 
 ## Charts and color
 
