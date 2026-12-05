@@ -1410,6 +1410,16 @@ test( 'GPU streaks without float render targets: canStreak is false and the fram
   assert( px.every(( v, i ) => v === plain[ i ]), 'differs from the plain nearest render' );
 });
 
+test( 'momentum button: disabled, and its tooltip says why, without float render targets or under X-ray', () => {
+  const m = COMMANDS.find( c => c.button === 'v-momentum' );
+  const no = { canStreak: false, color: 'nearest', streaks: false };
+  const xray = { canStreak: true, color: 'blend', streaks: false };
+  const on = { canStreak: true, color: 'nearest', streaks: 'local' };
+  assert( m.disabled( no ) && /EXT_color_buffer_float/.test( m.tip( no )), m.tip( no ));
+  assert( m.disabled( xray ) && /X-ray OFF/.test( m.tip( xray )), m.tip( xray ));
+  assert( !m.disabled( on ) && /Momentum lines: on/.test( m.tip( on )), m.tip( on ));
+});
+
 await testAsync( 'app: Momentum follows the URL, needs nearest color, m toggles off/local', async () => {
   const f = await loadApp( 'z=5&paused=1&spin=0&streaks=local' );
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel ), st = app.state;

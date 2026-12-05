@@ -95,9 +95,11 @@ export const COMMANDS = [
     },
     disabled: s => s.color === 'blend' || s.canStreak === false,
     pressed: s => !!s.streaks && s.color !== 'blend',
-    tip: s => ( s.color === 'blend'
-      ? `Momentum lines need X-ray OFF. ${ MOMENTUM_WHAT }`
-      : `Momentum lines: ${ s.streaks ? 'on. Click for detection dots.' : 'off. Click to show them.' } ${ MOMENTUM_WHAT }` ),
+    tip: s => ( s.canStreak === false
+      ? `Momentum lines need float render targets (WebGL's EXT_color_buffer_float), which this browser does not offer. ${ MOMENTUM_WHAT }`
+      : s.color === 'blend'
+        ? `Momentum lines need X-ray OFF. ${ MOMENTUM_WHAT }`
+        : `Momentum lines: ${ s.streaks ? 'on. Click for detection dots.' : 'off. Click to show them.' } ${ MOMENTUM_WHAT }` ),
   },
   {
     // Its button is a value control (js/valueui.js), disabled under X-ray; the key turns X-ray off.
