@@ -10,7 +10,9 @@
 // the output resolution (same bohr-per-pixel scale as the crop, so what is
 // inside the crop rectangle is what the video shows). With two atoms the
 // output is split into its own panes, each centred on its atom (paneCrops
-// gives the matching rectangle in each on-screen pane).
+// gives the matching rectangle in each on-screen pane). With labels on, the
+// frame has the overlay and, in its corner, the orbital controls, drawn
+// (js/orbitalchips.js) as the view shows them in DOM over its canvas.
 //
 // Blending: each video frame can be the average of several rendered frames
 // (sub-frames), like a longer exposure: less noise, and with spin a motion
@@ -19,6 +21,7 @@
 import { createRenderer, splitViews } from './renderer.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
 import { drawOverlay } from './overlay.js';
+import { drawOrbitalChips } from './orbitalchips.js';
 import { muxMp4 } from './mux-mp4.js';
 import { muxWebm } from './mux-webm.js';
 
@@ -250,6 +253,7 @@ export async function supportedFormats( w, h, fps, quality ) {
  * Render and encode a video. Options:
  *   tables, state     the app's tables and (live) state; copied, not changed
  *   views             [{ element, visible }] panes, as in main.js
+ *   pick              the orbital pick (app.orbPick), for the orbital controls
  *   view              { width, height, bohrPerPixel, dpr }: the on-screen view
  *                     (device px), its scale and device pixel ratio
  *   width, height     output size (even)
@@ -264,7 +268,7 @@ export async function supportedFormats( w, h, fps, quality ) {
  * Resolves to { blob, filename, frames, bytes }.
  */
 export async function record( opts ) {
-  const { tables, state, views, view, width, height, fps, duration, grain = 2, blend = 1,
+  const { tables, state, views, pick = null, view, width, height, fps, duration, grain = 2, blend = 1,
     formatId, quality = 'high', onProgress = () => {}, onFrame = null, signal } = opts;
   const format = FORMATS.find( f => f.id === formatId );
   if( !format ) throw new Error( `Unknown format ${ formatId }` );
@@ -278,12 +282,13 @@ export async function record( opts ) {
   const renderer = createRenderer( glCanvas, tables );
   const averager = blend > 1 ? createAverager( renderer.gl, width, height ) : null;
   const image = averager ? averager.canvas : glCanvas;   // the video frame without overlay
-  let source = image, compose = null, overlay = null;
+  let source = image, compose = null, overlay = null, chips = null;
   if( state.overlay ) {
     overlay = document.createElement( 'canvas' );
     compose = document.createElement( 'canvas' );
-    overlay.width = compose.width = width;
-    overlay.height = compose.height = height;
+    chips = document.createElement( 'canvas' );
+    overlay.width = compose.width = chips.width = width;
+    overlay.height = compose.height = chips.height = height;
     source = compose;
   }
 
@@ -310,6 +315,10 @@ export async function record( opts ) {
     baseHalf: null,
   };
   const overlayScale = view.dpr / crop.scale;   // keep the overlay's on-screen proportions
+  if( chips ) {                                  // the same in every frame
+    drawOrbitalChips( chips, { atoms: views.map( v => v.element ), visible: state.visible, pick,
+      mode: state.mode, scale: overlayScale });
+  }
   try {
     for( let i = 0; i < plan.n; i++ ) {
       if( signal?.aborted ) throw new DOMException( 'Recording cancelled', 'AbortError' );
@@ -329,6 +338,7 @@ export async function record( opts ) {
         const ctx = compose.getContext( '2d' );
         ctx.drawImage( image, 0, 0 );
         ctx.drawImage( overlay, 0, 0 );
+        ctx.drawImage( chips, 0, 0 );
       }
       if( onFrame ) onFrame( source, i );
       const frame = new VideoFrame( source, { timestamp: Math.round( i * frameUs ), duration: Math.round( frameUs )});

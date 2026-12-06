@@ -4,7 +4,7 @@
 // "PASS n/n" or "FAIL k/n" so headless runs can read it.
 
 import { ELEMENTS, ORBITALS, aufbau, hundFill, stepElement, nobleCore } from '../js/elements.js';
-import { commonCore, configChips, configModel, shownState } from '../js/orbitalpick.js';
+import { commonCore, configChips, chipRows, configModel, shownState } from '../js/orbitalpick.js';
 import { paletteIcon } from '../js/paletteicons.js';
 import { lobeLoops, DEFAULT_LEVEL } from '../js/orbicons.js';
 import { traceLobes } from '../js/lobetrace.js';
@@ -792,6 +792,17 @@ test( 'orbital pick: configuration chips are the union, with counts per atom', (
   assert( rn.cores[ 0 ].own.map( x => x.id ).join() === '4d,5s,5p' && rn.cores[ 0 ].inner === 'Kr', 'Rn: [Xe] = [Kr] 4d 5s 5p' );
   const h = configChips([ EL( 'H' )]);
   assert( h.cores.length === 0 && h.subs.map( c => c.id ).join() === '1s', 'H: 1s only' );
+});
+
+test( 'chipRows: the chips, menus and fans the controls (DOM and video) show', () => {
+  const { list, pop } = chipRows([ EL( 'Fe' ), EL( 'Kr' )]);
+  assert( list.map( c => `${ c.key }:${ c.count ?? '' }` ).join( ' ' ) === 'core:Ar: 3d:6|10 4s:2|2 4p:–|6', JSON.stringify( list ));
+  assert( list[ 0 ].core === 3 && list[ 0 ].shape === '0:' && list[ 1 ].shape === '2:xy' && list[ 1 ].unfold === '3d', 'shapes, rings, unfold' );
+  const rows = pop.map( r => ( r.menu ? `menu ${ r.menu }: ` : `fan ${ r.fan }: ` ) + r.items.map( i => i.key ).join( ' ' ));
+  assert( rows[ 0 ] === 'menu Ar: core:Ne 3s 3p' && rows[ 2 ] === 'menu He: 1s', rows.join( ' / ' ));
+  const fan = pop.find( r => r.fan === '3d' );
+  assert( fan.items.length === 5 && fan.items.every( i => i.pips.length === 2 && i.pips[ 1 ] === '↑↓' ), 'Kr: every 3d pair filled' );
+  assert( pop.findIndex( r => r.fan ) === 3, 'menus first, then fans' );
 });
 
 test( 'orbital pick (config): solo, one level up, add, valence, core', () => {

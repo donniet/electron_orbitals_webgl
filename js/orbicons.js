@@ -21,9 +21,6 @@ for( const o of ORBITALS ) {
 /** The orbital (any shell) standing for shape key 'l:m' ('1:x', '2:z2', '0:'). */
 export const shapeOrbital = key => SHAPES.get( key );
 
-/** Family icons (s, p, d, f) use one member each; f's (six lobes in the xy plane) differs from d's clover. */
-export const FAMILY_SHAPE = [ '0:', '1:x', '2:xy', '3:y(3x2-y2)' ];
-
 /** Short axis label for shape key 'l:m' (HTML with superscripts). */
 export function axisLabel( key ) {
   const o = shapeOrbital( key );
@@ -63,7 +60,30 @@ export function lobeLoops( key, level = DEFAULT_LEVEL ) {
   if( !loops ) throw new Error( `icons/lobes.svg has no outline for ${ key } at level ${ level } (run tools/gen_icons.py)` );
   return loops;
 }
-const lobePath = key => lobeLoops( key ).map( l => l.d ).join( '' );
+
+/**
+ * An icon's outline as SVG path data in the 18-unit box: a shape's lobes
+ * (filled even-odd), or for a noble-gas core (`core` = its number of closed
+ * shells) nested rings (not filled).
+ */
+export function iconPath( key, core = 0 ) {
+  if( !core ) return lobeLoops( key ).map( l => l.d ).join( '' );
+  let d = '';
+  for( let s = 1; s <= core; s++ ) {
+    const r = ( 8.4 * s ) / core;
+    d += `M${ 9 - r } 9a${ r } ${ r } 0 1 0 ${ 2 * r } 0a${ r } ${ r } 0 1 0 ${ -2 * r } 0`;
+  }
+  return d;
+}
+
+/** Whether an axis name is too long to read inside its icon (most f): it goes under it. */
+export const labelUnder = label => [ ...label ].length > 5;
+
+/** Font size (18-unit box) of the name set inside an icon: smaller for longer names. */
+export function labelSize( label ) {
+  const len = [ ...label ].length;
+  return len <= 2 ? 7 : len <= 4 ? 5.6 : 4.4;
+}
 
 // ------------------------------------------------------------ icons
 
@@ -81,18 +101,9 @@ export function lobeIcon( key, label, size = 34, { core = 0 } = {}) {
   svg.setAttribute( 'viewBox', '0 0 18 18' );
   const shape = document.createElementNS( NS, 'path' );
   shape.setAttribute( 'class', 'v-lobe-shape' );
-  if( core ) {
-    let d = '';
-    for( let s = 1; s <= core; s++ ) {
-      const r = ( 8.4 * s ) / core;
-      d += `M${ 9 - r } 9a${ r } ${ r } 0 1 0 ${ 2 * r } 0a${ r } ${ r } 0 1 0 ${ -2 * r } 0`;
-    }
-    shape.setAttribute( 'd', d );
-    shape.setAttribute( 'fill', 'none' );
-  } else {
-    shape.setAttribute( 'd', lobePath( key ));
-    shape.setAttribute( 'fill-rule', 'evenodd' );
-  }
+  shape.setAttribute( 'd', iconPath( key, core ));
+  if( core ) shape.setAttribute( 'fill', 'none' );
+  else shape.setAttribute( 'fill-rule', 'evenodd' );
   svg.append( shape );
   if( label ) {
     const t = document.createElementNS( NS, 'text' );
@@ -101,8 +112,7 @@ export function lobeIcon( key, label, size = 34, { core = 0 } = {}) {
     t.setAttribute( 'y', '9' );
     t.setAttribute( 'text-anchor', 'middle' );
     t.setAttribute( 'dominant-baseline', 'central' );
-    const len = [ ...label ].length;
-    t.setAttribute( 'font-size', String( len <= 2 ? 7 : len <= 4 ? 5.6 : 4.4 ));
+    t.setAttribute( 'font-size', String( labelSize( label )));
     t.textContent = label;
     svg.append( t );
   }

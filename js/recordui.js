@@ -98,7 +98,7 @@ export function createRecorderUI( ctx ) {
     render();
     try {
       result = await record({
-        tables: app.tables, state: { ...app.state }, views: ctx.views(), view: ctx.viewInfo(),
+        tables: app.tables, state: { ...app.state }, views: ctx.views(), pick: app.orbPick, view: ctx.viewInfo(),
         width: w, height: h, fps: settings.fps, duration: duration(), grain: settings.grain, blend: settings.blend,
         formatId: settings.format, quality: settings.quality, signal: abort.signal,
         onProgress: ( i, n ) => { progress = [ i, n ]; updateProgress(); },

@@ -283,16 +283,25 @@ await atest( 'record: blend averages the sub-frames exactly', async () => {
 await atest( 'record: overlay composited, cancel via AbortSignal', async () => {
   const state = recState({ overlay: true, spin: null });
   const ac = new AbortController();
-  let frames = 0, lit = 0;
+  let frames = 0, lit = 0, chipLit = 0;
   const p = record({
     tables: TABLES, state, views: [{ element: state.element, visible: state.visible }], view: VIEW,
     width: 320, height: 240, fps: 30, duration: { seconds: 10 }, grain: 1, formatId: 'mp4-h264',
     onFrame: ( canvas, i ) => {
-      if( i === 0 ) {   // tile label top-left: some bright pixels there
+      if( i === 0 ) {   // tile label top-left, the 1s chip bottom-right: some bright pixels there
         const c = document.createElement( 'canvas' ); c.width = 80; c.height = 80;
-        const ctx = c.getContext( '2d' ); ctx.drawImage( canvas, 0, 0 );
-        const px = ctx.getImageData( 0, 0, 80, 80 ).data;
-        for( let j = 0; j < px.length; j += 4 ) if( px[ j ] + px[ j + 1 ] + px[ j + 2 ] > 300 ) lit++;
+        const ctx = c.getContext( '2d' );
+        const bright = () => {
+          const px = ctx.getImageData( 0, 0, 80, 80 ).data;
+          let n = 0;
+          for( let j = 0; j < px.length; j += 4 ) if( px[ j ] + px[ j + 1 ] + px[ j + 2 ] > 300 ) n++;
+          return n;
+        };
+        ctx.drawImage( canvas, 0, 0 );
+        lit = bright();
+        ctx.fillRect( 0, 0, 80, 80 );
+        ctx.drawImage( canvas, 80 - canvas.width, 80 - canvas.height );
+        chipLit = bright();
       }
     },
     onProgress: i => { frames = i; if( i === 5 ) ac.abort(); },
@@ -303,6 +312,7 @@ await atest( 'record: overlay composited, cancel via AbortSignal', async () => {
   assert( err && err.name === 'AbortError', `expected AbortError, got ${ err }` );
   assert( frames === 5, `stopped after ${ frames } frames` );
   assert( lit > 200, `overlay tile not drawn (${ lit } bright px)` );
+  assert( chipLit > 50, `orbital chip not drawn (${ chipLit } bright px)` );
 });
 
 // ------------------------------------------------------------ report

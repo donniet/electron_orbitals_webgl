@@ -71,6 +71,44 @@ export function configChips( atoms ) {
   return { cores, subs: occupied.filter( sh => !( outer && outer.ids.includes( sh.id ))).map( chip )};
 }
 
+// Shape keys ('l:m', js/orbicons.js) of the family icons s, p, d, f; f's
+// (six lobes in the xy plane) differs from d's clover.
+const FAMILY_SHAPE = [ '0:', '1:x', '2:xy', '3:y(3x2-y2)' ];
+const pip = n => ( n === 2 ? '↑↓' : n === 1 ? '↑' : '·' );
+const shellsIn = symbol => new Set( Object.keys( NOBLE_CORES.find(([ s ]) => s === symbol )[ 2 ]).map( id => id[ 0 ])).size;
+
+/**
+ * What the orbital controls show, for the DOM (js/orbitalui.js) and for
+ * video frames (js/orbitalchips.js) alike:
+ *   list   the chips in a row: the outermost core, then the subshells
+ *   pop    the stack above them, bottom first: each core's menu (outermost
+ *          first), then every p/d/f subshell's axis fan; { menu: symbol,
+ *          items } or { fan: subshell id, items }
+ * A chip is { key, label, shape, unfold, count, core }: shape the icon's
+ * shape key, unfold the menu or fan a held hover opens, count the electron
+ * superscript (one per atom: '6', or '6|10' for a pair), core the number of
+ * a core's closed shells (its icon's rings). An axis item of a fan is
+ * { key, shape, pips }: pips one '↑↓' / '↑' / '·' per atom.
+ */
+export function chipRows( atoms ) {
+  const { cores, subs } = configChips( atoms );
+  const count = counts => ( atoms.length > 1 ? counts.map( c => c || '–' ).join( '|' ) : String( counts[ 0 ]));
+  const subChip = c => ({ key: c.id, label: c.id, shape: FAMILY_SHAPE[ c.l ], unfold: c.l > 0 ? c.id : null,
+    count: count( c.counts ), core: 0 });
+  const coreChip = symbol => ({ key: `core:${ symbol }`, label: `[${ symbol }]`, shape: '0:', unfold: `core:${ symbol }`,
+    count: null, core: shellsIn( symbol ) });
+  const all = [ ...cores.flatMap( c => c.own ), ...subs ];
+  return {
+    list: [ ...( cores.length ? [ coreChip( cores[ 0 ].symbol )] : []), ...subs.map( subChip )],
+    pop: [
+      ...cores.map( c => ({ menu: c.symbol, items: [ ...( c.inner ? [ coreChip( c.inner )] : []), ...c.own.map( subChip )]})),
+      ...all.filter( c => c.l > 0 ).map( c => ({ fan: c.id, items: orbitalsOf( c.id ).map( i => ({
+        key: ORBITALS[ i ].id, shape: `${ c.l }:${ ORBITALS[ i ].m }`, pips: atoms.map( el => pip( el.occupancy[ i ])),
+      }))})),
+    ],
+  };
+}
+
 const orbitalByKey = new Map( ORBITALS.map(( o, i ) => [ o.id, i ]));
 const coreOf = key => ( key.startsWith( 'core:' ) ? NOBLE_CORES.find(([ symbol ]) => `core:${ symbol }` === key ) : null );
 // The subshell a subshell or orbital key belongs to (null for other keys).

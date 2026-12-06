@@ -16,11 +16,11 @@
 // The controls keep no state: what is shown is state.visible, what was
 // picked is app.orbPick. Only what the hover opened lives here.
 
-import { ORBITALS, SUBSHELL, HUND_ORDER, orbitalsOf } from './orbitals.js';
+import { ORBITALS, SUBSHELL, HUND_ORDER } from './orbitals.js';
 import { atomsOf } from './selection.js';
-import { configChips, configModel, shownState } from './orbitalpick.js';
+import { chipRows, configModel, shownState } from './orbitalpick.js';
 import { NOBLE_CORES } from './elements.js';
-import { lobeIcon, axisLabel, FAMILY_SHAPE } from './orbicons.js';
+import { lobeIcon, axisLabel, labelUnder } from './orbicons.js';
 import { onLongPress, hoverPreview } from './press.js';
 import { $, h } from './dom.js';
 
@@ -103,9 +103,10 @@ export function syncOrbitalControls( app ) {
 
 // ------------------------------------------------------------ building
 
-// A chip: the shape's lobes with the name inside, and the electron count
-// (one per atom) as a superscript, as in the written configuration.
-const chip = ( key, label, shape, { unfold = null, count = null, core = 0 } = {}) =>
+// A chip (chipRows): the shape's lobes with the name inside, and the
+// electron count (one per atom) as a superscript, as in the written
+// configuration.
+const chip = ({ key, label, shape, unfold, count, core }) =>
   h( 'button', { class: 'vchip', 'data-key': key, 'data-unfold': unfold, 'aria-pressed': 'false' },
     lobeIcon( shape, label, 34, { core }),
     ...( count != null ? [ h( 'sup', { class: 'vo-cnt' }, count )] : []));
@@ -113,40 +114,25 @@ const chip = ( key, label, shape, { unfold = null, count = null, core = 0 } = {}
 const textButton = ( attrs, label ) =>
   h( 'button', { class: 'vo-txt', 'aria-pressed': 'false', ...attrs }, label );
 
-// Axis fan for a subshell: one button per angular shape.
-function fan( fanKey, items ) {
-  return h( 'div', { class: 'vo-fan', 'data-fan': fanKey, hidden: '' }, ...items.map(({ key, shape, pips }) =>
-    h( 'button', { class: 'vaxis', 'data-key': key, 'aria-pressed': 'false' },
-      // Names too long to read inside the icon (most f) go under it.
-      ...([ ...axisLabel( shape )].length > 5
-        ? [ lobeIcon( shape, null, 34 ), h( 'span', { class: 'vo-ax' }, axisLabel( shape ))]
-        : [ lobeIcon( shape, axisLabel( shape ), 34 )]),
-      ...( pips ? [ h( 'span', { class: 'vo-pips', html: pips })] : []))));
-}
-
-const pip = n => ( n === 2 ? '↑↓' : n === 1 ? '↑' : '·' );
-const shellsIn = symbol => new Set( Object.keys( NOBLE_CORES.find(([ s ]) => s === symbol )[ 2 ]).map( id => id[ 0 ])).size;
+// An axis of a subshell's fan; a name too long for its icon goes under it.
+const axisButton = ({ key, shape, pips }) => {
+  const label = axisLabel( shape );
+  return h( 'button', { class: 'vaxis', 'data-key': key, 'aria-pressed': 'false' },
+    ...( labelUnder( label ) ? [ lobeIcon( shape, null, 34 ), h( 'span', { class: 'vo-ax' }, label )]
+      : [ lobeIcon( shape, label, 34 )]),
+    ...( pips.length ? [ h( 'span', { class: 'vo-pips', html: pips.join( '<br>' )})] : []));
+};
 
 function buildChips( atoms ) {
-  const { cores, subs } = configChips( atoms );
-  const cmp = atoms.length > 1;
-  const count = counts => ( cmp ? counts.map( c => c || '–' ).join( '|' ) : String( counts[ 0 ]));
-  const subChip = c => chip( c.id, c.id, FAMILY_SHAPE[ c.l ], { unfold: c.l > 0 ? c.id : null, count: count( c.counts )});
-  const coreChip = symbol => chip( `core:${ symbol }`, `[${ symbol }]`, '0:', { unfold: `core:${ symbol }`, core: shellsIn( symbol )});
-  // The stack above the chips (bottom first): each core's menu, outermost
-  // first, then every p/d/f subshell's axes.
-  const all = [ ...cores.flatMap( c => c.own ), ...subs ];
-  const pop = h( 'div', { class: 'vo-pop' },
-    ...cores.map( c => h( 'div', { class: 'vo-menu', 'data-menu': c.symbol, hidden: '' },
-      ...( c.inner ? [ coreChip( c.inner )] : []), ...c.own.map( subChip ))),
-    ...all.filter( c => c.l > 0 ).map( c => fan( c.id, orbitalsOf( c.id ).map( i => ({
-      key: ORBITALS[ i ].id, shape: `${ c.l }:${ ORBITALS[ i ].m }`,
-      pips: atoms.map( el => pip( el.occupancy[ i ])).join( '<br>' ),
-    })))));
-  // The chips, then Valence and All under them, so the stack of menus
-  // sits right on the chips: each core's menu on the chip it unfolds.
-  return [ pop,
-    h( 'div', { class: 'vo-list' }, ...( cores.length ? [ coreChip( cores[ 0 ].symbol )] : []), ...subs.map( subChip )),
+  const { list, pop } = chipRows( atoms );
+  // The stack above the chips (bottom first), then the chips, then Valence
+  // and All under them, so the stack of menus sits right on the chips: each
+  // core's menu on the chip it unfolds.
+  return [
+    h( 'div', { class: 'vo-pop' }, ...pop.map( row => ( row.menu
+      ? h( 'div', { class: 'vo-menu', 'data-menu': row.menu, hidden: '' }, ...row.items.map( chip ))
+      : h( 'div', { class: 'vo-fan', 'data-fan': row.fan, hidden: '' }, ...row.items.map( axisButton ))))),
+    h( 'div', { class: 'vo-list' }, ...list.map( chip )),
     h( 'div', { class: 'vo-presets' },
       textButton({ 'data-key': 'valence' }, 'Valence' ),
       textButton({ 'data-act': 'all' }, 'All' ))];
