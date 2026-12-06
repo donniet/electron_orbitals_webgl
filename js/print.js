@@ -8,6 +8,11 @@
 // Print-page options (also in its toolbar):
 //   paper=letter|a4     grain=1|2|4 (image pixels per noise sample at 300/in)
 //   seed=n              fixed random seed (default: a fresh sample)
+//
+// TODO: put the license (AGPL-3.0) and the GitHub link on the page, as the
+//       dock's corner does (index.html #dock-links), perhaps as a QR code
+//       of the repository URL. No libraries: the URL is fixed, so the code
+//       could be made once (a stdlib tool under tools/) and kept as an SVG.
 
 import { ORBITALS } from './elements.js';
 import { SUBSHELLS, CAPACITY, orbitalsOf, orbitalColor, SCHEME_LABELS, NEAREST_ONLY_SCHEMES } from './orbitals.js';
