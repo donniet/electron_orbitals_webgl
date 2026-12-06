@@ -8,7 +8,7 @@
 
 import { muxMp4 } from '../js/mux-mp4.js';
 import { muxWebm } from '../js/mux-webm.js';
-import { cropRect, paneCrops, framePlan, rotationPeriod, h264Codec, vp9Codec, av1Codec, evenSize, record,
+import { cropRect, paneCrops, framePlan, shutterTime, rotationPeriod, h264Codec, vp9Codec, av1Codec, evenSize, record,
   supportedFormats, FORMATS } from '../js/record.js';
 import { loadTables } from '../js/tables.js';
 import { ELEMENTS, ORBITALS } from '../js/elements.js';
@@ -162,6 +162,14 @@ await atest( 'framePlan: one rotation loops exactly; seconds use the spin rate',
   assert( threw, 'one rotation without spin must fail' );
 });
 
+await atest( 'shutterTime: blend 1 is the frame; sub-frames evenly spaced, centred', async () => {
+  for( const i of [ 0, 1, 7 ]) assert( shutterTime( i, 0, 1 ) === i, `blend 1, frame ${ i }` );
+  const ts = [];
+  for( let i = 0; i < 3; i++ ) for( let k = 0; k < 4; k++ ) ts.push( shutterTime( i, k, 4 ));
+  for( let j = 1; j < ts.length; j++ ) near( ts[ j ] - ts[ j - 1 ], 0.25, 1e-12, `spacing ${ j }` );
+  for( let i = 0; i < 3; i++ ) near(( shutterTime( i, 0, 4 ) + shutterTime( i, 3, 4 )) / 2, i, 1e-12, `centre ${ i }` );
+});
+
 await atest( 'codec strings: levels by size, frame rate and bitrate', async () => {
   const eq = ( got, want ) => assert( got === want, `${ got } != ${ want }` );
   eq( h264Codec( 1280, 720, 30 ), 'avc1.64001F' );
@@ -233,6 +241,44 @@ for( const formatId of [ 'mp4-h264', 'webm-vp9' ]) {
     URL.revokeObjectURL( url );
   });
 }
+
+// Blending: with debug seeds and no spin, video frame 0 blended from 3 is the
+// rounded average of frames 0..2 unblended (the same seeds 1..3).
+await atest( 'record: blend averages the sub-frames exactly', async () => {
+  const state = recState({ spin: null });
+  const pixels = canvas => {
+    const c = document.createElement( 'canvas' );
+    c.width = canvas.width; c.height = canvas.height;
+    const ctx = c.getContext( '2d' );
+    ctx.drawImage( canvas, 0, 0 );
+    return ctx.getImageData( 0, 0, c.width, c.height ).data;
+  };
+  const run = async ( blend, seconds ) => {
+    const frames = [];
+    const res = await record({
+      tables: TABLES, state, views: [{ element: state.element, visible: state.visible }], view: VIEW,
+      width: 160, height: 120, fps: 30, duration: { seconds }, grain: 1, blend, formatId: 'webm-vp9',
+      onFrame: canvas => frames.push( pixels( canvas )),
+    });
+    return { res, frames };
+  };
+  const single = await run( 1, 0.1 );
+  const blended = await run( 3, 1 / 30 );
+  assert( single.frames.length === 3 && blended.frames.length === 1, `${ single.frames.length }, ${ blended.frames.length } frames` );
+  assert( blended.res.frames === 1 && blended.res.filename.includes( '-blend3-' ), blended.res.filename );
+  const [ a, b, c ] = single.frames, avg = blended.frames[ 0 ];
+  let bad = 0, varied = 0;
+  for( let j = 0; j < avg.length; j += 4 ) for( let ch = 0; ch < 3; ch++ ) {
+    const want = Math.round(( a[ j + ch ] + b[ j + ch ] + c[ j + ch ]) / 3 );   // thirds never tie
+    if( avg[ j + ch ] !== want ) bad++;
+    if( a[ j + ch ] !== b[ j + ch ]) varied++;
+  }
+  assert( varied > 100, `sub-frames do not differ (${ varied })` );
+  assert( bad === 0, `${ bad } channel values differ from the average` );
+  let threw = false;
+  try { await run( 0, 0.1 ); } catch { threw = true; }
+  assert( threw, 'blend 0 must fail' );
+});
 
 await atest( 'record: overlay composited, cancel via AbortSignal', async () => {
   const state = recState({ overlay: true, spin: null });

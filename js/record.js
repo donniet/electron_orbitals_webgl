@@ -11,6 +11,10 @@
 // inside the crop rectangle is what the video shows). With two atoms the
 // output is split into its own panes, each centred on its atom (paneCrops
 // gives the matching rectangle in each on-screen pane).
+//
+// Blending: each video frame can be the average of several rendered frames
+// (sub-frames), like a longer exposure: less noise, and with spin a motion
+// blur over the frame's interval (see shutterTime).
 
 import { createRenderer, splitViews } from './renderer.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
@@ -101,6 +105,59 @@ export function framePlan( orientation, spin, fps, duration ) {
   // Same composition as the live spin in main.js: rotate in view space.
   const at = i => qNormalize( qMul( qAxisAngle( axis, step * i ), orientation ));
   return { n, step, axis, orientation: at };
+}
+
+// ------------------------------------------------------------ blending
+// Sub-frames per video frame: 1 (no blending) to MAX_BLEND. The sums are
+// 16-bit: 255 * 257 < 65536.
+export const MAX_BLEND = 256;
+
+// Time of sub-frame k of video frame i, in frames: the blend sub-frames
+// spread evenly over the frame's interval, centred on frame i (a 360 degree
+// shutter). So blend 1 is frame i itself, the sub-frames of consecutive
+// frames are evenly spaced 1 / blend apart, and one rotation still loops.
+export function shutterTime( i, k, blend ) {
+  return i + ( k + 0.5 ) / blend - 0.5;
+}
+
+// Averages rendered frames of a WebGL canvas into a 2-D canvas. The average
+// is of the 8-bit output values (rounded to nearest), the values the encoder
+// would have seen: averaging commutes with the white theme's negative, so it
+// stays the dual of the dark one (up to the rounding).
+function createAverager( gl, w, h ) {
+  const px = new Uint8Array( w * h * 4 ), sum = new Uint16Array( w * h * 4 );
+  const canvas = document.createElement( 'canvas' );
+  canvas.width = w; canvas.height = h;
+  const g = canvas.getContext( '2d' );
+  const image = g.createImageData( w, h );
+  let count = 0;
+  return {
+    canvas,
+    // Add the frame just drawn into the WebGL canvas.
+    add() {
+      gl.bindFramebuffer( gl.READ_FRAMEBUFFER, null );
+      gl.readPixels( 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px );
+      for( let j = 0; j < px.length; j++ ) sum[ j ] += px[ j ];
+      count++;
+    },
+    // Write the average into the canvas (rows flipped: GL is bottom-up) and
+    // start a new one.
+    finish() {
+      const out = image.data, row = w * 4;   // Uint8ClampedArray: rounds to nearest
+      for( let y = 0; y < h; y++ ) {
+        const src = ( h - 1 - y ) * row, dst = y * row;
+        for( let x = 0; x < row; x += 4 ) {
+          out[ dst + x ] = sum[ src + x ] / count;
+          out[ dst + x + 1 ] = sum[ src + x + 1 ] / count;
+          out[ dst + x + 2 ] = sum[ src + x + 2 ] / count;
+          out[ dst + x + 3 ] = 255;
+        }
+      }
+      g.putImageData( image, 0, 0 );
+      sum.fill( 0 );
+      count = 0;
+    },
+  };
 }
 
 // ------------------------------------------------------------ codecs
@@ -198,6 +255,8 @@ export async function supportedFormats( w, h, fps, quality ) {
  *   width, height     output size (even)
  *   fps, duration     see framePlan
  *   grain             1 or 2: output pixels per noise sample (render scale k)
+ *   blend             rendered frames averaged into each video frame (1: none;
+ *                     at most MAX_BLEND); see shutterTime
  *   formatId, quality see FORMATS, QUALITY
  *   onProgress(i, n)  after each frame
  *   onFrame(canvas, i) optional: sees each source frame before it is encoded
@@ -205,17 +264,21 @@ export async function supportedFormats( w, h, fps, quality ) {
  * Resolves to { blob, filename, frames, bytes }.
  */
 export async function record( opts ) {
-  const { tables, state, views, view, width, height, fps, duration, grain = 2,
+  const { tables, state, views, view, width, height, fps, duration, grain = 2, blend = 1,
     formatId, quality = 'high', onProgress = () => {}, onFrame = null, signal } = opts;
   const format = FORMATS.find( f => f.id === formatId );
   if( !format ) throw new Error( `Unknown format ${ formatId }` );
+  if( !Number.isInteger( blend ) || blend < 1 || blend > MAX_BLEND )
+    throw new Error( `Blend must be a whole number from 1 to ${ MAX_BLEND }` );
   const plan = framePlan( state.orientation, state.spin, fps, duration );
   const crop = cropRect( view.width, view.height, width, height );
 
   const glCanvas = document.createElement( 'canvas' );
   glCanvas.width = width; glCanvas.height = height;
   const renderer = createRenderer( glCanvas, tables );
-  let source = glCanvas, compose = null, overlay = null;
+  const averager = blend > 1 ? createAverager( renderer.gl, width, height ) : null;
+  const image = averager ? averager.canvas : glCanvas;   // the video frame without overlay
+  let source = image, compose = null, overlay = null;
   if( state.overlay ) {
     overlay = document.createElement( 'canvas' );
     compose = document.createElement( 'canvas' );
@@ -251,14 +314,20 @@ export async function record( opts ) {
     for( let i = 0; i < plan.n; i++ ) {
       if( signal?.aborted ) throw new DOMException( 'Recording cancelled', 'AbortError' );
       if( failure ) throw failure;
-      rs.orientation = plan.orientation( i );
       rs.frame = i;
-      rs.seed = state.debugSeed ? i + 1 : ( Math.random() * 4294967296 ) >>> 0;
-      const geos = renderer.renderViews( rs, grain, views.map(( v, j ) => ({ ...v, rect: rects[ j ]})));
+      let geos;
+      for( let k = 0; k < blend; k++ ) {
+        rs.orientation = plan.orientation( shutterTime( i, k, blend ));
+        rs.seed = state.debugSeed ? i * blend + k + 1 : ( Math.random() * 4294967296 ) >>> 0;
+        geos = renderer.renderViews( rs, grain, views.map(( v, j ) => ({ ...v, rect: rects[ j ]})));
+        averager?.add();
+      }
+      averager?.finish();
+      rs.orientation = plan.orientation( i );   // the overlay's axes: the frame's centre
       if( compose ) {
         drawOverlay( overlay, rs, views.map(( v, j ) => ({ element: v.element, geo: geos[ j ]})), overlayScale );
         const ctx = compose.getContext( '2d' );
-        ctx.drawImage( glCanvas, 0, 0 );
+        ctx.drawImage( image, 0, 0 );
         ctx.drawImage( overlay, 0, 0 );
       }
       if( onFrame ) onFrame( source, i );
@@ -292,6 +361,7 @@ export async function record( opts ) {
     bytes = muxWebm({ width, height, fps, codec: config.codec, description, chunks });
   }
   const names = views.map( v => v.element.symbol ).join( '-' );
-  const filename = `orbitals-${ names }-${ width }x${ height }-${ fps }fps-${ format.tag }.${ format.ext }`;
+  const blended = blend > 1 ? `-blend${ blend }` : '';
+  const filename = `orbitals-${ names }-${ width }x${ height }-${ fps }fps${ blended }-${ format.tag }.${ format.ext }`;
   return { blob: new Blob([ bytes ], { type: format.mime }), filename, frames: plan.n, bytes: bytes.length };
 }

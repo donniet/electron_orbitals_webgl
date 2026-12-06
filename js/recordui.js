@@ -8,7 +8,7 @@
 //         -> done (download link) or error; back to setup with "Render again".
 
 import {
-  RESOLUTIONS, FPS_CHOICES, QUALITY, evenSize, paneCrops, rotationPeriod, framePlan,
+  RESOLUTIONS, FPS_CHOICES, QUALITY, MAX_BLEND, evenSize, paneCrops, rotationPeriod, framePlan,
   supportedFormats, estimateBytes, record, videoSupported,
 } from './record.js';
 import { $, h } from './dom.js';
@@ -42,7 +42,7 @@ export function createRecorderUI( ctx ) {
   const bar = $( '#recbar' );
   const ptable = $( '#ptable' );
 
-  const settings = { res: 'current', durMode: 'rotation', seconds: 5, fps: 60, grain: 2, quality: 'high', format: null };
+  const settings = { res: 'current', durMode: 'rotation', seconds: 5, fps: 60, grain: 2, blend: 1, quality: 'high', format: null };
   let phase = 'closed';                 // closed | setup | rendering | done | error
   let formats = [];
   let abort = null, result = null, url = null, error = null, progress = [ 0, 0 ];
@@ -99,7 +99,7 @@ export function createRecorderUI( ctx ) {
     try {
       result = await record({
         tables: app.tables, state: { ...app.state }, views: ctx.views(), view: ctx.viewInfo(),
-        width: w, height: h, fps: settings.fps, duration: duration(), grain: settings.grain,
+        width: w, height: h, fps: settings.fps, duration: duration(), grain: settings.grain, blend: settings.blend,
         formatId: settings.format, quality: settings.quality, signal: abort.signal,
         onProgress: ( i, n ) => { progress = [ i, n ]; updateProgress(); },
         onFrame: canvas => ctx.preview( canvas ),
@@ -148,6 +148,11 @@ export function createRecorderUI( ctx ) {
       [ 1, 2 ].map( g => h( 'label', {}, h( 'input', { type: 'radio', name: 'rb-grain', checked: settings.grain === g,
         onchange: () => { settings.grain = g; render(); }}), ` ${ g } px` )));
 
+    const blend = h( 'input', { type: 'number', min: 1, max: MAX_BLEND, step: 1, value: settings.blend, class: 'rb-num',
+      title: 'Rendered frames averaged into each video frame: less noise, like a longer exposure; with spin, ' +
+        'motion blur over the frame\'s interval. 1: no blending. Rendering takes this many times longer.',
+      onchange: e => { settings.blend = Math.min( MAX_BLEND, Math.max( 1, Math.round( +e.target.value ) || 1 )); render(); }});
+
     const formatSel = formats.length
       ? select( formats.map( f => [ f.id, f.label ]), settings.format, val => { settings.format = val; render(); })
       : h( 'span', { class: 'rb-muted' }, 'none available at this size' );
@@ -159,10 +164,11 @@ export function createRecorderUI( ctx ) {
       field( 'Duration', h( 'span', { class: 'rb-radios' }, durRotation, durSeconds )),
       field( 'FPS', select( FPS_CHOICES.map( f => [ f, String( f )]), settings.fps, set( 'fps', Number ))),
       field( 'Grain', grain ),
+      field( 'Blend', blend ),
       field( 'Quality', select( Object.entries( QUALITY ).map(([ k, q ]) => [ k, q.label ]), settings.quality, set( 'quality' ))),
       field( 'Format', formatSel ),
       h( 'span', { class: 'rb-muted' + ( bytes > LARGE_BYTES ? ' rb-warn' : '' )},
-        `${ n } frames · ≈ ${ formatBytes( bytes )}` + ( bytes > LARGE_BYTES ? ' (may not fit in memory)' : '' )),
+        `${ n } frames` + ( settings.blend > 1 ? ` (${ n * settings.blend } rendered)` : '' ) + ` · ≈ ${ formatBytes( bytes )}` + ( bytes > LARGE_BYTES ? ' (may not fit in memory)' : '' )),
       h( 'span', { class: 'rb-actions' },
         h( 'button', { class: 'rb-primary', disabled: !settings.format, onclick: start, title: 'Render every frame and encode the video' }, '▶ Render' ),
         h( 'button', { onclick: close, title: 'Close the render controls' }, '✕' )),
