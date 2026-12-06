@@ -117,10 +117,10 @@ export const COMMANDS = [
     },
     pressed: s => !!s.expected,
     tip: s => ( s.expected
-      ? 'Expected: on. Each pixel shows the mean number of detections along its line of sight, ⟨n⟩, without the noise: ' +
+      ? 'Expected: on. Each pixel shows the mean number of detections along its line of sight, ∝ ∫|ψ|² dz, without the noise: ' +
         'the probability density itself, not what one frame of a detector sees. With X-ray off, the expected color of ' +
         'the nearest detection: see-through at low exposure, opaque at high. Click for detections. (e)'
-      : 'Expected: off. Each frame draws random detections. Click to show the expected count ⟨n⟩ instead: ' +
+      : 'Expected: off. Each frame draws random detections, samples of |ψ|². Click to show the expected count instead: ' +
         'the probability density itself, without the noise. (e)' ),
   },
   {

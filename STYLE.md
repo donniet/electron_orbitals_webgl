@@ -354,7 +354,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Cut away | back half shaded, front half dashed, cut-plane bar | half removed |
 | X-ray | two overlapping circles, shaded overlap | see-through, mixing |
 | Momentum | six dots → the same dots with short lines | detections → lines |
-| Expected | ⟨n⟩, angle brackets round n (interim: to be redesigned) | the expected count, no noise |
+| Expected | \|ψ\|², drawn (bars, ψ as cup and stem, a small ²) | the density itself, not samples of it |
 | Background | half-filled circle ◐ | invert (white is the negative) |
 | Resolution | fine / coarse checkerboard, **A** badge | pixels drawn; Auto |
 | Palette | the current palette's icon (below) | what hue encodes |
@@ -373,7 +373,9 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 - New icons: sketch two or three candidates, compare them at 22 px in
   both themes, off and pressed, before choosing. (Reset was compared
   with a counter-clockwise arrow round a dot, a house, a crosshair and a
-  frame; the plain ↻ was kept.)
+  frame; the plain ↻ was kept. Expected's |ψ|² replaced an interim ⟨n⟩;
+  wider glyphs touched the bars, and a ψ with flicked arms blurred at
+  22 px.)
 
 ### Orbital icons (`lobeIcon`, `js/orbicons.js`)
 - The outline of each angular shape's lobes, traced where its projected
