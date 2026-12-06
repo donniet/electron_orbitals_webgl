@@ -11,7 +11,6 @@ import { openFootnote } from './infoui.js';
 import { $, h } from './dom.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const INSET = 8;               // a line leaves its block at least this far from a corner
 
 const svgEl = ( tag, attrs ) => {
   const el = document.createElementNS( SVG, tag );
@@ -48,53 +47,63 @@ export function syncNotes({ atoms, collapsed, columns }) {
   const at = r => ({ l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top });
   const gap = at( rect( box ));
   for( const a of noted ) a.rect = at( rect( a.cell ));
-  // The grid the lines keep to: the gutters between cells, from Sc and Ti
-  // (first in row 4 in both layouts).
-  const sc = at( rect( cellOf({ z: 21 }))), ti = at( rect( cellOf({ z: 22 })));
-  const half = ( ti.l - sc.r ) / 2, pitch = ti.l - sc.l;
-  const grid = {
-    half, rowTop: sc.t, gutter: sc.t - half,
-    column: x => sc.l - half + Math.round(( x - sc.l + half ) / pitch ) * pitch,   // the column gutter nearest x
-  };
 
-  // Lay the blocks out in this order and route their lines: each line has a
-  // route or two (below); keep the pair that shares no stretch of gutter and
-  // crosses least.
+  // Lay the blocks out in this order and draw their lines: straight, from
+  // the block's text to the cell's border.
   const place = order => {
     const blocks = order.map(({ el, badge, notes }) => h( 'div', { class: 'pt-note' },
       h( 'div', { class: 'pt-note-head' },
         badge ? h( 'span', { class: 'pt-note-badge' }, badge ) : null,
         h( 'b', {}, el.symbol ), ` ${ el.name }` ),
-      ...notes.map(({ text, foot }) => h( 'p', {}, text, foot ? footMark( foot ) : null ))));
+      ...notes.map(({ text, foot }) => h( 'p', { class: text.length < 32 ? 'short' : null }, text, foot ? footMark( foot ) : null ))));
     box.replaceChildren( ...blocks );
-    // Each block's visible part, should its text overflow the gap and scroll.
+    // Each block's visible part, should its text overflow the gap and scroll;
+    // and its lines of text, which its leader line starts from.
     const shown = blocks.map( el => {
       const b = at( rect( el ));
       return { l: b.l, r: b.r, t: Math.max( b.t, gap.t ), b: Math.min( b.b, gap.b ) };
     });
-    grid.floor = Math.min( Math.max( ...shown.map( b => b.b )) + 3, gap.b );
-    const routes = order.map(( a, i ) => leaderPaths( shown[ i ], a.rect, shown.filter(( _, j ) => j !== i ), gap, grid ));
-    let best = null;
-    for( const paths of routes.reduce(( combos, r ) => combos.flatMap( c => r.map( p => [ ...c, p ])), [[]])) {
-      const score = paths.reduce(( s, p, i ) => s + p.cost + paths.slice( i + 1 ).reduce(( t, q ) => t + tangle( p, q ), 0 ), 0 );
-      if( !best || score < best.score ) best = { score, paths };
+    const text = blocks.map( el => {
+      const range = document.createRange();
+      range.selectNodeContents( el );
+      return [ ...range.getClientRects() ].map( at )
+        .filter( r => r.r - r.l > 0.5 && r.b > gap.t && r.t < gap.b )
+        .map( r => ({ l: r.l - 2, r: r.r + 2, t: Math.max( r.t, gap.t ), b: Math.min( r.b, gap.b ) + 1 }));
+    });
+    // Each line can leave from a few points of its text; keep the pair that
+    // gets in the way least (through notes text is worst, its own or the
+    // other atom's, then across each other, then over the other atom's
+    // cell), then the shortest.
+    const starts = order.map(( a, i ) => leaderLines( text[ i ].length ? text[ i ] : [ shown[ i ]], a.rect ));
+    // (In pixels of line: a cell passed over is worth a longer line, notes
+    // text never.)
+    const cost = lines => lines.reduce(( s, [ p, q ], i ) => s +
+      2000 * lines.filter(( [ c, d ], j ) => j > i && crosses( p, q, c, d )).length +
+      order.reduce(( t, a, j ) => t + ( j === i ? 0 : 3000 * meets( p, q, shown[ j ]) + 200 * meets( p, q, a.rect )), 0 ) +
+      3000 * text[ i ].filter( r => meets( p, q, { l: r.l + 2, r: r.r - 2, t: r.t + 1, b: r.b - 2 })).length +
+      Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ]), 0 );
+    let lines = null, score = Infinity;
+    for( const pair of starts.reduce(( combos, r ) => combos.flatMap( c => r.map( l => [ ...c, l ])), [[]])) {
+      const s = cost( pair );
+      if( s < score ) { lines = pair; score = s; }
     }
-    return { order, ...best };
+    return { order, lines, score };
   };
   // Left to right by where the lines go (the gap's left side, below it, its
   // right side), then by the cells; the other way round only if its lines
-  // are better.
+  // are clearer.
   noted.sort(( a, b ) => sideRank( a.rect, gap ) - sideRank( b.rect, gap ) || a.rect.l - b.rect.l );
   let laid = place( noted );
-  if( noted.length === 2 && laid.score > 0 ) {
+  if( noted.length === 2 && laid.score >= 200 ) {
     const other = place([ ...noted ].reverse());
     if( other.score < laid.score ) laid = other;
     else place( noted );
   }
+  // White, as the cell's outline: solid for A (or the one atom), dotted for B.
   laid.order.forEach(( a, i ) => {
-    const pts = laid.paths[ i ];
+    const pts = laid.lines[ i ], b = a.badge === 'B';
     const line = cls => svgEl( 'polyline', { points: pts.map( p => p.join( ',' )).join( ' ' ), class: cls });
-    const g = svgEl( 'g', { 'data-z': a.el.z });
+    const g = svgEl( 'g', { 'data-z': a.el.z, class: b ? 'pt-leader-b' : 'pt-leader-a' });
     g.append( line( 'pt-leader-halo' ), line( 'pt-leader' ),
       svgEl( 'circle', { cx: pts[ 0 ][ 0 ], cy: pts[ 0 ][ 1 ], r: 2.2, class: 'pt-leader-dot' }));
     svg.append( g );
@@ -113,22 +122,19 @@ function side( c, gap ) {
 }
 const sideRank = ( c, gap ) => ({ left: 0, below: 1, right: 2 })[ side( c, gap )];
 
-// How badly two lines get in each other's way: a shared stretch of gutter
-// (which would make them one line there) far outweighs a crossing.
-function tangle( p, q ) {
-  let t = 0;
-  for( let i = 1; i < p.length; i++ ) {
-    for( let j = 1; j < q.length; j++ ) {
-      const [ a, b, c, d ] = [ p[ i - 1 ], p[ i ], q[ j - 1 ], q[ j ]];
-      const shared = ( k, m ) => Math.abs( a[ k ] - b[ k ]) < 0.5 && Math.abs( c[ k ] - d[ k ]) < 0.5 && Math.abs( a[ k ] - c[ k ]) < 2 &&
-        Math.min( Math.max( a[ m ], b[ m ]), Math.max( c[ m ], d[ m ])) - Math.max( Math.min( a[ m ], b[ m ]), Math.min( c[ m ], d[ m ]));
-      const run = Math.max( shared( 0, 1 ) || 0, shared( 1, 0 ) || 0 );
-      if( run > 0 ) t += 100 + run;
-      else if( crosses( a, b, c, d )) t += 10;
-    }
-  }
-  return t;
+// The leader lines to cell c from the note whose lines of text are boxes
+// (all { l, t, r, b } in the table's coordinates), each [ start, end ]:
+// from the point of a line of text nearest the cell's centre, or a point
+// along its bottom, straight to where that line meets the cell's border.
+function leaderLines( boxes, c ) {
+  const cx = ( c.l + c.r ) / 2, cy = ( c.t + c.b ) / 2;
+  const clamp = ( v, lo, hi ) => Math.min( Math.max( v, lo ), hi );
+  return boxes.flatMap( b => [[ clamp( cx, b.l, b.r ), clamp( cy, b.t, b.b ) ],
+    ...[ 0, 0.25, 0.5, 0.75, 1 ].map( f => [ b.l + f * ( b.r - b.l ), b.b ])])
+    .map( start => [ start, leaderEnd( c, ...start ) ]);
 }
+
+// Whether segments ab and cd cross or touch.
 function crosses( a, b, c, d ) {
   const turn = ( p, q, r ) => Math.sign(( q[ 0 ] - p[ 0 ]) * ( r[ 1 ] - p[ 1 ]) - ( q[ 1 ] - p[ 1 ]) * ( r[ 0 ] - p[ 0 ]));
   return turn( a, b, c ) * turn( a, b, d ) <= 0 && turn( c, d, a ) * turn( c, d, b ) <= 0 &&
@@ -136,55 +142,11 @@ function crosses( a, b, c, d ) {
     Math.max( a[ 1 ], b[ 1 ]) >= Math.min( c[ 1 ], d[ 1 ]) && Math.max( c[ 1 ], d[ 1 ]) >= Math.min( a[ 1 ], b[ 1 ]);
 }
 
-/**
- * The routes a leader line from note block b to its cell c can take, each
- * as points with a cost (all rects { l, t, r, b } in the table's
- * coordinates; others: the other blocks; gap: the notes' box; grid: the
- * gutters, from syncNotes). A line leaves b on the edge facing the cell and
- * keeps to the gutters between cells, so it never crosses a cell or a
- * block's text.
- */
-function leaderPaths( b, c, others, gap, grid ) {
-  const cx = ( c.l + c.r ) / 2;
-  const clamp = ( v, lo, hi ) => Math.min( Math.max( v, lo ), hi );
-  const route = ( cost, ...pts ) => Object.assign( pts.filter(( p, i ) => i === 0 || p[ 0 ] !== pts[ i - 1 ][ 0 ] || p[ 1 ] !== pts[ i - 1 ][ 1 ]), { cost });
-  if( side( c, gap ) === 'below' ) {
-    // Down from the block to the gutter under the gap. A cell in the row
-    // just below is reached from above, straight along that gutter; a deeper
-    // one down the column gutter nearest the block, then along the gutter
-    // over its row onto its top edge. Either can instead come in along the
-    // gutter under its row, onto its bottom edge, should the other line
-    // take the first way.
-    const x0 = clamp( cx, b.l + INSET, b.r - INSET ), y0 = grid.gutter;
-    const corner = x => clamp( x, c.l + INSET, c.r - INSET );
-    const xc = grid.column( x0 ), under = c.b + grid.half;
-    const routes = [];
-    if( Math.abs( c.t - grid.rowTop ) < 1 ) {
-      const x = corner( x0 );
-      routes.push( x === x0 ? route( 0, [ x0, b.b ], [ x0, c.t ]) : route( 0, [ x0, b.b ], [ x0, y0 ], [ x, y0 ], [ x, c.t ]));
-    } else {
-      const over = c.t - grid.half;
-      routes.push( route( 0, [ x0, b.b ], [ x0, y0 ], [ xc, y0 ], [ xc, over ], [ corner( xc ), over ], [ corner( xc ), c.t ]));
-    }
-    routes.push( route( 1, [ x0, b.b ], [ x0, y0 ], [ xc, y0 ], [ xc, under ], [ corner( xc ), under ], [ corner( xc ), c.b ]));
-    return routes;
-  }
-  const right = side( c, gap ) === 'right';
-  const blocked = others.some( o => ( right ? o.l >= b.r : o.r <= b.l ));
-  // Cells beside the gap are reached along the gutters between rows (from
-  // the free channel at the gap's edge), onto the corner nearest the gap:
-  // the gutter above the cell's row, or, when another block takes this
-  // side, below the blocks and along the gutter under the row, so the two
-  // lines keep apart. A cell in the top row is reached from the side.
-  const channel = right ? gap.r + 4 : gap.l - 4, corner = right ? c.l + INSET : c.r - INSET;
-  if( blocked ) {
-    const x = right ? b.r - INSET : b.l + INSET, gutter = c.b + grid.half;
-    return [ route( 0, [ x, b.b ], [ x, grid.floor ], [ channel, grid.floor ], [ channel, gutter ], [ corner, gutter ], [ corner, c.b ]) ];
-  }
-  const gutter = c.t - grid.half, y = clamp( gutter, b.t + INSET, b.b - INSET ), x = right ? b.r : b.l;
-  if( y < gutter ) return [ route( 0, [ x, y ], [ channel, y ], [ channel, gutter ], [ corner, gutter ], [ corner, c.t ]) ];
-  if( y === gutter ) return [ route( 0, [ x, y ], [ corner, gutter ], [ corner, c.t ]) ];
-  return [ route( 0, [ x, y ], leaderEnd( c, x, y )) ];
+// Whether segment ab passes through rect r.
+function meets( a, b, r ) {
+  const inside = ([ x, y ]) => x > r.l && x < r.r && y > r.t && y < r.b;
+  const corners = [[ r.l, r.t ], [ r.r, r.t ], [ r.r, r.b ], [ r.l, r.b ]];
+  return inside( a ) || inside( b ) || corners.some(( p, i ) => crosses( a, b, p, corners[( i + 1 ) % 4 ]));
 }
 
 // Where the line from (x, y) towards the cell's centre meets its border.

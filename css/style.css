@@ -556,18 +556,22 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   position: absolute; inset: 0 6px 4px;
   display: flex; align-items: flex-start; justify-content: center; gap: 14px;
   overflow: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
-  font: 11px/1.3 system-ui, sans-serif;
+  font: 13px/1.3 system-ui, sans-serif;
 }
-/* As tall as its text (the leader line leaves from its edge), and a
+/* As big as its text (the leader line leaves from its edge), and a
    readable width where the wide table's gap is long. */
-.pt-note { flex: 1 1 0; min-width: 0; max-width: 32em; }
-.pt-note-head { color: var(--fg); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-note { flex: 0 1 auto; max-width: 28em; }
+/* The name and the short notes keep to one line (they set the block's
+   narrowest width); only a long note wraps. */
+.pt-note-head { color: var(--fg); margin-bottom: 2px; white-space: nowrap; }
+.pt-note p.short { white-space: nowrap; }
 .pt-note-head b { font-weight: 600; }
 .pt-note-badge {
-  display: inline-block; width: 13px; height: 13px; margin-right: 5px; border-radius: 50%;
-  background: #fff; color: #111; font: 700 9px/13px system-ui, sans-serif; text-align: center; vertical-align: 1px;
+  display: inline-block; width: 15px; height: 15px; margin-right: 5px; border-radius: 50%;
+  background: #fff; color: #111; font: 700 10px/15px system-ui, sans-serif; text-align: center; vertical-align: 1px;
 }
 .pt-note p { margin: 0 0 3px; color: #f0c08a; }
+.pt-note p:last-child { margin-bottom: 0; }
 /* Footnote marker: opens ⓘ at the footnote. */
 .pt-note-foot {
   padding: 0 3px; margin: 0; border: 0; background: none; cursor: pointer;
@@ -577,8 +581,9 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 .pt-leaders { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .pt-leaders polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .pt-leader-halo { stroke: var(--panel); stroke-width: 3.5; stroke-opacity: 0.8; }
-.pt-leader { stroke: #f0a050; stroke-width: 1.3; }
-.pt-leader-dot { fill: #f0a050; }
+.pt-leader { stroke: #fff; stroke-width: 1.3; }
+.pt-leader-b .pt-leader { stroke-width: 1.8; stroke-dasharray: 0 3.6; }   /* dots, as B's cell is dashed */
+.pt-leader-dot { fill: #fff; }
 /* Elements the model can't represent (see data/elements.json unsupportedReason). */
 .pt-cell.unsupported {
   background: #3a3f4b;
@@ -629,7 +634,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
   .pt-z { display: none; }
   .pt-sym { font-size: 11px; }
   .pt-cell { border-radius: 3px; }
-  .pt-notes-box { font-size: 10px; gap: 10px; inset: 0 2px 2px; }
+  .pt-notes-box { font-size: 11px; gap: 10px; inset: 0 2px 2px; }
 }
 
 /* Short screens (phones in landscape): smaller strip cells. */

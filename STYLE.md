@@ -248,20 +248,19 @@ that shows its value, with its slider in a popover row above it.
   opens ⓘ at the footnote (the Hund order of partly filled subshells:
   `HUND_FOOTNOTE`). Long notes scroll inside the block rather than grow
   the table (compact tables).
-- An amber leader line (`#f0a050`, on a panel-coloured halo, a dot where it
-  leaves the notes) joins each atom's notes to its cell. Lines keep to the
-  gutters between cells and never cross a cell or notes text. A cell below
-  the gap: down from the block's bottom to the gutter under the gap, then
-  along it into a cell of the row just below; a deeper cell down the
-  column gutter nearest the block and along the gutter over its row onto
-  its top edge (or under its row, onto its bottom edge). A cell beside the
-  gap (H…Mg, B…Ar): along the gutter above its row, down the free channel
-  at the gap's edge, onto its top corner; when another atom's block takes
-  that side, along the gutter under the row instead.
+- A leader line joins each atom's notes to its cell, white as the cell's
+  outline: solid for A (or the one atom), dotted for B (whose cell is
+  dashed); on a panel-coloured halo, with a dot where it leaves the notes.
+  It runs straight, from the point of the text nearest the cell's centre to
+  the cell's border (it may pass over other cells).
+- Notes text at 13 px (11 px on compact tables). Each block is as wide as
+  its text: the name and short notes stay on one line, and only a long
+  note wraps, so two blocks share the gap.
 - Comparing: a block per atom with notes, left to right by where their
   lines go (the gap's left side, below it, its right side), then by cell;
-  the routes and the order are the ones whose two lines share no stretch
-  of gutter and cross least.
+  the other way round if then the lines get in the way less (through the
+  other atom's notes is worst, then across each other, then over the other
+  atom's cell).
 - Collapsed table: no gap, so the ▾ carries an amber dot and its tooltip
   counts the notes; it expands the table.
 
