@@ -139,12 +139,14 @@ vec3 nearestRGB( Nearest n ) {
 // the orbitals share the step's chance of a first detection,
 // T (1 - exp(-m)), in proportion to their masses m_i (m = sum m_i).
 // Mirrored in js/math.js (expectedNearestWeights).
-#define EXPECTED_STEPS 64
+#define EXPECTED_STEPS 20
 
 vec3 expectedNearestRGB( vec3 p, vec3 d ) {
   vec4 A[ NUM_ORBITALS ];      // angular cubic on the scaled ray
-  vec4 aux[ NUM_ORBITALS ];    // (density weight lambda / mass, tone, density at the last step, kappa)
+  vec4 aux[ NUM_ORBITALS ];    // (density weight, tone, density at the last step, u2 = |kappa p|^2)
   float pp = dot( p, p );
+  float sHi = cutAway() ? 0.0 : 1.0;
+  float hs = ( sHi + 1.0 ) / float( EXPECTED_STEPS );
   float H = 0.0;
   FOR_EACH_ORBITAL( o, i, {                                                    \
     float kappa = o.orb.y;                                                     \
@@ -157,14 +159,13 @@ vec3 expectedNearestRGB( vec3 p, vec3 d ) {
     bool on = lambda > 0.0 && massRef > 0.0 && u2 < ext * ext;                 \
     A[ i ] = angularPoly( o, P, d );                                           \
     float shown = lambda > 1e-4 ? lambda / ( 1.0 - exp( -lambda )) : 1.0 + 0.5 * lambda; \
-    aux[ i ] = vec4( on ? lambda / massRef : 0.0, toneAmount( shown ), 0.0, kappa ); \
+    /* lambda / mass, with the march's constant factors kappa (dt) and hs / 2 (trapezoids) */ \
+    aux[ i ] = vec4( on ? lambda / massRef * kappa * 0.5 * hs : 0.0, toneAmount( shown ), 0.0, u2 ); \
     if( on ) H = max( H, sqrt( ext * ext - u2 ) / kappa );                     \
   });
   vec2 chroma = vec2( 0.0 );
   float total = 0.0;
   if( H > 0.0 ) {
-    float sHi = cutAway() ? 0.0 : 1.0;
-    float hs = ( sHi + 1.0 ) / float( EXPECTED_STEPS );
     float T = 1.0;             // chance of no detection in front so far
     for( int j = 0; j <= EXPECTED_STEPS; j++ ) {
       float s = sHi - float( j ) * hs;
@@ -173,10 +174,9 @@ vec3 expectedNearestRGB( vec3 p, vec3 d ) {
       vec2 hue = vec2( 0.0 );
       FOR_EACH_ORBITAL( o, i, {                                                \
         if( aux[ i ].x == 0.0 ) continue;                                      \
-        float kappa = aux[ i ].w;                                              \
         float f = aux[ i ].x * rayDensityT( int( o.kind.y + 0.5 ), A[ i ],     \
-          kappa * kappa * pp, kappa * t ) * kappa * dtds;                      \
-        float mi = 0.5 * ( aux[ i ].z + f ) * hs;                              \
+          aux[ i ].w, o.orb.y * t ) * dtds;                                    \
+        float mi = aux[ i ].z + f;                                             \
         aux[ i ].z = f;                                                        \
         m += mi;                                                               \
         tone += mi * aux[ i ].y;                                               \

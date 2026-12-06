@@ -10,7 +10,7 @@ import { $ } from './dom.js';
 
 const RES_NEXT = { auto: 'full', full: 'half', half: 'auto' };
 const RES_TEXT = {
-  auto: 'Auto: full resolution, dropping to half only if frames are slow',
+  auto: 'Auto: full resolution, dropping to half only if frames are slow (Expected: half or lower)',
   full: 'Full: one sample per screen pixel',
   half: 'Half: one sample per 2×2 pixels (crisp grains, faster)',
 };

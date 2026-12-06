@@ -102,7 +102,9 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 - **Display:** noise must map 1:1 onto device pixels (ResizeObserver
   `devicePixelContentBoxSize`). Reduced resolution renders 1/k into a
   framebuffer and blits by exactly k; pane splits fall on multiples of k.
-  Non-integer browser rescaling of per-pixel noise causes moiré.
+  Non-integer browser rescaling of per-pixel noise causes moiré. Expected
+  (no noise) is the exception: Auto draws it at half resolution or lower and
+  the blit is bilinear.
 - **Color:** hue = angular shape; chroma by depth (valence vivid, inner
   shells paler; s stays vivid). White background is the exact dual of dark
   (negative of the 180°-hue-rotated dark image) — not a bespoke mapping.

@@ -98,6 +98,10 @@ try {
 // resolution and blitted up by exactly k with nearest-neighbour sampling, so
 // each sample becomes a clean k x k block (never a moire).
 let renderK = state.resMode === 'half' ? 2 : 1;
+// The scale drawn at: Auto renders Expected at half resolution or lower (it
+// has no noise to keep at one sample per pixel, is smoothed when scaled up,
+// and costs far more per pixel in nearest color).
+const viewK = () => ( state.resMode === 'auto' && state.expected ? Math.max( 2, renderK ) : renderK );
 let slowSince = null;
 let lastDevice = '';                      // Auto: when frames started being slow
 let renderer, tables;
@@ -119,6 +123,8 @@ let overlayDrawn = '';         // overlayKey (and crop) of what the overlay canv
 
 const app = {
   state,
+  // The render scale the view is drawn at (1 = full resolution, 2 = half, ...).
+  renderScale: () => viewK(),
   setResMode( m ) { state.resMode = m; renderK = m === 'half' ? 2 : 1; slowSince = null; syncControls( state ); dirty = true; },
   // Side-by-side comparison (undocumented): shift-click another element to
   // show it next to the primary; shift-click it again or press Esc to clear.
@@ -176,7 +182,13 @@ const app = {
   setFixedScale( b ) { state.fixedScale = b; syncControls( state ); dirty = true; },
   setCut( b ) { state.cut = b; syncControls( state ); dirty = true; },
   setColor( m ) { state.color = m; syncControls( state ); dirty = true; },
-  setExpected( b ) { state.expected = b; syncControls( state ); recorder?.refresh(); dirty = true; },
+  setExpected( b ) {
+    state.expected = b;
+    if( state.resMode === 'auto' ) { renderK = 1; slowSince = null; }   // a new workload: re-try
+    syncControls( state );
+    recorder?.refresh();
+    dirty = true;
+  },
   setScheme( s ) {
     state.scheme = s;
     state.schemePreview = null;
@@ -376,14 +388,14 @@ function resize() {
 }
 
 // Auto resolution: if frames stay under ~45 fps for 1.5 s, halve the
-// noise-canvas resolution (k = 1 -> 2 -> 3). It is reset to full on
-// element changes and resizes rather than probing upward, so it never
-// oscillates.
+// noise-canvas resolution (k = 1 -> 2 -> 3; Expected starts at 2). It is
+// reset to full on element changes, resizes and Expected switches rather
+// than probing upward, so it never oscillates.
 function autoResolution( t ) {
   if( state.resMode !== 'auto' || state.paused ) { slowSince = null; return; }
   if( fps > 0 && fps < 45 ) {
     if( slowSince == null ) slowSince = t;
-    else if( t - slowSince > 1500 && renderK < 3 ) { renderK++; slowSince = null; fps = 50; dirty = true; }
+    else if( t - slowSince > 1500 && viewK() < 3 ) { renderK = viewK() + 1; slowSince = null; fps = 50; dirty = true; }
   } else {
     slowSince = null;
   }
@@ -421,9 +433,10 @@ function frame( t ) {
   // resize, the spin).
   if(( !state.paused && !state.expected ) || dirty ) {
     if( state.paused && state.debugSeed ) state.seed = state.frame; // keep reproducible
-    const rects = splitViews( glCanvas.width, glCanvas.height, renderK, atoms.length );
+    const k = viewK();
+    const rects = splitViews( glCanvas.width, glCanvas.height, k, atoms.length );
     const views = paneViews( state ).map(( v, i ) => ({ ...v, rect: rects[ i ]}));
-    const geos = renderer.renderViews( previewed( state ), renderK, views );
+    const geos = renderer.renderViews( previewed( state ), k, views );
     lastViews = views.map(( v, i ) => ({ element: v.element, geo: geos[ i ]}));
     // The overlay (and the Render crop dimmed over it) is redrawn only when
     // something it shows has changed.
@@ -448,7 +461,7 @@ function frame( t ) {
   lastT = t;
   if( dt > 0 ) fps = fps * 0.9 + ( 1000 / dt ) * 0.1;
   autoResolution( t );
-  updatePerf( fps, renderK, state.paused );
+  updatePerf( fps, viewK(), state.paused );
   requestAnimationFrame( frame );
 }
 

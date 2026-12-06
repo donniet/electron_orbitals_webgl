@@ -12,7 +12,7 @@ import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalCh
 import {
   qAxisAngle, qMul, qNormalize, qToMat3, mat3MulVec, viewToAtom, mat3ToGL,
   meanR2, horizon, momentLookup, radialDensity, columnDensity, makeRng, poisson, pcg, hsvToRgb,
-  columnRef, angularPoly, radialLookup, nearestDepthRef, NO_DEPTH, expectedNearestWeights,
+  columnRef, angularPoly, radialLookup, nearestDepthRef, NO_DEPTH, expectedNearestWeights, EXPECTED_STEPS,
   angularMax2, momentumDirection, momentumQ, streakHalf, localMomentumTensor, jacobiEigen, psiSign, localMomentum,
 } from '../js/math.js';
 import { radialRefR, HUND_ORDER } from '../js/orbitals.js';
@@ -534,7 +534,7 @@ test( 'Expected nearest (CPU): one orbital is 1 - e^-lambda; orbitals share by m
     }
   }
   assert( worst < 0.02, `single orbital: worst |w - (1 - e^-lambda)| ${ worst.toFixed( 4 )}` );
-  assert( worstFine < 0.02, `64 steps vs a fine march: worst ${ worstFine.toFixed( 4 )}` );
+  assert( worstFine < 0.02, `${ EXPECTED_STEPS } steps vs a fine march: worst ${ worstFine.toFixed( 4 )}` );
   // Orbitals of different size (kappa) on one ray: the march spans both.
   const { o: s1, d, P: p0 } = marchCases()[ 1 ], p2 = ORBITALS[ P( '2px' )];
   const items = [{ orbital: s1, kappa: 3, lambda: 2 }, { orbital: p2, kappa: 0.8, lambda: 1 }];
@@ -1651,6 +1651,19 @@ await testAsync( 'app: Expected follows the URL, e toggles, Momentum lines and p
   assert( st.expected, 'e: on' );
   q( '#v-expected' ).click();
   assert( !st.expected && q( '#v-expected' ).getAttribute( 'aria-pressed' ) === 'false', 'click: off' );
+  f.remove();
+});
+
+await testAsync( 'app: Auto resolution renders Expected at half, an explicit Full at full', async () => {
+  const f = await loadApp( 'z=26&paused=1&spin=0&expected=1' );
+  const app = f.contentWindow.orbitalsApp, st = app.state;
+  assert( st.resMode === 'auto' && app.renderScale() === 2, `Auto + Expected: half (${ app.renderScale()})` );
+  app.setResMode( 'full' );
+  assert( app.renderScale() === 1, 'Full: full' );
+  app.setResMode( 'auto' );
+  assert( app.renderScale() === 2, 'Auto again: half' );
+  app.setExpected( false );
+  assert( app.renderScale() === 1, 'Expected off: full' );
   f.remove();
 });
 

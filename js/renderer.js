@@ -297,7 +297,8 @@ export function createRenderer( canvas, tables ) {
    * }
    */
   // Low-resolution target for render scale k > 1. The result is copied to
-  // the canvas with an exact integer nearest-neighbour blit (k x k blocks),
+  // the canvas with an exact integer nearest-neighbour blit (k x k blocks;
+  // with Expected, which has no per-pixel noise, a bilinear one),
   // independent of CSS / browser scaling.
   let fbo = null, rbo = null, fboW = 0, fboH = 0;
   function lowResTarget( bw, bh ) {
@@ -489,7 +490,8 @@ export function createRenderer( canvas, tables ) {
    * with rect in device pixels, GL origin (bottom-left); see splitViews().
    * All panes share orientation, seed and tone settings. At render scale
    * k > 1 every pane draws into the one 1/k buffer at rect / k (rect origins
-   * are multiples of k), followed by a single exact blit.
+   * are multiples of k), followed by a single exact blit (k x k blocks;
+   * smoothed with Expected, whose picture has no noise to keep crisp).
    * Returns one geometry per view (radius, halfExtent, gains, rect).
    */
   function renderViews( state, k, views ) {
@@ -502,7 +504,8 @@ export function createRenderer( canvas, tables ) {
     if( k > 1 ) {
       gl.bindFramebuffer( gl.READ_FRAMEBUFFER, fbo );
       gl.bindFramebuffer( gl.DRAW_FRAMEBUFFER, null );
-      gl.blitFramebuffer( 0, 0, BW, BH, 0, 0, BW * k, BH * k, gl.COLOR_BUFFER_BIT, gl.NEAREST );
+      gl.blitFramebuffer( 0, 0, BW, BH, 0, 0, BW * k, BH * k, gl.COLOR_BUFFER_BIT,
+        state.expected ? gl.LINEAR : gl.NEAREST );
       gl.bindFramebuffer( gl.FRAMEBUFFER, null );
     }
     return geos;

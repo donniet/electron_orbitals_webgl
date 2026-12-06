@@ -201,7 +201,7 @@ export function nearestDepthRef( tables, orbital, P, d, k, massRef, v, cut = fal
   return -H;
 }
 
-export const EXPECTED_STEPS = 64;
+export const EXPECTED_STEPS = 20;
 
 // Expected color mode "nearest" (Expected): the chance that the nearest
 // detection on the ray p + t d (atom frame, Bohr; p . d = 0) is each
