@@ -81,9 +81,11 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
   The About, Source code and AGPL-3.0 links sit in the dock's bottom-right
   corner, stacked under the tools, whatever the dock shows (table,
   collapsed strip, render bar). They never make the dock taller: where the
-  stack does not fit beside the strip, and on a narrow stage, the dock is
-  `.short` (`fitLinks` in `js/ui.js`, measured) and they sit left of the
-  tools in two lines.
+  stack does not fit beside the strip (the collapsed strip, the render bar),
+  the dock is `.row` and they sit in one line under the tools; where even
+  that does not fit, and on a narrow stage (the tools' own row), it is
+  `.short` and they sit left of the tools in two lines (`fitLinks` in
+  `js/ui.js`, measured).
   The expanded table carries the model notes in its gap (below).
 - **Bottom-left:** the axes gizmo (canvas), then the control bar starting
   100 px in. The bar stops short of

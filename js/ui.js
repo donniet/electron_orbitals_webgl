@@ -112,17 +112,20 @@ function fitTable( app ) {
   updateTable( app );                                 // the view's own observer sees the new height
 }
 
-// The About / Source links stack under the tools where the table's place is
-// tall enough; otherwise (a collapsed strip, the render bar, the tools' own
-// row on a narrow stage) .short puts them left of the tools, so they never
-// make the dock taller.
+// The About / Source links stay in the dock's bottom-right corner, under the
+// tools: stacked where the table's place is tall enough, else (.row: a
+// collapsed strip, the render bar) in one line. Where even that does not fit,
+// and on a narrow stage (the tools' own row), .short puts them left of the
+// tools, so they never make the dock taller.
 export function fitLinks() {
   const dock = $( '#dock' ), pt = $( '#ptable' );
   const place = pt.hidden ? $( '#recbar' ) : pt;
-  dock.classList.remove( 'short' );
-  const column = getComputedStyle( dock ).flexDirection === 'column';
-  const need = $( '#vtools' ).offsetHeight + $( '#dock-links' ).offsetHeight;
-  dock.classList.toggle( 'short', column || need > place.offsetHeight );
+  const fits = () => $( '#vtools' ).offsetHeight + $( '#dock-links' ).offsetHeight <= place.offsetHeight;
+  dock.classList.remove( 'short', 'row' );
+  if( getComputedStyle( dock ).flexDirection === 'column' ) { dock.classList.add( 'short' ); return; }
+  if( fits()) return;
+  dock.classList.add( 'row' );
+  if( !fits()) dock.classList.replace( 'row', 'short' );
 }
 
 export function updateTable( app ) {

@@ -317,15 +317,18 @@ const recorder = createRecorderUI({
     overlayDrawn = '';                       // redraw the overlay over it afterwards
   },
   // Lay the strip out collapsed for a moment (no paint happens in between)
-  // to measure it, whatever its current state.
+  // to measure it, whatever its current state; in its own place, the bar
+  // hidden (else the two share the width, and the strip's cells shrink).
   tableHeight: () => {
-    const pt = document.getElementById( 'ptable' );
-    const hidden = pt.hidden, collapsed = app.tableCollapsed;
+    const pt = document.getElementById( 'ptable' ), bar = document.getElementById( 'recbar' );
+    const hidden = pt.hidden, barHidden = bar.hidden, collapsed = app.tableCollapsed;
     pt.hidden = false;
+    bar.hidden = true;
     if( !collapsed ) { app.tableCollapsed = true; updateTable( app ); }
     const h = pt.getBoundingClientRect().height;
     if( !collapsed ) { app.tableCollapsed = false; updateTable( app ); }
     pt.hidden = hidden;
+    bar.hidden = barHidden;
     return h;
   },
   fitDock: fitLinks,

@@ -414,14 +414,16 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 /* About, Source code and the license: stacked in the dock's bottom-right
    corner, whatever the dock shows (table, collapsed strip, render bar).
    They never make the dock taller: where the strip is too short to stack
-   them under the tools, and on a narrow stage (the tools' own row), the
-   dock is .short (js/ui.js fitLinks) and they sit left of the tools in two
+   them under the tools, the dock is .row (js/ui.js fitLinks) and they sit
+   in one line there; where even that does not fit, and on a narrow stage
+   (the tools' own row), it is .short and they sit left of the tools in two
    lines. */
 .dock-links {
   margin: auto 0 0; padding: 0 10px 6px;
   display: flex; flex-direction: column; align-items: flex-end;
   font: 11px/1.3 system-ui, sans-serif;
 }
+.dock.row .dock-links { flex-direction: row; column-gap: 10px; font-size: 10px; line-height: 12px; padding-bottom: 5px; }
 .dock.short .dock-side { flex-direction: row; align-items: flex-start; }
 .dock.short .dock-links {
   order: -1; margin: 0; padding: 4px 4px 0 10px;

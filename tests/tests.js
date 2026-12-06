@@ -1932,6 +1932,10 @@ await testAsync( 'app: About, Source code and license in the dock corner; the do
     if( getComputedStyle( q( '#dock' )).flexDirection === 'row' ) {
       // The dock is as tall as what holds the table's place (table or render bar), plus its border.
       assert( Math.abs( d.height - r( main ).height - 1 ) <= 1, `${ what }: dock ${ d.height } vs ${ main } ${ r( main ).height }` );
+      // In its bottom-right corner, under the tools (stacked, or one line).
+      const t = r( '#vtools' );
+      assert( box.top >= t.bottom - 0.5 && d.right - box.right <= 12 && d.bottom - box.bottom <= 10,
+        `${ what }: links in the corner (${ [ box.left, box.top, box.right, box.bottom ].map( Math.round )} in ${ [ d.right, d.bottom ].map( Math.round )})` );
     } else {
       // Narrow: the tools' own row, which the links don't make taller.
       assert( box.bottom <= r( '#vtools' ).bottom + 0.5 && box.right <= r( '#vtools' ).left + 0.5, `${ what }: links left of the tools (${ JSON.stringify([ box, r( '#vtools' )].map(({ left, right, top, bottom }) => [ left, right, top, bottom ].map( Math.round )))})` );
