@@ -11,8 +11,9 @@
 // inside the crop rectangle is what the video shows). With two atoms the
 // output is split into its own panes, each centred on its atom (paneCrops
 // gives the matching rectangle in each on-screen pane). With labels on, the
-// frame has the overlay and, in its corner, the orbital controls, drawn
-// (js/orbitalchips.js) as the view shows them in DOM over its canvas.
+// frame has the overlay and the controls the view shows in DOM over its
+// canvas: the orbital controls bottom-right (js/orbitalchips.js) and the
+// control bar bottom-left (a picture of it, js/barsnapshot.js).
 //
 // Blending: each video frame can be the average of several rendered frames
 // (sub-frames), like a longer exposure: less noise, and with spin a motion
@@ -22,6 +23,7 @@ import { createRenderer, splitViews } from './renderer.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
 import { drawOverlay } from './overlay.js';
 import { drawOrbitalChips } from './orbitalchips.js';
+import { drawBar } from './barsnapshot.js';
 import { muxMp4 } from './mux-mp4.js';
 import { muxWebm } from './mux-webm.js';
 
@@ -254,6 +256,7 @@ export async function supportedFormats( w, h, fps, quality ) {
  *   tables, state     the app's tables and (live) state; copied, not changed
  *   views             [{ element, visible }] panes, as in main.js
  *   pick              the orbital pick (app.orbPick), for the orbital controls
+ *   bar               the control bar as shown (barsnapshot.js captureBar), or null
  *   view              { width, height, bohrPerPixel, dpr }: the on-screen view
  *                     (device px), its scale and device pixel ratio
  *   width, height     output size (even)
@@ -268,7 +271,7 @@ export async function supportedFormats( w, h, fps, quality ) {
  * Resolves to { blob, filename, frames, bytes }.
  */
 export async function record( opts ) {
-  const { tables, state, views, pick = null, view, width, height, fps, duration, grain = 2, blend = 1,
+  const { tables, state, views, pick = null, bar = null, view, width, height, fps, duration, grain = 2, blend = 1,
     formatId, quality = 'high', onProgress = () => {}, onFrame = null, signal } = opts;
   const format = FORMATS.find( f => f.id === formatId );
   if( !format ) throw new Error( `Unknown format ${ formatId }` );
@@ -282,13 +285,13 @@ export async function record( opts ) {
   const renderer = createRenderer( glCanvas, tables );
   const averager = blend > 1 ? createAverager( renderer.gl, width, height ) : null;
   const image = averager ? averager.canvas : glCanvas;   // the video frame without overlay
-  let source = image, compose = null, overlay = null, chips = null;
+  let source = image, compose = null, overlay = null, controls = null;
   if( state.overlay ) {
     overlay = document.createElement( 'canvas' );
     compose = document.createElement( 'canvas' );
-    chips = document.createElement( 'canvas' );
-    overlay.width = compose.width = chips.width = width;
-    overlay.height = compose.height = chips.height = height;
+    controls = document.createElement( 'canvas' );
+    overlay.width = compose.width = controls.width = width;
+    overlay.height = compose.height = controls.height = height;
     source = compose;
   }
 
@@ -315,9 +318,10 @@ export async function record( opts ) {
     baseHalf: null,
   };
   const overlayScale = view.dpr / crop.scale;   // keep the overlay's on-screen proportions
-  if( chips ) {                                  // the same in every frame
-    drawOrbitalChips( chips, { atoms: views.map( v => v.element ), visible: state.visible, pick,
+  if( controls ) {                               // the same in every frame
+    drawOrbitalChips( controls, { atoms: views.map( v => v.element ), visible: state.visible, pick,
       mode: state.mode, scale: overlayScale });
+    if( bar ) drawBar( controls, bar, overlayScale );
   }
   try {
     for( let i = 0; i < plan.n; i++ ) {
@@ -338,7 +342,7 @@ export async function record( opts ) {
         const ctx = compose.getContext( '2d' );
         ctx.drawImage( image, 0, 0 );
         ctx.drawImage( overlay, 0, 0 );
-        ctx.drawImage( chips, 0, 0 );
+        ctx.drawImage( controls, 0, 0 );
       }
       if( onFrame ) onFrame( source, i );
       const frame = new VideoFrame( source, { timestamp: Math.round( i * frameUs ), duration: Math.round( frameUs )});

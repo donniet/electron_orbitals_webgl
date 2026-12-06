@@ -11,6 +11,7 @@ import {
   RESOLUTIONS, FPS_CHOICES, QUALITY, MAX_BLEND, evenSize, paneCrops, rotationPeriod, framePlan,
   supportedFormats, estimateBytes, record, videoSupported,
 } from './record.js';
+import { captureBar } from './barsnapshot.js';
 import { $, h } from './dom.js';
 
 
@@ -91,14 +92,17 @@ export function createRecorderUI( ctx ) {
   }
 
   async function start() {
-    const [ w, h ] = outSize();
+    if( abort ) return;                   // already starting or rendering
     abort = new AbortController();
-    phase = 'rendering';
-    progress = [ 0, frameCount()];
-    render();
+    const [ w, h ] = outSize();
     try {
+      // The control bar as shown, before rendering hides it.
+      const bar = app.state.overlay ? await captureBar( $( '#vbar' )) : null;
+      phase = 'rendering';
+      progress = [ 0, frameCount()];
+      render();
       result = await record({
-        tables: app.tables, state: { ...app.state }, views: ctx.views(), pick: app.orbPick, view: ctx.viewInfo(),
+        tables: app.tables, state: { ...app.state }, views: ctx.views(), pick: app.orbPick, bar, view: ctx.viewInfo(),
         width: w, height: h, fps: settings.fps, duration: duration(), grain: settings.grain, blend: settings.blend,
         formatId: settings.format, quality: settings.quality, signal: abort.signal,
         onProgress: ( i, n ) => { progress = [ i, n ]; updateProgress(); },

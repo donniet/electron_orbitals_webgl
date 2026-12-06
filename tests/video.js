@@ -11,6 +11,7 @@ import { muxWebm } from '../js/mux-webm.js';
 import { cropRect, paneCrops, framePlan, shutterTime, rotationPeriod, h264Codec, vp9Codec, av1Codec, evenSize, record,
   supportedFormats, FORMATS } from '../js/record.js';
 import { loadTables } from '../js/tables.js';
+import { captureBar, drawBar } from '../js/barsnapshot.js';
 import { ELEMENTS, ORBITALS } from '../js/elements.js';
 import { viewGeometry } from '../js/renderer.js';
 import { qAxisAngle } from '../js/math.js';
@@ -313,6 +314,41 @@ await atest( 'record: overlay composited, cancel via AbortSignal', async () => {
   assert( frames === 5, `stopped after ${ frames } frames` );
   assert( lit > 200, `overlay tile not drawn (${ lit } bright px)` );
   assert( chipLit > 50, `orbital chip not drawn (${ chipLit } bright px)` );
+});
+
+// The control bar's picture: a pressed toggle (a disc, the icon cut out)
+// and a caption under a plain icon land where .vbar puts them, and the
+// canvas stays usable for VideoFrame (the SVG images do not taint it).
+await atest( 'captureBar / drawBar: boxes, icons and text, at the frame\'s scale', async () => {
+  const root = document.createElement( 'div' );
+  root.style.cssText = 'position:fixed;left:0;top:0;display:flex;align-items:flex-end;gap:24px;color:#fff';
+  root.innerHTML =
+    '<div style="display:flex"><button style="width:44px;height:44px;border:0;padding:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center">' +
+      '<svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" fill="currentColor"/></svg>' +
+      '<span style="font:10px/1 sans-serif">1.00</span></button></div>' +
+    '<div style="display:flex"><button style="width:44px;height:44px;border:0;padding:0;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center">' +
+      '<svg width="22" height="22" viewBox="0 0 18 18"><rect x="7" y="2" width="4" height="14" fill="currentColor"/></svg></button>' +
+    '<div class="vpop"><button>popover</button></div></div>';
+  document.body.append( root );
+  let bar;
+  try { bar = await captureBar( root ); } finally { root.remove(); }
+  assert( bar && bar.length === 2, `groups ${ bar?.length }` );
+  const boxes = bar[ 1 ].ops.filter( op => op.kind === 'box' ).length;
+  assert( boxes === 1, `popover buttons left out: ${ boxes } boxes in group 2` );
+  const c = document.createElement( 'canvas' );
+  c.width = 1200; c.height = 400;                // scale 2: 600 x 200 CSS px, room for both on one line
+  const g = c.getContext( '2d' );
+  g.fillStyle = '#000'; g.fillRect( 0, 0, 1200, 400 );
+  drawBar( c, bar, 2 );
+  const at = ( x, y ) => [ ...g.getImageData( x * 2, y * 2, 1, 1 ).data.slice( 0, 3 )];
+  // Group 1 at x 100..144, bottom at 200 - 12; group 2 24 px after it.
+  const bright = p => p[ 0 ] + p[ 1 ] + p[ 2 ] > 600, dark = p => p[ 0 ] + p[ 1 ] + p[ 2 ] < 150;
+  assert( bright( at( 122, 167 )), `icon: ${ at( 122, 167 )}` );
+  assert( bright( at( 168 + 4, 166 )) && dark( at( 168 + 22, 166 )), `pressed disc ${ at( 172, 166 )}, cut-out icon ${ at( 190, 166 )}` );
+  let caption = 0;
+  for( let x = 110; x < 135; x++ ) for( let y = 176; y < 186; y++ ) if( bright( at( x, y ))) caption++;
+  assert( caption > 5, `caption pixels ${ caption }` );
+  new VideoFrame( c, { timestamp: 0 }).close();     // throws if tainted
 });
 
 // ------------------------------------------------------------ report
