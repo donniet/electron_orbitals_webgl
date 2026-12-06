@@ -152,6 +152,17 @@ async function runCase( name, query ) {
   await sleep( 2000 );
 }
 
+// Keep this page asking for frames. Under --virtual-time-budget, headless
+// Chrome sometimes never runs a new iframe's requestAnimationFrame
+// callbacks: the app arms its loop and the frame stays undrawn (canvases
+// 300x150). The pause after each case made that rare, until the app
+// started faster (lobe icons pre-traced, ~250 ms less work before its
+// first frame) and about half the cases then stayed undrawn. A same-origin
+// iframe shares this page's compositor, so a page that is always animating
+// keeps its frames coming. The hashes are canvas readbacks: unaffected.
+const keepAnimating = () => requestAnimationFrame( keepAnimating );
+keepAnimating();
+
 const list = cases.length ? cases : CASES;
 for( const [ name, query ] of list ) await runCase( name, query );
 document.title = `frames: done ${ list.length }`;

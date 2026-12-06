@@ -6,7 +6,8 @@
 import { ELEMENTS, ORBITALS, aufbau, hundFill, stepElement, nobleCore } from '../js/elements.js';
 import { commonCore, configChips, configModel, shownState } from '../js/orbitalpick.js';
 import { paletteIcon } from '../js/paletteicons.js';
-import { lobeLoops } from '../js/orbicons.js';
+import { lobeLoops, DEFAULT_LEVEL } from '../js/orbicons.js';
+import { traceLobes } from '../js/lobetrace.js';
 import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalChroma, orbitalColor, COLOR_SCHEMES, SHELL_COLORS, L_HUE, PALETTE_COLORS } from '../js/orbitals.js';
 import {
   qAxisAngle, qMul, qNormalize, qToMat3, mat3MulVec, viewToAtom, mat3ToGL,
@@ -836,6 +837,28 @@ test( 'palette icons: one per palette, in the renderer\'s inks for both themes',
   assert( signs.length === 4 && signs.filter( x => x > 0 ).length === 2, `phase lobes ${ signs }` );
   const phase = inks( paletteIcon( 'phase' ));
   assert( new Set( phase ).size === 2 && phase.length === 4, 'phase: two inks on four lobes' );
+});
+
+test( 'lobe icons: icons/lobes.svg matches the JS tracer (else run tools/gen_icons.py)', () => {
+  // Same loops, signs and points; coordinates within 0.01 (a one-ulp
+  // Math.exp / math.exp difference may flip the last rounded digit).
+  const nums = d => d.match( /-?\d+\.\d+/g ).map( Number );
+  const shapes = [ ...new Set( ORBITALS.map( o => `${ o.l }:${ o.m }` )) ];
+  assert( shapes.length === 16, `16 shapes, got ${ shapes.length }` );
+  for( const level of [ DEFAULT_LEVEL, 0.45 ]) {
+    for( const key of shapes ) {
+      const file = lobeLoops( key, level ), traced = traceLobes( key, level );
+      const what = `${ key } at ${ level }`;
+      assert( file.length === traced.length && file.length > 0, `${ what }: ${ file.length } loops in the file, ${ traced.length } traced` );
+      traced.forEach(( l, n ) => {
+        assert( file[ n ].sign === l.sign, `${ what }, loop ${ n }: sign` );
+        const a = nums( file[ n ].d ), b = nums( l.d );
+        assert( a.length === b.length, `${ what }, loop ${ n }: ${ a.length } vs ${ b.length } numbers` );
+        const worst = Math.max( ...a.map(( x, i ) => Math.abs( x - b[ i ])));
+        assert( worst <= 0.0100001, `${ what }, loop ${ n }: off by ${ worst }` );
+      });
+    }
+  }
 });
 
 test( 'collapsedRows: full rows for A and B, peeks next to them', () => {

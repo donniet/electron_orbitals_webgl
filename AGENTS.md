@@ -58,14 +58,16 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/overlay.js`, `js/facts.js` | The 2D canvas overlay (ring, tile and labels, scale bar, axes), drawn for the view, video frames and the print page; element facts and model notes as text. |
 | `js/radial.js`, `js/tile.js`, `js/controls.js`, `js/view.js`, `js/tables.js` | Radial-density chart (details and print page; legend in the canvas); element tile; input; scale animation; table loader. |
 | `js/dom.js`, `js/bytes.js` | `$` and `h()` for building DOM; `concat` for the muxers. |
-| `js/orbitalpick.js`, `js/orbitalui.js`, `js/orbicons.js` | Orbital show/hide on the view: pick models (pure: tap = show only, tap again = one level up, noble-gas core menus; writes `state.visible`), the chips with hover preview (`state.preview`) and menus, and the lobe icons (traced contours of the projected density, start orientation). |
+| `js/orbitalpick.js`, `js/orbitalui.js`, `js/orbicons.js` | Orbital show/hide on the view: pick models (pure: tap = show only, tap again = one level up, noble-gas core menus; writes `state.visible`), the chips with hover preview (`state.preview`) and menus, and the lobe icons (outlines loaded from `icons/lobes.svg`). |
 | `js/paletteui.js`, `js/paletteicons.js` | Palette picker on the view: a row of palette icons drawn in the renderer's colors (white theme = exact dual), hover preview via `state.schemePreview`. |
 | `js/press.js` | Long-press (touch stand-in for shift-click) and hover preview (orbital chips, palettes). |
 | `js/atomnav.js` | Element steppers on the view: ‹ › under each pane's tile (A and B step on their own, past each other), ⇆ while comparing; `navSpots` mirrors the overlay's tile layout. |
 | `js/details.js`, `js/overlaylayout.js` | The eye's details on the view (radial chart from `radial.js`, frame rate), and the overlay's shared layout (compact panes, scale bar, details, top-right pane) used by the canvas and the DOM over it. |
 | `js/infoui.js`, `js/notesui.js` | ⓘ in the dock: what the picture is, the keys, and the notes' footnotes. The model notes for the atoms shown, in the expanded periodic table's gap with a leader line to each atom's cell (collapsed: a dot on ▾). |
 | `js/popover.js` | A bar button's row above it (palette picker, Exposure, Tone and Depth fog sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
+| `js/lobetrace.js` | The lobe icons' tracer (contours of the projected density, start orientation): the reference `tools/gen_icons.py` mirrors; only the tests run it. |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
+| `tools/gen_icons.py`, `icons/lobes.svg` | Trace the lobe outlines ahead of time (mirrors `js/lobetrace.js`) into one SVG, a cell per shape and level, which `js/orbicons.js` loads; open it to see them all. |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |
 | `tests/` | `test.html` + `tests.js` (browser, incl. GPU), `video.html` + `video.js` (encoders, muxers, recording; real time), `test_*.py` (stdlib unittest), `frames.py` + `frames.html`/`frames.js` (what the app draws for a list of URL states, hashed from its canvases; compares with a git revision), `server.py` (no-cache dev server), `bench.*` (frame-time probe). |
 
@@ -131,6 +133,12 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 - Regenerating tables: `timeout 600 python3 tools/gen_tables.py --verify`
   (Monte Carlo cross-check must PASS). Rows that already existed must stay
   bit-identical.
+- `icons/lobes.svg` is **generated** too: after changing an angular form
+  (`tools/orbitals.py` and `js/orbitals.js`), the start orientation
+  (`defaultOrientation`) or the icon style (`tools/gen_icons.py` and
+  `js/lobetrace.js` together), run `python3 tools/gen_icons.py`. The browser
+  tests fail while the file and the JS tracer disagree; `--check` and the
+  unit tests catch a stale file.
 
 ## Verifying changes
 
@@ -258,7 +266,11 @@ and `zoom=`, are listed in `js/settings.js`, the app's own at the top of
   app has not set up yet creates the context, with the wrong attributes.
 - **Headless virtual time:** a newly added iframe's
   `requestAnimationFrame` sometimes never runs right after another was
-  removed (`frames.js` waits between cases).
+  removed (`frames.js` waits between cases, and keeps its own page
+  animating, without which about half the cases stayed undrawn once the
+  app started faster). Symptom: ERROR "no frame drawn (canvases 300x150)"
+  on varying cases; a probe shows the app arming its loop and `frame()`
+  never running.
 
 ## Charts and color
 
