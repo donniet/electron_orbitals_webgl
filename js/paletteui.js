@@ -2,7 +2,8 @@
 // showing the current palette's icon; clicking it opens every palette in a
 // row above it. Hovering one previews it on the view (state.schemePreview,
 // never the palette itself); clicking picks it (app.setScheme). Phase and
-// Momentum color the nearest detection, so picking them turns X-ray off.
+// Momentum color the nearest detection, so picking them turns X-ray and
+// Expected off.
 
 import { COLOR_SCHEMES, NEAREST_ONLY_SCHEMES } from './orbitals.js';
 import { paletteIcon } from './paletteicons.js';
@@ -23,7 +24,9 @@ const WHAT = {
   phase: 'the sign of the wavefunction at each detection, red + and blue − (which lobe is + is a convention; the pattern is not).',
   momentum: 'the local RMS momentum at each detection, slow blue to fast amber.',
 };
-const NEAREST_NOTE = 'It colors the nearest detection, so it needs X-ray off.';
+const NEAREST_NOTE = 'It colors the nearest detection, so it needs X-ray and Expected off.';
+// What is on that stops a per-detection palette ('' if nothing).
+const blocking = state => [ state.color !== 'nearest' && 'X-ray', state.expected && 'Expected' ].filter( Boolean ).join( ' and ' );
 
 let shownIcon = '';
 
@@ -53,8 +56,8 @@ export function buildPaletteControl( app ) {
 export function syncPaletteControl( state ) {
   const btn = $( '#v-palette' );
   if( !btn ) return;
-  // Under X-ray a nearest-only palette falls back to Shape: show what is drawn.
-  const fallback = state.color !== 'nearest' && NEAREST_ONLY_SCHEMES.has( state.scheme );
+  // Under X-ray or Expected a nearest-only palette falls back to Shape: show what is drawn.
+  const fallback = !!blocking( state ) && NEAREST_ONLY_SCHEMES.has( state.scheme );
   const drawn = fallback ? 'shape' : state.scheme;
   if( shownIcon !== drawn ) {
     btn.querySelector( '.v-pal' )?.remove();
@@ -62,13 +65,13 @@ export function syncPaletteControl( state ) {
     shownIcon = drawn;
   }
   btn.title = `Palette: ${ NAME[ state.scheme ]}, ${ WHAT[ state.scheme ]}` +
-    ( fallback ? ` ${ NEAREST_NOTE } With X-ray on, Shape is drawn.` : '' ) +
+    ( fallback ? ` ${ NEAREST_NOTE } With ${ blocking( state )} on, Shape is drawn.` : '' ) +
     ' Click to choose another; hover one to preview it.';
   btn.setAttribute( 'aria-label', `Palette: ${ NAME[ state.scheme ]}` );
   for( const b of document.querySelectorAll( '#v-palpop .vpal' )) {
     const s = b.dataset.scheme;
     b.setAttribute( 'aria-pressed', String( s === state.scheme ));
     b.title = `${ NAME[ s ]}: ${ WHAT[ s ]}` +
-      ( NEAREST_ONLY_SCHEMES.has( s ) ? ` ${ NEAREST_NOTE }${ state.color !== 'nearest' ? ' Picking it turns X-ray off.' : '' }` : '' );
+      ( NEAREST_ONLY_SCHEMES.has( s ) ? ` ${ NEAREST_NOTE }${ blocking( state ) ? ` Picking it turns ${ blocking( state )} off.` : '' }` : '' );
   }
 }

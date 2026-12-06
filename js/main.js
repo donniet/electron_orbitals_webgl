@@ -176,10 +176,11 @@ const app = {
   setFixedScale( b ) { state.fixedScale = b; syncControls( state ); dirty = true; },
   setCut( b ) { state.cut = b; syncControls( state ); dirty = true; },
   setColor( m ) { state.color = m; syncControls( state ); dirty = true; },
+  setExpected( b ) { state.expected = b; syncControls( state ); recorder?.refresh(); dirty = true; },
   setScheme( s ) {
     state.scheme = s;
     state.schemePreview = null;
-    if( NEAREST_ONLY_SCHEMES.has( s )) state.color = 'nearest';   // they color detections
+    if( NEAREST_ONLY_SCHEMES.has( s )) { state.color = 'nearest'; state.expected = false; }   // they color detections
     syncControls( state ); updateElement( app ); dirty = true;
   },
   setStreaks( m ) { state.streaks = m; syncControls( state ); dirty = true; },
@@ -342,13 +343,15 @@ if( params.get( 'pick' )) {
 }
 
 // The state to draw: with a palette preview, that palette (and nearest color
-// if it needs it) over the real state, which is left unchanged.
+// and detections if it needs them) over the real state, which is left unchanged.
 function previewed( s ) {
   const p = s.schemePreview;
   if( !p ) return s;
+  const perDetection = NEAREST_ONLY_SCHEMES.has( p );
   return Object.create( s, {
     scheme: { value: p },
-    color: { value: NEAREST_ONLY_SCHEMES.has( p ) ? 'nearest' : s.color },
+    color: { value: perDetection ? 'nearest' : s.color },
+    expected: { value: perDetection ? false : s.expected },
   });
 }
 
@@ -413,7 +416,10 @@ function frame( t ) {
   const atoms = atomsOf( state );
   state.baseHalf = scaleAnim.value( Math.max( ...atoms.map( el => baseHalf( el, state.fixedScale ))), t );
   if( scaleAnim.animating ) dirty = true;
-  if( !state.paused || dirty ) {
+  // A new sample every frame while playing; an Expected frame has no noise,
+  // so it is drawn again only when something changed (dirty: a setting, a
+  // resize, the spin).
+  if(( !state.paused && !state.expected ) || dirty ) {
     if( state.paused && state.debugSeed ) state.seed = state.frame; // keep reproducible
     const rects = splitViews( glCanvas.width, glCanvas.height, renderK, atoms.length );
     const views = paneViews( state ).map(( v, i ) => ({ ...v, rect: rects[ i ]}));

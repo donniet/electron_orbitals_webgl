@@ -4,6 +4,9 @@
 // Rendering: detection counts to RGB. Tone curve per orbital, hue
 // compositing, the dark and white themes; for color mode "nearest", the
 // nearest detection's color with the per-detection palettes and depth fog.
+// With Expected (uExpected), the noise-free images: each orbital's expected
+// count instead of a Poisson draw, and for "nearest" the expected color of
+// the nearest detection (expectedNearestRGB).
 //
 // Host-provided define (optional): PALETTES, per-detection palettes, phase
 // and momentum (nearest color), see uPalette.
@@ -14,6 +17,7 @@
 uniform float uKMax;         // detections giving full brightness
 uniform float uGamma;        // tone curve: amount = (k / uKMax)^uGamma
 uniform int   uMode;         // 0 = dark background, 1 = white background
+uniform int   uExpected;     // 1: expected counts, no Poisson noise
 
 // Depth fog (nearest color only): with d the distance behind the front of
 // the atom (+uFogRadius, or the cut plane) as a fraction of the depth to
@@ -24,6 +28,14 @@ uniform int   uMode;         // 0 = dark background, 1 = white background
 uniform float uFog;
 uniform float uFogRadius;    // Bohr: the element's atomic radius
 const float FOG_SCALE = 3.0; // uFog = 1: e^-9 at the back
+
+// Depth fog at depth t (Bohr, larger = nearer the viewer).
+float fogAt( float t ) {
+  float front = cutAway() ? 0.0 : uFogRadius;
+  float dist = clamp(( front - t ) / ( front + uFogRadius ), 0.0, 1.0 );
+  float k = FOG_SCALE * uFog * dist;
+  return exp( -k * k );
+}
 
 #ifdef PALETTES
 // Per-detection palettes (nearest color only; js/orbitals.js): 0 = the
@@ -36,9 +48,12 @@ uniform vec2  uPaletteHues;  // hues in [0, 1)
 uniform vec2  uMomentumRange;
 #endif
 
-// Tone curve: k detections -> amount in [0, 1].
+// Tone curve: n detections (a count, or an expected count) -> amount in [0, 1].
+float toneAmount( float n ) {
+  return n > 0.0 ? min( 1.0, pow( n / uKMax, uGamma )) : 0.0;
+}
 float toneAmount( int k ) {
-  return k > 0 ? min( 1.0, pow( float( k ) / uKMax, uGamma )) : 0.0;
+  return toneAmount( float( k ));
 }
 
 // Orbital o's hue as a chroma vector of length amount * its chroma.
@@ -96,10 +111,7 @@ vec3 nearestRGB( Nearest n ) {
     if( uFog > 0.0 ) {
       // Scaling chroma and total together dims the detection, keeping its
       // hue and purity; applied before the theme, so white stays the dual.
-      float front = cutAway() ? 0.0 : uFogRadius;
-      float dist = clamp(( front - n.t ) / ( front + uFogRadius ), 0.0, 1.0 );
-      float k = FOG_SCALE * uFog * dist;
-      float fog = exp( -k * k );
+      float fog = fogAt( n.t );
       chroma *= fog;
       total *= fog;
     }
@@ -107,16 +119,96 @@ vec3 nearestRGB( Nearest n ) {
   return shade( chroma, total );
 }
 
-vec3 shadeOrbitals( vec3 P, vec3 D, uvec4 key ) {
-  // Blend: every orbital's tone-mapped count in its own hue, summed.
+// Color mode "nearest" with Expected: the expected color of the nearest
+// detection, without the noise. Along the ray the detections are Poisson
+// with density rho(t) = sum_i rho_i(t), so the nearest is orbital i's at
+// depth t with probability density rho_i(t) exp(-M(t)), M(t) the expected
+// number of detections in front of t: emission-absorption volume rendering
+// with the detection density as the extinction (the plain nearest color is
+// one Monte Carlo sample of it). Each orbital counts in its hue with the
+// tone of the count it shows when it is the nearest: at least one, so the
+// expected count given one or more, lambda / (1 - e^-lambda) (-> 1 for a
+// faint orbital, -> lambda for a dense one), weighted by that probability
+// and by depth fog; the chance of no detection at all is background.
+//
+// All orbitals are marched together in physical depth t = H s^3 (Bohr) from
+// the front (s = 1, or the cut plane s = 0) to the back (s = -1), H the
+// largest half-chord of the orbitals' extents on this ray; the trapezoid
+// rule in s, as in nearestDepthRef. Each orbital's density is normalized so
+// that its mass over the drawn part of the ray is lambda_i. Within a step
+// the orbitals share the step's chance of a first detection,
+// T (1 - exp(-m)), in proportion to their masses m_i (m = sum m_i).
+// Mirrored in js/math.js (expectedNearestWeights).
+#define EXPECTED_STEPS 64
+
+vec3 expectedNearestRGB( vec3 p, vec3 d ) {
+  vec4 A[ NUM_ORBITALS ];      // angular cubic on the scaled ray
+  vec4 aux[ NUM_ORBITALS ];    // (density weight lambda / mass, tone, density at the last step, kappa)
+  float pp = dot( p, p );
+  float H = 0.0;
+  FOR_EACH_ORBITAL( o, i, {                                                    \
+    float kappa = o.orb.y;                                                     \
+    vec3 P = kappa * p;                                                        \
+    float colRef = columnRef( o, P, d );                                       \
+    float lambda = expectedDetections( o, colRef );                            \
+    float massRef = cutAway() ? 0.5 * colRef : colRef;                         \
+    float ext = o.kind.w;                                                      \
+    float u2 = kappa * kappa * pp;                                             \
+    bool on = lambda > 0.0 && massRef > 0.0 && u2 < ext * ext;                 \
+    A[ i ] = angularPoly( o, P, d );                                           \
+    float shown = lambda > 1e-4 ? lambda / ( 1.0 - exp( -lambda )) : 1.0 + 0.5 * lambda; \
+    aux[ i ] = vec4( on ? lambda / massRef : 0.0, toneAmount( shown ), 0.0, kappa ); \
+    if( on ) H = max( H, sqrt( ext * ext - u2 ) / kappa );                     \
+  });
   vec2 chroma = vec2( 0.0 );
   float total = 0.0;
-  int dets;
+  if( H > 0.0 ) {
+    float sHi = cutAway() ? 0.0 : 1.0;
+    float hs = ( sHi + 1.0 ) / float( EXPECTED_STEPS );
+    float T = 1.0;             // chance of no detection in front so far
+    for( int j = 0; j <= EXPECTED_STEPS; j++ ) {
+      float s = sHi - float( j ) * hs;
+      float t = H * s * s * s, dtds = 3.0 * H * s * s;
+      float m = 0.0, tone = 0.0;
+      vec2 hue = vec2( 0.0 );
+      FOR_EACH_ORBITAL( o, i, {                                                \
+        if( aux[ i ].x == 0.0 ) continue;                                      \
+        float kappa = aux[ i ].w;                                              \
+        float f = aux[ i ].x * rayDensityT( int( o.kind.y + 0.5 ), A[ i ],     \
+          kappa * kappa * pp, kappa * t ) * kappa * dtds;                      \
+        float mi = 0.5 * ( aux[ i ].z + f ) * hs;                              \
+        aux[ i ].z = f;                                                        \
+        m += mi;                                                               \
+        tone += mi * aux[ i ].y;                                               \
+        hue += mi * orbitalChroma( o, aux[ i ].y );                            \
+      });
+      if( j == 0 ) continue;   // the first point only starts the trapezoids
+      // T (1 - e^-m) / m, the share per unit mass (-> T as m -> 0)
+      float share = T * ( m > 1e-4 ? ( 1.0 - exp( -m )) / m : 1.0 - 0.5 * m );
+      if( uFog > 0.0 ) {
+        float sm = s + 0.5 * hs;
+        share *= fogAt( H * sm * sm * sm );
+      }
+      chroma += share * hue;
+      total += share * tone;
+      T *= exp( -m );
+      if( T < 1e-4 ) break;
+    }
+  }
+  return shade( chroma, total );
+}
+
+vec3 shadeOrbitals( vec3 P, vec3 D, uvec4 key ) {
+  // Blend: every orbital's tone-mapped count (with Expected, its expected
+  // count) in its own hue, summed.
+  vec2 chroma = vec2( 0.0 );
+  float total = 0.0;
   float sat;
 
   FOR_EACH_ORBITAL( o, i, {                                                  \
-    dets = detections( o, columnRef( o, o.orb.y * P, D ), incKey( key, i )); \
-    sat = toneAmount( dets );                                                \
+    float colRef = columnRef( o, o.orb.y * P, D );                           \
+    sat = uExpected != 0 ? toneAmount( expectedDetections( o, colRef ))      \
+      : toneAmount( detections( o, colRef, incKey( key, i )));               \
     chroma += orbitalChroma( o, sat );                                       \
     total += sat;                                                            \
   });

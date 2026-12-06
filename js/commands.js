@@ -28,6 +28,8 @@ const MOMENTUM_WHAT = 'Draws each detection as a short line along a momentum the
 // Depth fog, momentum lines and the phase / momentum palettes color the
 // nearest detection: turning them on turns X-ray off.
 const nearest = app => { if( app.state.color !== 'nearest' ) app.setColor( 'nearest' ); };
+// Momentum lines and those palettes draw single detections: turning them on turns Expected off.
+const detections = app => { if( app.state.expected ) app.setExpected( false ); };
 
 /**
  * keys: KeyboardEvent.key values; help: [keys, what] for the ⓘ sheet (also
@@ -87,19 +89,39 @@ export const COMMANDS = [
   {
     // Off <-> local. The button is disabled under X-ray; the key turns it off.
     keys: [ 'm' ], help: [ 'm', 'momentum lines' ], button: 'v-momentum',
+    // Disabled under X-ray and Expected too; the key turns them off.
     run( app ) {
       if( app.state.canStreak === false ) return;
       const next = app.state.streaks ? false : 'local';
-      if( next ) nearest( app );
+      if( next ) { nearest( app ); detections( app ); }
       app.setStreaks( next );
     },
-    disabled: s => s.color === 'blend' || s.canStreak === false,
-    pressed: s => !!s.streaks && s.color !== 'blend',
+    disabled: s => s.color === 'blend' || s.expected || s.canStreak === false,
+    pressed: s => !!s.streaks && s.color !== 'blend' && !s.expected,
     tip: s => ( s.canStreak === false
       ? `Momentum lines need float render targets (WebGL's EXT_color_buffer_float), which this browser does not offer. ${ MOMENTUM_WHAT }`
       : s.color === 'blend'
         ? `Momentum lines need X-ray OFF. ${ MOMENTUM_WHAT }`
-        : `Momentum lines: ${ s.streaks ? 'on. Click for detection dots.' : 'off. Click to show them.' } ${ MOMENTUM_WHAT }` ),
+        : s.expected
+          ? `Momentum lines need Expected OFF: they draw single detections. ${ MOMENTUM_WHAT }`
+          : `Momentum lines: ${ s.streaks ? 'on. Click for detection dots.' : 'off. Click to show them.' } ${ MOMENTUM_WHAT }` ),
+  },
+  {
+    // Expected counts instead of Poisson draws (shaders: uExpected). Momentum
+    // lines draw single detections, so turning it on turns them off.
+    keys: [ 'e' ], help: [ 'e', 'expected (no noise)' ], button: 'v-expected',
+    run( app ) {
+      const on = !app.state.expected;
+      if( on && app.state.streaks ) app.setStreaks( false );
+      app.setExpected( on );
+    },
+    pressed: s => !!s.expected,
+    tip: s => ( s.expected
+      ? 'Expected: on. Each pixel shows the mean number of detections along its line of sight, ⟨n⟩, without the noise: ' +
+        'the probability density itself, not what one frame of a detector sees. With X-ray off, the expected color of ' +
+        'the nearest detection: see-through at low exposure, opaque at high. Click for detections. (e)'
+      : 'Expected: off. Each frame draws random detections. Click to show the expected count ⟨n⟩ instead: ' +
+        'the probability density itself, without the noise. (e)' ),
   },
   {
     // Its button is a value control (js/valueui.js), disabled under X-ray; the key turns X-ray off.

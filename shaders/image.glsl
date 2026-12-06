@@ -2,6 +2,8 @@
 // Image path: per-pixel Poisson detections from orbital column densities,
 // shown as colors. Color mode "blend" mixes every orbital's detections;
 // "nearest" shows only the orbital with the detection nearest the viewer.
+// With Expected (uExpected), the same without the noise: expected counts,
+// and the expected color of the nearest detection.
 //
 // The physics and shading live in lib/ (orbitals: column densities and
 // counts; nearest: the nearest detection; local: psi's sign and the local
@@ -44,7 +46,7 @@ void main() {
   vec3 rgb;
   switch( uColorMode ) {
   case COLOR_MODE_NEAREST:
-    rgb = nearestRGB( nearestDetection( vP, vD, key ));
+    rgb = uExpected != 0 ? expectedNearestRGB( vP, vD ) : nearestRGB( nearestDetection( vP, vD, key ));
     break;
   case COLOR_MODE_BLEND:
   default:

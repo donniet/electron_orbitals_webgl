@@ -28,6 +28,12 @@ float rayDensityS( int row, vec4 A, float u2, float H, float s ) {
   return radialAt( row, sqrt( u2 + t * t )) * a * a * 3.0 * H * s * s;
 }
 
+// Density along the scaled ray per unit of reference depth t: q2(r) A(t)^2.
+float rayDensityT( int row, vec4 A, float u2, float t ) {
+  float a = A.x + t * ( A.y + t * ( A.z + t * A.w ));
+  return radialAt( row, sqrt( u2 + t * t )) * a * a;
+}
+
 // Depth t (reference units along d; larger = nearer the viewer) of the
 // nearest of k detections of orbital o on the scaled ray P + t d. massRef is
 // the column of the part of the ray that is drawn (half of it when cut);

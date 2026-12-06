@@ -117,14 +117,14 @@ async function renderImage() {
     img.onerror = reject;
     img.src = imageUrl;
   });
-  img.alt = `Electron orbitals of ${ atoms.map( el => el.name ).join( ' and ' )}: one frame of sampled detections`;
+  img.alt = `Electron orbitals of ${ atoms.map( el => el.name ).join( ' and ' )}: ${ state.expected ? 'the expected (noise-free) density' : 'one frame of sampled detections' }`;
   $( '#caption' ).textContent = caption( W, H );
 }
 
 function caption( W, H ) {
   const k = opts.grain;
   const parts = [
-    'One frame',
+    state.expected ? 'Expected: mean detections, no noise' : 'One frame',
     `exposure ${ exposureText( state.density )}` + ( state.equalize ? ' (equalized, not to scale)' : '' ),
     `full brightness at ${ state.kMax } counts`,
     `gamma ${ state.gamma.toFixed( 2 )}`,
@@ -136,18 +136,19 @@ function caption( W, H ) {
       phase: 'red ψ > 0, blue ψ < 0',
       momentum: 'local RMS momentum, slow blue to fast amber',
     }[ state.scheme ];
-    if( NEAREST_ONLY_SCHEMES.has( state.scheme ) && state.color !== 'nearest' ) parts.push( 'palette: shape' );
+    if( NEAREST_ONLY_SCHEMES.has( state.scheme ) && ( state.color !== 'nearest' || state.expected )) parts.push( 'palette: shape' );
     else parts.push( `palette: ${ SCHEME_LABELS[ state.scheme ].toLowerCase()}` + ( caption ? ` (${ caption })` : '' ));
   }
   if( state.cut ) parts.push( 'cut away: half behind the nucleus' );
   if( state.fog > 0 && state.color === 'nearest' ) parts.push( `depth fog ${ state.fog }` );
-  if( state.streaks && state.color === 'nearest' ) {
+  if( state.streaks && state.color === 'nearest' && !state.expected ) {
     parts.push({ local: 'momentum lines: local spread',
       global: 'momentum lines: whole-orbital sample' }[ state.streaks ]);
   }
   if( state.fixedScale ) parts.push( 'fixed scale' );
   if( state.zoom !== 1 ) parts.push( `zoom ${ +state.zoom.toFixed( 2 )}×` );
-  parts.push( `${ IMAGE_DPI / k } samples/in (${ W / k } × ${ H / k })`, `seed ${ state.seed }` );
+  parts.push( `${ IMAGE_DPI / k } samples/in (${ W / k } × ${ H / k })` );
+  if( !state.expected ) parts.push( `seed ${ state.seed }` );
   return parts.join( ' · ' );
 }
 

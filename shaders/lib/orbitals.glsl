@@ -155,14 +155,19 @@ float columnRef( Orbital o, vec3 P, vec3 d ) {
   return col;
 }
 
-// Number of detections of orbital o (in `slot`) on this pixel's ray, given
-// its column colRef (reference units, columnRef): Poisson with mean
-// lambda = occupancy * column (electrons / Bohr^2) * gain. Stream = the slot.
-int detections( Orbital o, float colRef, uvec4 key ) {
+// Expected number of detections of orbital o on this pixel's ray, given its
+// column colRef (reference units, columnRef): lambda = occupancy * column
+// (electrons / Bohr^2) * gain.
+float expectedDetections( Orbital o, float colRef ) {
   float kappa = o.orb.y;
   float col = kappa * kappa * colRef;
-  float lambda = o.orb.x * col * o.orb.w;
-  return poisson( lambda, key );
+  return o.orb.x * col * o.orb.w;
+}
+
+// Number of detections of orbital o (in `slot`) on this pixel's ray: Poisson
+// with mean expectedDetections. Stream = the slot.
+int detections( Orbital o, float colRef, uvec4 key ) {
+  return poisson( expectedDetections( o, colRef ), key );
 }
 
 #endif // __ORBITALS_GLSL__

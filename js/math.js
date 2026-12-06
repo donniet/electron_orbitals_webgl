@@ -201,6 +201,52 @@ export function nearestDepthRef( tables, orbital, P, d, k, massRef, v, cut = fal
   return -H;
 }
 
+export const EXPECTED_STEPS = 64;
+
+// Expected color mode "nearest" (Expected): the chance that the nearest
+// detection on the ray p + t d (atom frame, Bohr; p . d = 0) is each
+// orbital's, and that there is none. items: [{ orbital, kappa, lambda }],
+// lambda its expected count on the drawn part of the ray. All orbitals are
+// marched together in t = H s^3; see expectedNearestRGB() in the shader,
+// which this mirrors (without tone and fog). Returns { weights, none }.
+export function expectedNearestWeights( tables, items, p, d, cut = false, steps = EXPECTED_STEPS ) {
+  const pp = dot3( p, p );
+  let H = 0;
+  const on = items.map(({ orbital, kappa, lambda }) => {
+    const P = p.map( c => kappa * c );
+    const colRef = columnRef( tables, orbital, P, d, cut ? -1 : 0 );
+    const massRef = cut ? 0.5 * colRef : colRef;
+    const ext = tables.rows[ orbital.row ].extent, u2 = kappa * kappa * pp;
+    if( !( lambda > 0 && massRef > 0 && u2 < ext * ext )) return null;
+    H = Math.max( H, Math.sqrt( ext * ext - u2 ) / kappa );
+    return { w: lambda / massRef, A: angularPoly( orbital, P, d ), u2, kappa, row: orbital.row, prev: 0 };
+  });
+  const weights = items.map(() => 0);
+  let T = 1;
+  if( H > 0 ) {
+    const sHi = cut ? 0 : 1, hs = ( sHi + 1 ) / steps;
+    for( let j = 0; j <= steps; j++ ) {
+      const s = sHi - j * hs, t = H * s * s * s, dtds = 3 * H * s * s;
+      const ms = on.map( o => {
+        if( !o ) return 0;
+        const tr = o.kappa * t, A = o.A;
+        const a = A[ 0 ] + tr * ( A[ 1 ] + tr * ( A[ 2 ] + tr * A[ 3 ]));
+        const f = o.w * radialLookup( tables, o.row, Math.sqrt( o.u2 + tr * tr )) * a * a * o.kappa * dtds;
+        const mi = 0.5 * ( o.prev + f ) * hs;
+        o.prev = f;
+        return mi;
+      });
+      if( j === 0 ) continue;
+      const m = ms.reduce(( x, y ) => x + y, 0 );
+      const share = T * ( m > 1e-4 ? ( 1 - Math.exp( -m )) / m : 1 - 0.5 * m );
+      ms.forEach(( mi, i ) => { weights[ i ] += share * mi; });
+      T *= Math.exp( -m );
+      if( T < 1e-4 ) break;
+    }
+  }
+  return { weights, none: T };
+}
+
 // ------------------------------------------------------------ momentum (streaks)
 // A streak is one sample of the orbital's momentum distribution |phi(p)|^2
 // (phi the Fourier transform of psi): direction with density A(p)^2 (psi's

@@ -10,6 +10,7 @@ const size = +params.get( 'size' ) || 800;
 const frames = +params.get( 'frames' ) || 20;
 const color = params.get( 'color' ) === 'blend' ? 'blend' : 'nearest';   // app default: nearest
 const cut = params.get( 'cut' ) === '1';
+const expected = params.get( 'expected' ) === '1';
 const streaks = streakParam( params.get( 'streaks' ));
 const scheme = params.get( 'scheme' ) || 'shape';
 
@@ -18,7 +19,7 @@ const canvas = document.createElement( 'canvas' );
 canvas.width = canvas.height = size;
 const r = createRenderer( canvas, tables );
 const px = new Uint8Array( 4 );
-const lines = [ `size ${ size }x${ size }, ${ frames } frames each, color ${ color }${ cut ? ', cut' : '' }${ streaks ? `, streaks ${ streaks }` : '' }${ scheme !== 'shape' ? `, palette ${ scheme }` : '' }` ];
+const lines = [ `size ${ size }x${ size }, ${ frames } frames each, color ${ color }${ cut ? ', cut' : '' }${ expected ? ', expected' : '' }${ streaks ? `, streaks ${ streaks }` : '' }${ scheme !== 'shape' ? `, palette ${ scheme }` : '' }` ];
 const results = {};
 
 for( const z of zs ) {
@@ -26,7 +27,7 @@ for( const z of zs ) {
   const state = {
     element: el, orientation: [ 0, 0, 0, 1 ], zoom: 1, seed: 1, density: 1,
     equalize: false, kMax: 4, gamma: 0.5, mode: 'dark', fixedScale: false,
-    visible: ORBITALS.map(() => true ), color, cut, streaks, scheme,
+    visible: ORBITALS.map(() => true ), color, cut, expected, streaks, scheme,
   };
   r.render( state );                                    // warm-up
   r.gl.readPixels( 0, 0, 1, 1, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px );

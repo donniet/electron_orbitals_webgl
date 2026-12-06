@@ -123,9 +123,9 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
   Saved PNGs follow it (labels in or out; the details chart too); videos
   take the labels and details lines, not the chart.
 - Order in the bar: Exposure, Tone and Depth fog first, then toggles
-  (Equalize, Fixed scale, Cut away, X-ray, Momentum, Background), then
+  (Equalize, Fixed scale, Cut away, X-ray, Momentum, Expected, Background), then
   Resolution and the palette picker. Toggles that interact sit together (X-ray, then Momentum,
-  which needs X-ray off).
+  which needs X-ray off, then Expected, which Momentum needs off).
 
 ## Color tokens
 
@@ -354,6 +354,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Cut away | back half shaded, front half dashed, cut-plane bar | half removed |
 | X-ray | two overlapping circles, shaded overlap | see-through, mixing |
 | Momentum | six dots → the same dots with short lines | detections → lines |
+| Expected | ⟨n⟩, angle brackets round n (interim: to be redesigned) | the expected count, no noise |
 | Background | half-filled circle ◐ | invert (white is the negative) |
 | Resolution | fine / coarse checkerboard, **A** badge | pixels drawn; Auto |
 | Palette | the current palette's icon (below) | what hue encodes |

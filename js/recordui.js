@@ -68,6 +68,10 @@ export function createRecorderUI( ctx ) {
       ? { rotation: true } : { seconds: settings.seconds };
   }
 
+  // Sub-frames per video frame: with Expected every frame is already the
+  // mean, so there is nothing to blend.
+  const blendN = () => ( app.state.expected ? 1 : settings.blend );
+
   function frameCount() {
     return framePlan( app.state.orientation, app.state.spin, settings.fps, duration()).n;
   }
@@ -103,7 +107,7 @@ export function createRecorderUI( ctx ) {
       render();
       result = await record({
         tables: app.tables, state: { ...app.state }, views: ctx.views(), pick: app.orbPick, bar, view: ctx.viewInfo(),
-        width: w, height: h, fps: settings.fps, duration: duration(), grain: settings.grain, blend: settings.blend,
+        width: w, height: h, fps: settings.fps, duration: duration(), grain: settings.grain, blend: blendN(),
         formatId: settings.format, quality: settings.quality, signal: abort.signal,
         onProgress: ( i, n ) => { progress = [ i, n ]; updateProgress(); },
         onFrame: canvas => ctx.preview( canvas ),
@@ -152,9 +156,12 @@ export function createRecorderUI( ctx ) {
       [ 1, 2 ].map( g => h( 'label', {}, h( 'input', { type: 'radio', name: 'rb-grain', checked: settings.grain === g,
         onchange: () => { settings.grain = g; render(); }}), ` ${ g } px` )));
 
-    const blend = h( 'input', { type: 'number', min: 1, max: MAX_BLEND, step: 1, value: settings.blend, class: 'rb-num',
-      title: 'Rendered frames averaged into each video frame: less noise, like a longer exposure; with spin, ' +
-        'motion blur over the frame\'s interval. 1: no blending. Rendering takes this many times longer.',
+    const blend = h( 'input', { type: 'number', min: 1, max: MAX_BLEND, step: 1, value: blendN(), class: 'rb-num',
+      disabled: !!app.state.expected,
+      title: app.state.expected
+        ? 'Blend: off with Expected on: every frame is already the mean, with no noise to average.'
+        : 'Rendered frames averaged into each video frame: less noise, like a longer exposure; with spin, ' +
+          'motion blur over the frame\'s interval. 1: no blending. Rendering takes this many times longer.',
       onchange: e => { settings.blend = Math.min( MAX_BLEND, Math.max( 1, Math.round( +e.target.value ) || 1 )); render(); }});
 
     const formatSel = formats.length
@@ -172,7 +179,7 @@ export function createRecorderUI( ctx ) {
       field( 'Quality', select( Object.entries( QUALITY ).map(([ k, q ]) => [ k, q.label ]), settings.quality, set( 'quality' ))),
       field( 'Format', formatSel ),
       h( 'span', { class: 'rb-muted' + ( bytes > LARGE_BYTES ? ' rb-warn' : '' )},
-        `${ n } frames` + ( settings.blend > 1 ? ` (${ n * settings.blend } rendered)` : '' ) + ` · ≈ ${ formatBytes( bytes )}` + ( bytes > LARGE_BYTES ? ' (may not fit in memory)' : '' )),
+        `${ n } frames` + ( blendN() > 1 ? ` (${ n * blendN() } rendered)` : '' ) + ` · ≈ ${ formatBytes( bytes )}` + ( bytes > LARGE_BYTES ? ' (may not fit in memory)' : '' )),
       h( 'span', { class: 'rb-actions' },
         h( 'button', { class: 'rb-primary', disabled: !settings.format, onclick: start, title: 'Render every frame and encode the video' }, '▶ Render' ),
         h( 'button', { onclick: close, title: 'Close the render controls' }, '✕' )),

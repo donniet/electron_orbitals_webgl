@@ -12,7 +12,7 @@ import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalCh
 import {
   qAxisAngle, qMul, qNormalize, qToMat3, mat3MulVec, viewToAtom, mat3ToGL,
   meanR2, horizon, momentLookup, radialDensity, columnDensity, makeRng, poisson, pcg, hsvToRgb,
-  columnRef, angularPoly, radialLookup, nearestDepthRef, NO_DEPTH,
+  columnRef, angularPoly, radialLookup, nearestDepthRef, NO_DEPTH, expectedNearestWeights,
   angularMax2, momentumDirection, momentumQ, streakHalf, localMomentumTensor, jacobiEigen, psiSign, localMomentum,
 } from '../js/math.js';
 import { radialRefR, HUND_ORDER } from '../js/orbitals.js';
@@ -514,19 +514,72 @@ test( 'march: nearest of k detections follows 1 - (1 - F)^k; stopping early is e
   }
 });
 
+test( 'Expected nearest (CPU): one orbital is 1 - e^-lambda; orbitals share by mass; weights and none sum to 1', () => {
+  let worst = 0, worstFine = 0;
+  for( const { id, o, d, P } of marchCases()) {
+    const ext = TABLES.rows[ o.row ].extent;
+    if( P[ 0 ] ** 2 + P[ 1 ] ** 2 + P[ 2 ] ** 2 >= ext * ext ) continue;
+    for( const cut of [ false, true ]) {
+      for( const lambda of [ 0.1, 1, 5 ]) {
+        const { weights: [ w ], none } = expectedNearestWeights( TABLES, [{ orbital: o, kappa: 1, lambda }], P, d, cut );
+        near( w + none, 1, 1e-9, `${ id }: weight and none sum to 1` );
+        worst = Math.max( worst, Math.abs( w - ( 1 - Math.exp( -lambda ))));
+        const fine = expectedNearestWeights( TABLES, [{ orbital: o, kappa: 1, lambda }], P, d, cut, 4000 ).weights[ 0 ];
+        worstFine = Math.max( worstFine, Math.abs( w - fine ));
+      }
+      // The same density twice: the weights split 1 : 3 exactly, together 1 - e^-(sum).
+      const two = expectedNearestWeights( TABLES, [{ orbital: o, kappa: 1, lambda: 0.3 }, { orbital: o, kappa: 1, lambda: 0.9 }], P, d, cut );
+      near( two.weights[ 1 ], 3 * two.weights[ 0 ], 1e-9, `${ id }: split by mass` );
+      near( two.weights[ 0 ] + two.weights[ 1 ], 1 - Math.exp( -1.2 ), 0.02, `${ id }: together` );
+    }
+  }
+  assert( worst < 0.02, `single orbital: worst |w - (1 - e^-lambda)| ${ worst.toFixed( 4 )}` );
+  assert( worstFine < 0.02, `64 steps vs a fine march: worst ${ worstFine.toFixed( 4 )}` );
+  // Orbitals of different size (kappa) on one ray: the march spans both.
+  const { o: s1, d, P: p0 } = marchCases()[ 1 ], p2 = ORBITALS[ P( '2px' )];
+  const items = [{ orbital: s1, kappa: 3, lambda: 2 }, { orbital: p2, kappa: 0.8, lambda: 1 }];
+  const mix = expectedNearestWeights( TABLES, items, p0, d );
+  const mixFine = expectedNearestWeights( TABLES, items, p0, d, false, 4000 );
+  mix.weights.forEach(( w, i ) => near( w, mixFine.weights[ i ], 0.02, `mixed kappa: orbital ${ i }` ));
+  near( mix.weights[ 0 ] + mix.weights[ 1 ], 1 - Math.exp( -3 ), 0.02, 'mixed kappa: together' );
+});
+
 // ------------------------------------------------------------ GPU
-function renderFrame( z, opts = {}) {
-  const canvas = document.createElement( 'canvas' );
-  canvas.width = 256; canvas.height = 256;
-  const r = createRenderer( canvas, TABLES );
-  const state = {
+// The renderer state for a 256 x 256 test frame of element z.
+function frameState( z, opts = {}) {
+  return {
     element: ELEMENTS[ z - 1 ], orientation: opts.q || [ 0, 0, 0, 1 ], zoom: opts.zoom ?? 1,
     seed: opts.seed ?? 1, density: opts.density ?? 0.3,
     equalize: opts.equalize ?? false, kMax: opts.kMax ?? 4, gamma: opts.gamma ?? 0.5,
     mode: opts.mode || 'dark', visible: opts.visible || ORBITALS.map(() => true ), fixedScale: opts.fixedScale ?? false,
     cut: opts.cut ?? false, color: opts.color || 'blend', streaks: opts.streaks ?? false, fog: opts.fog ?? 0,
+    expected: opts.expected ?? false,
     scheme: opts.scheme,
   };
+}
+
+// One renderer for many frames of element z (renderFrame compiles anew each
+// time): frame(opts) -> RGBA pixels, base options under opts; close().
+function frameRenderer( z, base = {}) {
+  const canvas = document.createElement( 'canvas' );
+  canvas.width = 256; canvas.height = 256;
+  const r = createRenderer( canvas, TABLES );
+  return {
+    frame( opts = {}) {
+      r.render( frameState( z, { ...base, ...opts }), 1 );
+      const px = new Uint8Array( 256 * 256 * 4 );
+      r.gl.readPixels( 0, 0, 256, 256, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px );
+      return px;
+    },
+    close() { r.gl.getExtension( 'WEBGL_lose_context' )?.loseContext(); },
+  };
+}
+
+function renderFrame( z, opts = {}) {
+  const canvas = document.createElement( 'canvas' );
+  canvas.width = 256; canvas.height = 256;
+  const r = createRenderer( canvas, TABLES );
+  const state = frameState( z, opts );
   r.render( state, opts.k ?? 1 );
   const px = new Uint8Array( 256 * 256 * 4 );
   r.gl.readPixels( 0, 0, 256, 256, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px );
@@ -611,6 +664,67 @@ test( 'GPU: hydrogen image is centred and radially falling', () => {
   }
   assert( lit > 1000, `too few lit pixels: ${ lit }` );
   assert( inner / nIn > 3 * ( outer / nOut ), `inner ${ inner / nIn } outer ${ outer / nOut }` );
+});
+
+// A pixel's tone amount in the dark theme: hsv's value, its largest channel.
+const amountAt = ( px, i ) => Math.max( px[ i ], px[ i + 1 ], px[ i + 2 ]) / 255;
+
+test( 'GPU Expected (X-ray): no noise; the tone curve of the Poisson mean', () => {
+  const fr = frameRenderer( 1, { color: 'blend', expected: true, density: 1 });
+  try {
+    const a = fr.frame({ seed: 1 }), b = fr.frame({ seed: 2 });
+    assert( a.every(( v, i ) => v === b[ i ]), 'the seed changes nothing' );
+    // amount = (lambda / kMax)^gamma: gamma 0.5 is the square root of gamma 1.
+    const lin = fr.frame({ gamma: 1 }), sq = fr.frame({ gamma: 0.5 });
+    let n = 0, bad = 0;
+    for( let i = 0; i < lin.length; i += 4 ) {
+      const l = amountAt( lin, i ), q = amountAt( sq, i );
+      if( l < 0.02 || q > 0.99 ) continue;
+      n++;
+      if( Math.abs( q - Math.sqrt( l )) > 0.5 / 255 + 0.5 / 255 / ( 2 * Math.sqrt( l )) + 1e-3 ) bad++;
+    }
+    assert( n > 2000 && bad === 0, `${ bad } of ${ n } pixels off the square root` );
+    // lambda is the Poisson mean: frames at gamma 1 and kMax 51 (a count is
+    // exactly 5 levels) average to the expected image, where it is bright
+    // enough to be exact (lambda >= 2).
+    const opts = { expected: false, gamma: 1, kMax: 51 };
+    const exp = fr.frame({ ...opts, expected: true });
+    const sum = new Float64Array( 256 * 256 );
+    const frames = 16;
+    for( let s = 1; s <= frames; s++ ) {
+      const px = fr.frame({ ...opts, seed: s });
+      for( let j = 0; j < sum.length; j++ ) sum[ j ] += amountAt( px, 4 * j );
+    }
+    let e = 0, m = 0, pixels = 0;
+    for( let j = 0; j < sum.length; j++ ) {
+      if( amountAt( exp, 4 * j ) * 51 < 2 ) continue;
+      pixels++; e += amountAt( exp, 4 * j ); m += sum[ j ] / frames;
+    }
+    assert( pixels > 300, `only ${ pixels } pixels with lambda >= 2` );
+    near( m / e, 1, 0.02, `mean of ${ frames } frames / expected over ${ pixels } pixels` );
+  } finally { fr.close(); }
+});
+
+test( 'GPU Expected (nearest): one orbital is P(a detection) x the tone of the count it shows', () => {
+  // Hydrogen: lambda from the X-ray Expected image, then
+  // amount = (1 - e^-lambda) min(1, (lambda / (1 - e^-lambda) / kMax)^gamma).
+  const fr = frameRenderer( 1, { expected: true, density: 1 });
+  try {
+    const blend = fr.frame({ color: 'blend' }), nearest = fr.frame({ color: 'nearest' });
+    const other = fr.frame({ color: 'nearest', seed: 9 });
+    assert( nearest.every(( v, i ) => v === other[ i ]), 'the seed changes nothing' );
+    let n = 0, worst = 0;
+    for( let i = 0; i < blend.length; i += 4 ) {
+      const ab = amountAt( blend, i );
+      if( ab < 0.05 || ab > 0.98 ) continue;
+      const lambda = 4 * ab ** 2, hit = 1 - Math.exp( -lambda );
+      const want = hit * Math.min( 1, Math.sqrt( lambda / hit / 4 ));
+      worst = Math.max( worst, Math.abs( amountAt( nearest, i ) - want ));
+      n++;
+    }
+    assert( n > 2000, `only ${ n } pixels` );
+    assert( worst < 0.02 + 2 / 255, `worst ${ worst.toFixed( 4 )}` );
+  } finally { fr.close(); }
 });
 
 test( 'GPU: boron 2px lobes lie along view x when unrotated', () => {
@@ -743,13 +857,14 @@ test( 'settings: URL round trip, defaults for missing or invalid values', () => 
   assert( !bad.fogOn && bad.fogStrength === DEFAULTS.fogStrength && bad.resMode === 'auto' && bad.radialMode === 'auto' );
   assert( read( 'z=26&z2=26' ).second === null, 'B must differ from A' );
   const q = 'z=26&z2=36&q=0.1,0.2,0.3,0.927&zoom=1.5&density=0.25&kmax=6&gamma=0.7&equalize=1&scale=fixed' +
-    '&cut=1&scheme=phase&streaks=local&fog=0.4&overlay=0&radial=compare&hide=3,4';
+    '&cut=1&scheme=phase&streaks=local&fog=0.4&overlay=0&radial=compare&hide=3,4&expected=1';
   const s = read( q );
   assert( s.element.symbol === 'Fe' && s.second.symbol === 'Kr' && s.zoom === 1.5 && s.density === 0.25 && s.kMax === 6 );
   assert( s.equalize && s.fixedScale && s.cut && s.scheme === 'phase' && s.streaks === 'local' && s.fogOn && s.fogStrength === 0.4 );
   assert( !s.overlay && s.radialMode === 'compare' && !s.visible[ 3 ] && !s.visible[ 4 ] && s.visible[ 5 ], 'eye, chart, hidden' );
+  assert( s.expected && !read( 'expected=0' ).expected, 'expected' );
   const back = read( settingsParams( s ));
-  for( const k of [ 'density', 'kMax', 'gamma', 'zoom', 'equalize', 'fixedScale', 'cut', 'color', 'scheme', 'streaks',
+  for( const k of [ 'density', 'kMax', 'gamma', 'zoom', 'equalize', 'fixedScale', 'cut', 'color', 'expected', 'scheme', 'streaks',
     'fogOn', 'fogStrength', 'overlay', 'radialMode' ]) assert( back[ k ] === s[ k ], `round trip ${ k }: ${ back[ k ]} vs ${ s[ k ]}` );
   assert( back.element === s.element && back.second === s.second && back.visible.join() === s.visible.join(), 'atoms, hidden' );
   assert( back.orientation.every(( c, i ) => Math.abs( c - s.orientation[ i ]) < 1e-6 ), 'orientation' );
@@ -1514,6 +1629,28 @@ await testAsync( 'app: Depth fog follows the URL, needs nearest color, f toggles
   assert( q( '#v-fog-btn' ).disabled, 'X-ray disables it' );
   key( 'f' );
   assert( st.fogOn && st.color === 'nearest' && !q( '#v-fog-btn' ).disabled, 'f: on, back to nearest' );
+  f.remove();
+});
+
+await testAsync( 'app: Expected follows the URL, e toggles, Momentum lines and per-detection palettes need it off', async () => {
+  const f = await loadApp( 'z=5&paused=1&spin=0&expected=1' );
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel ), st = app.state;
+  const key = k => f.contentWindow.dispatchEvent( new f.contentWindow.KeyboardEvent( 'keydown', { key: k }));
+  assert( st.expected && q( '#v-expected' ).getAttribute( 'aria-pressed' ) === 'true', 'on from the URL' );
+  assert( q( '#v-momentum' ).disabled && /Expected OFF/.test( q( '#v-momentum' ).title ), 'Momentum disabled, says why' );
+  if( st.canStreak !== false ) {
+    key( 'm' );
+    assert( !st.expected && st.streaks === 'local', 'm: Expected off, lines on' );
+    key( 'e' );
+    assert( st.expected && !st.streaks, 'e: Expected on, lines off' );
+  }
+  app.setScheme( 'phase' );
+  assert( !st.expected && st.color === 'nearest', 'a per-detection palette turns Expected off' );
+  app.setScheme( 'shape' );
+  key( 'e' );
+  assert( st.expected, 'e: on' );
+  q( '#v-expected' ).click();
+  assert( !st.expected && q( '#v-expected' ).getAttribute( 'aria-pressed' ) === 'false', 'click: off' );
   f.remove();
 });
 

@@ -26,7 +26,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
   # print:  http://localhost:8000/print.html?z=26   (the app's Print… button passes the view)
   # tests:  http://localhost:8000/tests/test.html
   # video:  http://localhost:8000/tests/video.html   (real time; see below)
-  # bench:  http://localhost:8000/tests/bench.html?z=36,86   (also &color=blend, &cut=1)
+  # bench:  http://localhost:8000/tests/bench.html?z=36,86   (also &color=blend, &cut=1, &expected=1)
   ```
 
   With a caching server (`http.server`), a stale module can mix with new

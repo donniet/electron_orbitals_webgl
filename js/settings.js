@@ -7,7 +7,7 @@
 //
 //   z, z2               atom A and optional atom B (supported elements)
 //   q=x,y,z,w, zoom     orientation quaternion and zoom
-//   density, kmax, gamma, equalize=1, scale=fixed, cut=1, color=blend,
+//   density, kmax, gamma, equalize=1, scale=fixed, cut=1, color=blend, expected=1,
 //   streaks=local|global, fog=strength, scheme=gray|subshell|…, res=full|half,
 //   overlay=0|details, radial=shell|subshell|compare
 //   hide=i,j,...        orbital indices hidden (in both panes)
@@ -21,7 +21,7 @@ import { qNormalize } from './math.js';
 /** The rendering settings Reset (↻, r) returns to, and URL options start from. */
 export const DEFAULTS = {
   density: 1, gamma: 0.5, kMax: 4, equalize: false, fixedScale: false,
-  cut: false, color: 'nearest', streaks: false, scheme: 'shape',
+  cut: false, color: 'nearest', expected: false, streaks: false, scheme: 'shape',
   fogOn: false, fogStrength: 0.6, resMode: 'auto',
 };
 
@@ -60,6 +60,7 @@ export function readSettings( params ) {
     fixedScale: params.get( 'scale' ) === 'fixed',
     cut: params.get( 'cut' ) === '1',                 // cut-away: only the cloud behind the nucleus
     color: params.get( 'color' ) === 'blend' ? 'blend' : 'nearest',
+    expected: params.get( 'expected' ) === '1',        // expected counts, no Poisson noise
     streaks: streakParam( params.get( 'streaks' )),    // momentum streaks: false | 'local' | 'global'
     scheme: schemeParam( params.get( 'scheme' )),      // color scheme: what hue encodes
     fogOn: fog > 0,                                 // depth fog (nearest color)
@@ -90,6 +91,7 @@ export function settingsParams( s ) {
   if( s.fixedScale ) p.set( 'scale', 'fixed' );
   if( s.cut ) p.set( 'cut', '1' );
   if( s.color !== 'nearest' ) p.set( 'color', s.color );
+  if( s.expected ) p.set( 'expected', '1' );
   if( s.scheme !== 'shape' ) p.set( 'scheme', s.scheme );
   if( s.streaks ) p.set( 'streaks', s.streaks );
   if( s.fogOn ) p.set( 'fog', s.fogStrength );

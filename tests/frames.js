@@ -42,6 +42,9 @@ export const CASES = [
   [ 'streaks-white', 'z=54&streaks=local&mode=white' ],
   [ 'streaks-phase', 'z=54&streaks=global&scheme=phase' ],
   [ 'half', 'z=86&res=half&streaks=local&scheme=momentum' ],
+  [ 'expected-blend', 'z=26&color=blend&expected=1' ],
+  [ 'expected', 'z=26&expected=1' ],
+  [ 'expected-pair-cut-fog', 'z=10&z2=54&expected=1&cut=1&fog=0.6&mode=white' ],
   [ 'no-overlay', 'z=26&overlay=0' ],
 ];
 

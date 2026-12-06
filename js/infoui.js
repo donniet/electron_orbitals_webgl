@@ -18,7 +18,8 @@ export function buildInfo() {
     h( 'p', {}, 'Each frame samples electron detections along every line of ' +
       'sight from the wavefunction (|ψ|²) of hydrogen-like orbitals. ' +
       'The noise represents the quantum randomness of where an electron ' +
-      'may be found.' ),
+      'may be found. Expected (e) shows the mean number of detections ' +
+      'instead: the probability density itself, without the noise.' ),
     h( 'dl', { class: 'vinfo-keys' }, ...keyHelp().flatMap(([ k, what ]) => [ h( 'dt', {}, k ), h( 'dd', {}, what )])),
     h( 'div', { class: 'vinfo-foot' }, ...Object.entries( FOOTNOTES ).map(([ name, { mark, text, list }]) =>
       h( 'div', { id: `vinfo-${ name }` },

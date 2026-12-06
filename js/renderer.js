@@ -401,9 +401,9 @@ export function createRenderer( canvas, tables ) {
   }
 
   // Phase and momentum palettes color each detection, so need nearest
-  // color (and the PALETTES programs); in blend they fall back to the
-  // orbitals' shape colors.
-  const palettesOn = state => state.color === 'nearest' && NEAREST_ONLY_SCHEMES.has( state.scheme );
+  // color (and the PALETTES programs) and detections (not Expected); else
+  // they fall back to the orbitals' shape colors.
+  const palettesOn = state => state.color === 'nearest' && !state.expected && NEAREST_ONLY_SCHEMES.has( state.scheme );
 
   // Run a physics program (image or streak detect) over every pane into
   // the bound framebuffer: the uniforms shared by all panes, then each
@@ -413,7 +413,7 @@ export function createRenderer( canvas, tables ) {
   function drawPhysics({ prog, uniforms: u }, state, k, views ) {
     const nearest = state.color === 'nearest';
     const perDetection = palettesOn( state );
-    const scheme = !nearest && NEAREST_ONLY_SCHEMES.has( state.scheme ) ? 'shape' : state.scheme;
+    const scheme = !perDetection && NEAREST_ONLY_SCHEMES.has( state.scheme ) ? 'shape' : state.scheme;
     gl.useProgram( prog );
     gl.uniformMatrix3fv( u.uRot, false, rotation( state.orientation ));
     gl.uniform1ui( u.uSeed, state.seed >>> 0 );
@@ -422,6 +422,7 @@ export function createRenderer( canvas, tables ) {
     gl.uniform1i( u.uMode, state.mode === 'white' ? 1 : 0 );
     gl.uniform1f( u.uCut, state.cut ? -1 : 0 );              // every pane
     gl.uniform1i( u.uColorMode, nearest ? 1 : 0 );           // image only
+    gl.uniform1i( u.uExpected, state.expected ? 1 : 0 );     // image only
     gl.uniform1f( u.uFog, state.fog ?? 0 );
     gl.uniform1i( u.uStreakMode, STREAK_MODES[ state.streaks === true ? 'global' : state.streaks ] ?? 0 );
     if( perDetection ) {
@@ -495,7 +496,7 @@ export function createRenderer( canvas, tables ) {
     const W = canvas.width, H = canvas.height;
     const BW = Math.ceil( W / k ), BH = Math.ceil( H / k );
     const output = k > 1 ? lowResTarget( BW, BH ) : null;
-    const streaks = canStreak && state.color === 'nearest' && !!state.streaks;
+    const streaks = canStreak && state.color === 'nearest' && !!state.streaks && !state.expected;
     const geos = streaks ? renderStreaks( state, k, views, output, BW, BH ) : renderImage( state, k, views, output );
 
     if( k > 1 ) {
