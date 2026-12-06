@@ -63,7 +63,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/press.js` | Long-press (touch stand-in for shift-click) and hover preview (orbital chips, palettes). |
 | `js/atomnav.js` | Element steppers on the view: ‹ › under each pane's tile (A and B step on their own, past each other), ⇆ while comparing; `navSpots` mirrors the overlay's tile layout. |
 | `js/details.js`, `js/overlaylayout.js` | The eye's details on the view (radial chart from `radial.js`, frame rate), and the overlay's shared layout (compact panes, scale bar, details, top-right pane) used by the canvas and the DOM over it. |
-| `js/infoui.js`, `js/notesui.js` | ⓘ in the dock: what the picture is and the keys. The model notes for the atoms shown, in the expanded periodic table's gap with a leader line to each atom's cell (collapsed: a dot on ▾). |
+| `js/infoui.js`, `js/notesui.js` | ⓘ in the dock: what the picture is, the keys, and the notes' footnotes. The model notes for the atoms shown, in the expanded periodic table's gap with a leader line to each atom's cell (collapsed: a dot on ▾). |
 | `js/popover.js` | A bar button's row above it (palette picker, Exposure, Tone and Depth fog sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |

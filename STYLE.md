@@ -243,23 +243,32 @@ that shows its value, with its slider in a popover row above it.
   sit in the expanded table's empty block above the transition metals:
   groups 3–12 of periods 1–3, columns 3–26 in the wide layout. Notes text
   amber (`#f0c08a`), a header with the symbol and name (and the A/B badge
-  while comparing). Long notes scroll inside the block rather than grow
+  while comparing). Notes are short ("Partly filled 3d"); what needs more
+  words goes in a footnote in ⓘ, marked with an amber superscript * that
+  opens ⓘ at the footnote (the Hund order of partly filled subshells:
+  `HUND_FOOTNOTE`). Long notes scroll inside the block rather than grow
   the table (compact tables).
 - An amber leader line (`#f0a050`, on a panel-coloured halo, a dot where it
-  leaves the notes) joins each atom's notes to its cell. A cell below the
-  gap is reached by a line from the block's bottom, dropping below every
-  block first; a cell beside the gap (H…Mg, B…Ar) along the gutter above
-  its row, down the free channel at the gap's edge, onto its top corner;
-  when another atom's block takes that side, along the gutter under the
-  row instead. Lines never cross notes text.
+  leaves the notes) joins each atom's notes to its cell. Lines keep to the
+  gutters between cells and never cross a cell or notes text. A cell below
+  the gap: down from the block's bottom to the gutter under the gap, then
+  along it into a cell of the row just below; a deeper cell down the
+  column gutter nearest the block and along the gutter over its row onto
+  its top edge (or under its row, onto its bottom edge). A cell beside the
+  gap (H…Mg, B…Ar): along the gutter above its row, down the free channel
+  at the gap's edge, onto its top corner; when another atom's block takes
+  that side, along the gutter under the row instead.
 - Comparing: a block per atom with notes, left to right by where their
-  lines go (the gap's left side, below it, its right side), then by cell.
+  lines go (the gap's left side, below it, its right side), then by cell;
+  the routes and the order are the ones whose two lines share no stretch
+  of gutter and cross least.
 - Collapsed table: no gap, so the ▾ carries an amber dot and its tooltip
   counts the notes; it expands the table.
 
 ### ⓘ sheet (`#v-info`, `js/infoui.js`)
 - Opens below the dock, over the view's top-right (a popover, click only):
-  a line on what the picture is, and the keys, in two columns. In the
+  a line on what the picture is, the keys in two columns, and the
+  footnotes the model notes point to (below a rule). In the
   panel's colors. The key list is the `help` lines of `js/commands.js`: a
   key added there is listed here.
 - Interim: the keys are to move next to their controls, in a fourth state
@@ -348,7 +357,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Palette | the current palette's icon (below) | what hue encodes |
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
-| ⓘ | i in a circle | what the picture is, keys |
+| ⓘ | i in a circle | what the picture is, keys, footnotes |
 | ▴ / ▾ | the table's toggle; an amber dot on ▾ while a model note applies | expand / collapse the table |
 | Labels (the eye) | open eye / eye with lashes / faded eye with a slash | labels and controls shown / with details / hidden |
 | Save PNG | arrow down into a tray | download this frame |

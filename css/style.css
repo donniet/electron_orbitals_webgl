@@ -466,6 +466,10 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 .vinfo-keys { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }
 .vinfo-keys dt { color: var(--fg); font-weight: 600; white-space: nowrap; }
 .vinfo-keys dd { margin: 0; color: var(--muted); }
+/* The footnote the model notes' * points to (the Hund order). */
+.vinfo-foot { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.vinfo-foot p { margin-bottom: 4px; }
+.vinfo-foot sup, .pt-note-foot { color: #f0a050; font-weight: 700; }
 /* Labels off (the eye): a clean picture. Everything over the view hides:
    the canvas labels (not drawn), the steppers, the bar and the orbital
    controls. Strips below a narrow view stay (they cover nothing). */
@@ -564,6 +568,12 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   background: #fff; color: #111; font: 700 9px/13px system-ui, sans-serif; text-align: center; vertical-align: 1px;
 }
 .pt-note p { margin: 0 0 3px; color: #f0c08a; }
+/* Footnote marker: opens ⓘ at the footnote. */
+.pt-note-foot {
+  padding: 0 3px; margin: 0; border: 0; background: none; cursor: pointer;
+  font: 700 1em/1 system-ui, sans-serif; vertical-align: super; font-size: 0.85em;
+}
+.pt-note-foot:hover, .pt-note-foot:focus-visible { color: #ffd08a; text-decoration: underline; }
 .pt-leaders { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .pt-leaders polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .pt-leader-halo { stroke: var(--panel); stroke-width: 3.5; stroke-opacity: 0.8; }

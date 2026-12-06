@@ -14,7 +14,7 @@ import {
   columnRef, angularPoly, radialLookup, nearestDepthRef, NO_DEPTH,
   angularMax2, momentumDirection, momentumQ, streakHalf, localMomentumTensor, jacobiEigen, psiSign, localMomentum,
 } from '../js/math.js';
-import { radialRefR } from '../js/orbitals.js';
+import { radialRefR, HUND_ORDER } from '../js/orbitals.js';
 import { STREAK_R, expandIncludes } from '../js/shaders.js';
 import { createProgram } from '../js/gl.js';
 import { createRenderer, viewGeometry, orbitalPeak, orbitalGains, MAX_VIEW_RADIUS, shapePeak, splitViews, STREAK_LEN, momentumRange } from '../js/renderer.js';
@@ -1832,7 +1832,7 @@ await testAsync( 'app: Equalize and Fixed scale toggles on the view', async () =
   f.remove();
 });
 
-await testAsync( 'app: ⓘ in the dock: what the picture is and the keys', async () => {
+await testAsync( 'app: ⓘ in the dock: what the picture is, the keys, the Hund footnote', async () => {
   const f = await loadApp( 'z=26&paused=1&spin=0' );
   const q = sel => f.contentDocument.querySelector( sel );
   assert( q( '#vtools #v-info' ) && q( '#v-info-pop' ).hidden, 'in the dock, closed' );
@@ -1840,10 +1840,13 @@ await testAsync( 'app: ⓘ in the dock: what the picture is and the keys', async
   assert( !q( '#v-info-pop' ).hidden, 'opens' );
   assert( !/Partly filled/.test( q( '#v-info-pop' ).textContent ) && !q( '#v-info-pop a' ), 'no notes or links in it' );
   const pop = q( '#v-info-pop' );
+  // The footnote the notes' * points to: the Hund order for p, d and f.
+  const hund = [ ...q( '#vinfo-hund' ).querySelectorAll( 'dt' )].map( dt => `${ dt.textContent }: ${ dt.nextSibling.textContent }` );
+  assert( hund.join( '; ' ) === [ 1, 2, 3 ].map( l => `${ 'spdf'[ l ]}: ${ HUND_ORDER[ l ]}` ).join( '; ' ), `Hund footnote: ${ hund }` );
   assert( pop.scrollWidth <= pop.clientWidth, `no sideways scroll (${ pop.scrollWidth } > ${ pop.clientWidth })` );
   // The key list is the command table's: every command is a key, a
   // button on the page, or a gesture listed in the help; keys are unique.
-  const keys = [ ...q( '#v-info-pop .vinfo-keys' ).querySelectorAll( 'dt' )].map( dt => dt.textContent );
+  const keys = [ ...q( '#v-info-pop > .vinfo-keys' ).querySelectorAll( 'dt' )].map( dt => dt.textContent );
   assert( keys.join() === keyHelp().map(([ k ]) => k ).join() && keys.includes( 'Esc' ) && keys.includes( 'o' ), keys.join());
   const all = COMMANDS.flatMap( c => c.keys ?? []);
   assert( new Set( all ).size === all.length, `duplicate keys: ${ all.join( ' ' )}` );
@@ -1875,7 +1878,13 @@ await testAsync( 'app: model notes in the table gap, a leader line to each atom;
   };
   const notes = () => q( '#pt-notes' ).hidden ? '' : q( '#pt-notes' ).textContent;
   // Fe: the Hund note, in the gap above the transition metals, a line to Fe.
-  assert( /Partly filled 3d/.test( notes()) && qa( '#pt-leaders g' ).length === 1 && endsAt( 26 ), `Fe: ${ notes()}` );
+  assert( /Partly filled 3d\*/.test( notes()) && qa( '#pt-leaders g' ).length === 1 && endsAt( 26 ), `Fe: ${ notes()}` );
+  // Short: the order is a footnote in ⓘ, which the * opens.
+  assert( !/Hund/.test( notes()) && q( '#v-info-pop' ).hidden, 'the order is not in the note' );
+  q( '#pt-notes .pt-note-foot' ).click();
+  assert( !q( '#v-info-pop' ).hidden && q( '#vinfo-hund' ), 'the * opens ⓘ at the footnote' );
+  q( '#v-info' ).click();
+  assert( q( '#v-info-pop' ).hidden, 'and ⓘ closes again' );
   const gap = rect( q( '#pt-notes' )), sc = rect( cell( 21 )), be = rect( cell( 4 )), b = rect( cell( 5 ));
   assert( gap.left >= be.right && gap.right <= b.left && gap.bottom <= sc.top + 0.5, 'the notes sit in the gap' );
   // Ne: nothing to note.
