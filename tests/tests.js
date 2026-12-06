@@ -1667,6 +1667,23 @@ await testAsync( 'app: Auto resolution renders Expected at half, an explicit Ful
   f.remove();
 });
 
+await testAsync( 'app: the Resolution button cycles Auto, Full, Half, Quarter; res=quarter in the URL', async () => {
+  let f = await loadApp( 'z=26&paused=1&spin=0' );
+  let app = f.contentWindow.orbitalsApp;
+  const res = f.contentDocument.querySelector( '#v-res' ), seen = [];
+  for( let i = 0; i < 4; i++ ) {
+    res.click();
+    // (in Auto the frame loop sets the icon, from what it draws)
+    seen.push( `${ app.state.resMode }:${ app.renderScale()}` + ( app.state.resMode === 'auto' ? '' : `:${ res.dataset.k }` ));
+  }
+  assert( seen.join( ' ' ) === 'full:1:1 half:2:2 quarter:4:4 auto:1', seen.join( ' ' ));
+  f.remove();
+  f = await loadApp( 'z=26&paused=1&spin=0&res=quarter' );
+  app = f.contentWindow.orbitalsApp;
+  assert( app.state.resMode === 'quarter' && app.renderScale() === 4, `res=quarter: ${ app.renderScale()}` );
+  f.remove();
+});
+
 test( 'color schemes: per-orbital hue and chroma', () => {
   const fe = ELEMENTS[ 25 ];
   for( const o of ORBITALS ) {

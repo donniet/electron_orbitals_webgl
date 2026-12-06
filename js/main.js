@@ -20,7 +20,7 @@ import { elementByZ, ORBITALS, stepElement } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
 import { createRenderer, baseHalf, viewGeometry, splitViews } from './renderer.js';
 import { NEAREST_ONLY_SCHEMES } from './orbitals.js';
-import { DEFAULTS, readSettings, settingsParams } from './settings.js';
+import { DEFAULTS, RES_K, readSettings, settingsParams } from './settings.js';
 import { createScaleAnimator, prefersReducedMotion, defaultOrientation } from './view.js';
 import { loadTables } from './tables.js';
 import { attachControls } from './controls.js';
@@ -97,7 +97,7 @@ try {
 // Render scale k (1 = native): the noise is rendered at 1/k of the device
 // resolution and blitted up by exactly k with nearest-neighbour sampling, so
 // each sample becomes a clean k x k block (never a moire).
-let renderK = state.resMode === 'half' ? 2 : 1;
+let renderK = RES_K[ state.resMode ] ?? 1;
 // The scale drawn at: Auto renders Expected at half resolution or lower (it
 // has no noise to keep at one sample per pixel, is smoothed when scaled up,
 // and costs far more per pixel in nearest color).
@@ -123,9 +123,9 @@ let overlayDrawn = '';         // overlayKey (and crop) of what the overlay canv
 
 const app = {
   state,
-  // The render scale the view is drawn at (1 = full resolution, 2 = half, ...).
+  // The render scale the view is drawn at (1 = full resolution, 2 = half, 4 = quarter).
   renderScale: () => viewK(),
-  setResMode( m ) { state.resMode = m; renderK = m === 'half' ? 2 : 1; slowSince = null; syncControls( state ); dirty = true; },
+  setResMode( m ) { state.resMode = m; renderK = RES_K[ m ] ?? 1; slowSince = null; syncControls( state ); dirty = true; },
   // Side-by-side comparison (undocumented): shift-click another element to
   // show it next to the primary; shift-click it again or press Esc to clear.
   // Shift-click / long-press an element, or tap one while "Compare" is
@@ -388,14 +388,15 @@ function resize() {
 }
 
 // Auto resolution: if frames stay under ~45 fps for 1.5 s, halve the
-// noise-canvas resolution (k = 1 -> 2 -> 3; Expected starts at 2). It is
+// noise-canvas resolution (k = 1 -> 2 -> 4: full, half, quarter; Expected
+// starts at 2). It is
 // reset to full on element changes, resizes and Expected switches rather
 // than probing upward, so it never oscillates.
 function autoResolution( t ) {
   if( state.resMode !== 'auto' || state.paused ) { slowSince = null; return; }
   if( fps > 0 && fps < 45 ) {
     if( slowSince == null ) slowSince = t;
-    else if( t - slowSince > 1500 && viewK() < 3 ) { renderK = viewK() + 1; slowSince = null; fps = 50; dirty = true; }
+    else if( t - slowSince > 1500 && viewK() < 4 ) { renderK = 2 * viewK(); slowSince = null; fps = 50; dirty = true; }
   } else {
     slowSince = null;
   }

@@ -194,7 +194,8 @@ export function updatePerf( fps, renderK = 1, paused = false ) {
   const res = renderK > 1 ? `1/${ renderK } resolution` : 'full resolution';
   const perf = ( paused ? 'paused' : `${ fps.toFixed( 0 )} fps` ) + ` · ${ res }`;
   syncPerf( perf );
-  // The resolution icon shows what is drawn (Auto may have dropped to half).
-  const v = $( '#v-res' ), k = String( renderK > 1 ? 2 : 1 );
+  // The resolution icon shows what is drawn (Auto may have dropped to half
+  // or quarter): the nearest of the icons for k = 1, 2 and 4.
+  const v = $( '#v-res' ), k = String( renderK >= 4 ? 4 : renderK > 1 ? 2 : 1 );
   if( v.dataset.k !== k ) v.dataset.k = k;
 }

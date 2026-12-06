@@ -8,7 +8,7 @@
 //   z, z2               atom A and optional atom B (supported elements)
 //   q=x,y,z,w, zoom     orientation quaternion and zoom
 //   density, kmax, gamma, equalize=1, scale=fixed, cut=1, color=blend, expected=1,
-//   streaks=local|global, fog=strength, scheme=gray|subshell|…, res=full|half,
+//   streaks=local|global, fog=strength, scheme=gray|subshell|…, res=full|half|quarter,
 //   overlay=0|details, radial=shell|subshell|compare
 //   hide=i,j,...        orbital indices hidden (in both panes)
 
@@ -24,6 +24,9 @@ export const DEFAULTS = {
   cut: false, color: 'nearest', expected: false, streaks: false, scheme: 'shape',
   fogOn: false, fogStrength: 0.6, resMode: 'auto',
 };
+
+/** The render scale k of each fixed resolution (1/k of the device pixels per side); Auto picks its own. */
+export const RES_K = { full: 1, half: 2, quarter: 4 };
 
 const RADIAL_MODES = [ 'shell', 'subshell', 'compare' ];
 
@@ -65,7 +68,7 @@ export function readSettings( params ) {
     scheme: schemeParam( params.get( 'scheme' )),      // color scheme: what hue encodes
     fogOn: fog > 0,                                 // depth fog (nearest color)
     fogStrength: fog > 0 ? Math.min( 1, fog ) : DEFAULTS.fogStrength,
-    resMode: [ 'full', 'half' ].includes( params.get( 'res' )) ? params.get( 'res' ) : DEFAULTS.resMode,
+    resMode: params.get( 'res' ) in RES_K ? params.get( 'res' ) : DEFAULTS.resMode,
     overlay: params.get( 'overlay' ) !== '0',         // labels on the view (the eye)
     details: params.get( 'overlay' ) === 'details',   // ...with the details
     radialMode: RADIAL_MODES.includes( params.get( 'radial' )) ? params.get( 'radial' ) : 'auto',

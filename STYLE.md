@@ -193,7 +193,8 @@ that shows its value, with its slider in a popover row above it.
 ### Multi-state control (`.vtog.vmulti`)
 - Click cycles the states; it is never "pressed". The icon shows what is
   actually happening; a small badge marks an automatic choice (Resolution:
-  fine or coarse grid = full or half, as drawn; **A** = Auto).
+  fine grid, coarse grid or one big block = full, half or quarter, as
+  drawn; **A** = Auto).
 - Prefer two states. Add a third only when users truly need it.
 
 ### Tools (`#vtools`: `.vt`)
@@ -356,7 +357,7 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Momentum | six dots → the same dots with short lines | detections → lines |
 | Expected | \|ψ\|², drawn (bars, ψ as cup and stem, a small ²) | the density itself, not samples of it |
 | Background | half-filled circle ◐ | invert (white is the negative) |
-| Resolution | fine / coarse checkerboard, **A** badge | pixels drawn; Auto |
+| Resolution | fine / coarse checkerboard, one big block in the corner, **A** badge | pixels drawn; Auto |
 | Palette | the current palette's icon (below) | what hue encodes |
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |

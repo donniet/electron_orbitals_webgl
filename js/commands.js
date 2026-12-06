@@ -7,12 +7,14 @@
 // modules of their own.)
 
 import { $ } from './dom.js';
+import { RES_K } from './settings.js';
 
-const RES_NEXT = { auto: 'full', full: 'half', half: 'auto' };
+const RES_NEXT = { auto: 'full', full: 'half', half: 'quarter', quarter: 'auto' };
 const RES_TEXT = {
-  auto: 'Auto: full resolution, dropping to half only if frames are slow (Expected: half or lower)',
+  auto: 'Auto: full resolution, dropping to half, then quarter, only if frames are slow (Expected: half or lower)',
   full: 'Full: one sample per screen pixel',
   half: 'Half: one sample per 2×2 pixels (crisp grains, faster)',
+  quarter: 'Quarter: one sample per 4×4 pixels (coarse grains, fastest)',
 };
 const capital = s => s[ 0 ].toUpperCase() + s.slice( 1 );
 const LABELS_TIP = {
@@ -160,12 +162,12 @@ export const COMMANDS = [
       : 'Background: dark. Click for white, the exact negative of the dark image (hues rotated 180°), for print and bright rooms.' ),
   },
   {
-    // Auto -> Full -> Half. The icon shows what is drawn (updatePerf in
-    // ui.js: Auto may have dropped to half).
+    // Auto -> Full -> Half -> Quarter. The icon shows what is drawn
+    // (updatePerf in ui.js: Auto may have dropped to half or quarter).
     button: 'v-res', run: app => app.setResMode( RES_NEXT[ app.state.resMode ]),
     sync( res, state ) {
       res.toggleAttribute( 'data-auto', state.resMode === 'auto' );
-      if( state.resMode !== 'auto' ) res.dataset.k = state.resMode === 'half' ? '2' : '1';
+      if( state.resMode !== 'auto' ) res.dataset.k = String( RES_K[ state.resMode ]);
       res.title = `Resolution — ${ RES_TEXT[ state.resMode ]}. Click for ${ capital( RES_NEXT[ state.resMode ])}.`;
       res.setAttribute( 'aria-label', `Resolution: ${ state.resMode }` );
     },

@@ -196,7 +196,8 @@ body.mode-white {
 /* Two-icon controls (play/pause, momentum): .on picks the icon. */
 .on > .v-when-off, :not(.on) > .v-when-on { display: none; }
 /* Resolution: the grid shows what is drawn (data-k), the badge marks Auto. */
-.vtog[data-k="2"] .v-res-full, .vtog:not([data-k="2"]) .v-res-half { display: none; }
+.vtog[data-k="2"] .v-res-full, .vtog[data-k="4"] .v-res-full,
+.vtog:not([data-k="2"]) .v-res-half, .vtog:not([data-k="4"]) .v-res-quarter { display: none; }
 .v-badge {
   position: absolute; top: 5px; right: 2px; padding: 1px 3px; border-radius: 3px;
   font: 700 9px/1 system-ui, sans-serif;

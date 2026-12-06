@@ -7,8 +7,8 @@
     python3 tests/frames.py --case 'rn:z=86&cut=1' --case 'o:z=8'
 
 Each case is a URL state of the app (tests/frames.js has the default list;
-the reproducible-frame options debug=1&paused=1&spin=0&res=full are always
-added). tests/frames.html loads it in an iframe in headless Chrome
+the reproducible-frame options debug=1&paused=1&spin=0&res=full are added
+unless the case sets them, e.g. res=half). tests/frames.html loads it in an iframe in headless Chrome
 (SwiftShader), waits until the frame has settled and hashes the WebGL and
 overlay canvases read back directly. That is deterministic, unlike
 screenshots, which can catch a frame drawn before the last resize.

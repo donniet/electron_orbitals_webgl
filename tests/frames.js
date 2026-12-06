@@ -21,6 +21,8 @@
 // becomes "frames: done n".
 
 // Reproducible frames: seed = frame number, paused, no spin, full resolution.
+// A case's own options replace these (the app reads the first of a repeated
+// option, so appending a case's res=half would leave it at full).
 const BASE = 'debug=1&paused=1&spin=0&res=full';
 
 export const CASES = [
@@ -42,6 +44,7 @@ export const CASES = [
   [ 'streaks-white', 'z=54&streaks=local&mode=white' ],
   [ 'streaks-phase', 'z=54&streaks=global&scheme=phase' ],
   [ 'half', 'z=86&res=half&streaks=local&scheme=momentum' ],
+  [ 'quarter', 'z=36&res=quarter&cut=1' ],
   [ 'expected-blend', 'z=26&color=blend&expected=1' ],
   [ 'expected', 'z=26&expected=1' ],
   [ 'expected-pair-cut-fog', 'z=10&z2=54&expected=1&cut=1&fog=0.6&mode=white' ],
@@ -114,7 +117,9 @@ async function runCase( name, query ) {
   frame.style.width = `${ W }px`;
   frame.style.height = `${ H }px`;
   const loaded = new Promise( r => frame.addEventListener( 'load', r, { once: true }));
-  frame.src = `/?${ BASE }&${ query }`;
+  const url = new URLSearchParams( BASE );
+  for( const [ k, v ] of new URLSearchParams( query )) url.set( k, v );
+  frame.src = `/?${ url }`;
   document.body.append( frame );
   await loaded;
   let last = null, same = 0, result = null;
