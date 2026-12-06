@@ -1843,6 +1843,8 @@ await testAsync( 'app: ⓘ in the dock: what the picture is, the keys, the Hund 
   // The footnote the notes' * points to: the Hund order for p, d and f.
   const hund = [ ...q( '#vinfo-hund' ).querySelectorAll( 'dt' )].map( dt => `${ dt.textContent }: ${ dt.nextSibling.textContent }` );
   assert( hund.join( '; ' ) === [ 1, 2, 3 ].map( l => `${ 'spdf'[ l ]}: ${ HUND_ORDER[ l ]}` ).join( '; ' ), `Hund footnote: ${ hund }` );
+  // And the one the † points to: what the non-relativistic model leaves out.
+  assert( /^† Non-relativistic hydrogen-like model: .*6s, 5d/.test( q( '#vinfo-rel' ).textContent ), q( '#vinfo-rel' ).textContent );
   assert( pop.scrollWidth <= pop.clientWidth, `no sideways scroll (${ pop.scrollWidth } > ${ pop.clientWidth })` );
   // The key list is the command table's: every command is a key, a
   // button on the page, or a gesture listed in the help; keys are unique.
@@ -1891,7 +1893,10 @@ await testAsync( 'app: model notes in the table gap, a leader line to each atom;
   app.setElement( 10 );
   assert( notes() === '' && qa( '#pt-leaders g' ).length === 0, 'Ne: no notes, no line' );
   app.setElement( 86 );
-  assert( /relativistic/.test( notes()) && endsAt( 86 ), 'Rn: the relativistic note' );
+  assert( /^Rn RadonNon-relativistic†$/.test( notes()) && endsAt( 86 ), `Rn: the relativistic note, short (${ notes()})` );
+  q( '#pt-notes .pt-note-foot' ).click();
+  assert( !q( '#v-info-pop' ).hidden && q( '#vinfo-rel' ), 'the † opens ⓘ at its footnote' );
+  q( '#v-info' ).click();
   // Two atoms: a block each, left to right as their lines go, each line to its own cell.
   app.setElement( 82 );
   app.toggleSecond( 26 );

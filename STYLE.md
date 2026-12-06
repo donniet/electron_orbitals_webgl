@@ -244,9 +244,10 @@ that shows its value, with its slider in a popover row above it.
   groups 3–12 of periods 1–3, columns 3–26 in the wide layout. Notes text
   amber (`#f0c08a`), a header with the symbol and name (and the A/B badge
   while comparing). Notes are short ("Partly filled 3d"); what needs more
-  words goes in a footnote in ⓘ, marked with an amber superscript * that
-  opens ⓘ at the footnote (the Hund order of partly filled subshells:
-  `HUND_FOOTNOTE`). Long notes scroll inside the block rather than grow
+  words goes in a footnote in ⓘ (`FOOTNOTES` in `js/facts.js`), marked
+  with an amber superscript that opens ⓘ at it: * the Hund order of
+  partly filled subshells, † what the non-relativistic model leaves out
+  ("Non-relativistic", for Z ≥ 55). Long notes scroll inside the block rather than grow
   the table (compact tables).
 - A leader line joins each atom's notes to its cell, white as the cell's
   outline: solid for A (or the one atom), dotted for B (whose cell is

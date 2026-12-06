@@ -110,9 +110,10 @@ Then open <http://localhost:8000/> in a browser that supports WebGL2 (almost all
   
 - **Model notes** for the atoms shown sit in the periodic table, above
   the transition metals, with a line to each atom's cell; when the table
-  is collapsed, an amber dot on its ▾ says there are some. A * after a
-  note opens ⓘ at its footnote (e.g. the order in which a partly filled
-  subshell's orbitals are filled).
+  is collapsed, an amber dot on its ▾ says there are some. A * or † after
+  a note opens ⓘ at its footnote: the order in which a partly filled
+  subshell's orbitals are filled, or what the non-relativistic model
+  leaves out.
 
 - **ⓘ** lists the keys and the model notes' footnotes. The links to this page, the source code and the
   license are in the top bar's bottom-right corner.

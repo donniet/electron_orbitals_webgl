@@ -6,7 +6,7 @@
 // notes, ordered by where their lines go so they don't cross. The collapsed
 // table has no gap: the ▾ carries a dot instead (js/ui.js).
 
-import { atomNotes } from './facts.js';
+import { atomNotes, FOOTNOTES } from './facts.js';
 import { openFootnote } from './infoui.js';
 import { $, h } from './dom.js';
 
@@ -110,9 +110,9 @@ export function syncNotes({ atoms, collapsed, columns }) {
   });
 }
 
-// A note's footnote marker: a superscript * that opens ⓘ at the footnote.
+// A note's footnote mark (* or †, superscript) that opens ⓘ at the footnote.
 const footMark = foot => h( 'button', { class: 'pt-note-foot', onclick: () => openFootnote( foot ),
-  title: 'Which orbitals are filled: the footnote in ⓘ', 'aria-label': 'Footnote in ⓘ' }, '*' );
+  title: 'More in ⓘ', 'aria-label': 'Footnote in ⓘ' }, FOOTNOTES[ foot ].mark );
 
 // Where a cell is from the gap: beside it on the left, below it, or beside
 // it on the right. Rects are { l, t, r, b }.

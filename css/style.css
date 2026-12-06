@@ -469,6 +469,7 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 /* The footnote the model notes' * points to (the Hund order). */
 .vinfo-foot { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
 .vinfo-foot p { margin-bottom: 4px; }
+.vinfo-foot > div + div { margin-top: 8px; }
 .vinfo-foot sup, .pt-note-foot { color: #f0a050; font-weight: 700; }
 /* Labels off (the eye): a clean picture. Everything over the view hides:
    the canvas labels (not drawn), the steppers, the bar and the orbital

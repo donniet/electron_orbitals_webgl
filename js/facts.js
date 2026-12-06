@@ -20,21 +20,28 @@ const partialSubshells = el => SUBSHELLS.filter( sh => {
   return sh.l > 0 && c > 0 && c < CAPACITY[ sh.l ];
 });
 
-// Which choice is shown, for every l: the footnote in ⓘ that the view's
-// notes refer to ([ heading, [ [ 'p', 'x, y, z' ], ... ] ]).
-export const HUND_FOOTNOTE = [
-  'A partly filled subshell shows one of several equivalent fillings: ' +
-  "Hund's rule, one electron in each orbital and then pairs, in the order",
-  [ 1, 2, 3 ].map( l => [ 'spdf'[ l ], HUND_ORDER[ l ]]),
-];
+// The footnotes in ⓘ that the view's short notes refer to, by name: the
+// mark the note carries, the text, and an optional list of [ term, what ].
+export const FOOTNOTES = {
+  // Which of the equivalent fillings is shown, for every l.
+  hund: {
+    mark: '*',
+    text: 'A partly filled subshell shows one of several equivalent fillings: ' +
+      "Hund's rule, one electron in each orbital and then pairs, in the order",
+    list: [ 1, 2, 3 ].map( l => [ 'spdf'[ l ], HUND_ORDER[ l ]]),
+  },
+  rel: {
+    mark: '†',
+    text: 'Non-relativistic hydrogen-like model: the relativistic contraction ' +
+      'and expansion of heavy-atom orbitals (e.g. 6s, 5d) is not included. ' +
+      'Noted for atomic numbers 55 and up.',
+  },
+};
 
-// Claude:
-//  Non-relativistic hydrogen-like model: relativistic contraction /
-//  expansion of heavy-atom orbitals (e.g. 6s, 5d) is not included.
 const RELATIVISTIC = 'Non-relativistic heavy-atom orbitals for atomic numbers 55+';
 
 // Model caveats for these atoms, as sentences (the print page, which has no
-// ⓘ: the Hund order is spelled out).
+// ⓘ, so no footnotes: the Hund order is spelled out).
 export function modelNotes( atoms ) {
   const notes = [];
   const partial = atoms.flatMap( el => partialSubshells( el ).map( sh => ({ el, sh })));
@@ -53,11 +60,11 @@ export function modelNotes( atoms ) {
 
 /**
  * The notes for one atom, for the view (beside its cell in the table), as
- * { text, foot }: foot names the footnote in ⓘ that explains it ('hund').
+ * { text, foot }: foot names the footnote in ⓘ that explains it (FOOTNOTES).
  */
 export function atomNotes( el ) {
   const partial = partialSubshells( el );
   const notes = partial.length ? [{ text: `Partly filled ${ partial.map( sh => sh.id ).join( ', ' )}`, foot: 'hund' }] : [];
-  if( el.z >= 55 ) notes.push({ text: RELATIVISTIC });
+  if( el.z >= 55 ) notes.push({ text: 'Non-relativistic', foot: 'rel' });
   return notes;
 }
