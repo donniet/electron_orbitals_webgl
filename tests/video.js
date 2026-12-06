@@ -351,6 +351,31 @@ await atest( 'captureBar / drawBar: boxes, icons and text, at the frame\'s scale
   new VideoFrame( c, { timestamp: 0 }).close();     // throws if tainted
 });
 
+// An icon's halo (a drop-shadow filter, drawn as canvas shadows): dark
+// just outside the icon, gone a few px further out, the icon unchanged.
+await atest( 'captureBar / drawBar: drop-shadow halos', async () => {
+  const root = document.createElement( 'div' );
+  root.style.cssText = 'position:fixed;left:0;top:0;display:flex';
+  root.innerHTML =
+    '<div style="display:flex"><button style="width:44px;height:44px;border:0;padding:0;background:transparent;display:flex;align-items:center;justify-content:center">' +
+      '<svg width="18" height="18" viewBox="0 0 18 18" style="filter:drop-shadow(#000 0 0 1px) drop-shadow(#000 0 0 2px)">' +
+      '<rect x="2" y="2" width="14" height="14" fill="#fff"/></svg></button></div>';
+  document.body.append( root );
+  let bar;
+  try { bar = await captureBar( root ); } finally { root.remove(); }
+  const c = document.createElement( 'canvas' );
+  c.width = 1200; c.height = 400;
+  const g = c.getContext( '2d' );
+  g.fillStyle = '#fff'; g.fillRect( 0, 0, 1200, 400 );
+  drawBar( c, bar, 2 );
+  const sum = ( x, y ) => [ ...g.getImageData( x * 2, y * 2, 1, 1 ).data.slice( 0, 3 )].reduce(( a, b ) => a + b );
+  // The button at x 100..144, y 144..188; the icon's square at 115..129, 159..173.
+  assert( sum( 122, 166 ) > 750, `icon: ${ sum( 122, 166 )}` );
+  // (canvas px 228 and 259: their centres 0.75 CSS px outside the square)
+  assert( sum( 114, 166 ) < 600 && sum( 129.5, 166 ) < 600, `halo: ${ sum( 114, 166 )}, ${ sum( 129.5, 166 )}` );
+  assert( sum( 106, 166 ) > 750 && sum( 138, 180 ) > 750, `beyond the halo: ${ sum( 106, 166 )}, ${ sum( 138, 180 )}` );
+});
+
 // ------------------------------------------------------------ report
 const pass = results.filter( r => r.ok ).length;
 const out = document.getElementById( 'results' );

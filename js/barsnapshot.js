@@ -6,8 +6,9 @@
 // the bar's buttons are made of: boxes (background, rounded corners,
 // box-shadow, opacity), SVG icons (serialized with their computed styles,
 // so pressed colors, hidden alternates, curves and palette inks come
-// along; CSS filters applied when drawn) and short texts (value captions,
-// badges) with their text-shadows. Popovers (.vpop) are left out.
+// along; their drop-shadow halos drawn as canvas shadows) and short texts
+// (value captions, badges) with their text-shadows. Popovers (.vpop) are
+// left out.
 
 // The SVG presentation properties copied from the live icons.
 const SVG_PROPS = [
@@ -28,6 +29,16 @@ function parseShadows( s ) {
     const [ x = 0, y = 0, blur = 0, spread = 0 ] = ( part.replace( color, '' ).match( /-?[\d.]+(?=px)/g ) ?? []).map( Number );
     return { color, x, y, blur, spread, inset: /inset/.test( part ) };
   });
+}
+
+// A CSS filter made of drop-shadows only -> [{ color, x, y, blur }] (in
+// order: each shadows the result of the ones before it); [] for none; null
+// for any other filter.
+const DROP_SHADOW = /drop-shadow\(((?:[^()]|\([^()]*\))*)\)/g;
+function dropShadows( filter ) {
+  if( !filter || filter === 'none' ) return [];
+  if( filter.replace( DROP_SHADOW, '' ).trim()) return null;
+  return [ ...filter.matchAll( DROP_SHADOW )].map( m => parseShadows( m[ 1 ])[ 0 ]);
 }
 
 // An element's box, relative to `origin` (CSS px), with its look.
@@ -135,9 +146,22 @@ function drawGroup( ctx, { ops }, gx, gy, s ) {
     const x = gx + op.x, y = gy + op.y;
     if( op.kind === 'box' ) drawBox( ctx, op, x, y, s );
     else if( op.kind === 'img' ) {
-      // CSS filter lengths in canvas px (the filter is not transformed).
-      if( op.filter && op.filter !== 'none' ) ctx.filter = op.filter.replace( /(-?[\d.]+)px/g, ( m, n ) => `${ n * s }px` );
-      ctx.drawImage( op.img, x, y, op.w, op.h );
+      // The icons' halos (drop-shadow filters) as canvas shadows: ctx.filter
+      // under the frame's scale drew stray, clipped copies of the icons in
+      // Chrome on a GPU (not in headless SwiftShader).
+      const shadows = dropShadows( op.filter );
+      if( shadows?.length ) {
+        // The layer on whole canvas px, the icon at its fraction inside it,
+        // so it is rasterized where a plain drawImage would put it.
+        const fx = x * s - Math.floor( x * s ), fy = y * s - Math.floor( y * s );
+        const { canvas, pad } = shadowed( op, shadows, s, fx, fy );
+        ctx.drawImage( canvas, ( Math.floor( x * s ) - pad ) / s, ( Math.floor( y * s ) - pad ) / s,
+          canvas.width / s, canvas.height / s );
+      } else {
+        // Another filter (none in the bar today): its lengths in canvas px.
+        if( shadows === null ) ctx.filter = op.filter.replace( /(-?[\d.]+)px/g, ( m, n ) => `${ n * s }px` );
+        ctx.drawImage( op.img, x, y, op.w, op.h );
+      }
     } else {
       ctx.font = op.font;
       ctx.letterSpacing = op.letterSpacing;
@@ -158,6 +182,33 @@ function drawGroup( ctx, { ops }, gx, gy, s ) {
     }
     ctx.restore();
   }
+}
+
+// An icon with its drop-shadows, at s canvas px per CSS px and without a
+// transform: a canvas with `pad` canvas px of room for the shadows on each
+// side, the icon (fx, fy) canvas px further in. Each shadow is one pass
+// over the result so far, as CSS chains them.
+function shadowed({ img, w, h }, shadows, s, fx, fy ) {
+  const reach = shadows.reduce(( r, sh ) => r + 1.5 * sh.blur + Math.max( Math.abs( sh.x ), Math.abs( sh.y )), 0 );
+  const pad = Math.ceil( reach * s ) + 1;              // 1.5 blur = 3 sigma
+  const layer = () => {
+    const c = document.createElement( 'canvas' );
+    c.width = Math.ceil( w * s + fx ) + 2 * pad;
+    c.height = Math.ceil( h * s + fy ) + 2 * pad;
+    return c;
+  };
+  let canvas = layer();
+  canvas.getContext( '2d' ).drawImage( img, pad + fx, pad + fy, w * s, h * s );
+  for( const sh of shadows ) {
+    const next = layer(), ctx = next.getContext( '2d' );
+    ctx.shadowColor = sh.color;
+    ctx.shadowBlur = sh.blur * s;                      // canvas and CSS blur: both 2 sigma
+    ctx.shadowOffsetX = sh.x * s;
+    ctx.shadowOffsetY = sh.y * s;
+    ctx.drawImage( canvas, 0, 0 );
+    canvas = next;
+  }
+  return { canvas, pad };
 }
 
 // A box: its outer shadows (spread, blur; drawn alone, like the text's),
