@@ -1,14 +1,16 @@
 // The 2D overlay drawn over the WebGL canvas: per pane the atomic-radius
 // ring, the element tile and labels (and the eye's details), one scale bar,
-// the axes gizmo, and a divider between two panes. Used by the live view
-// (main.js), video frames (record.js) and the print page. Where things go
-// is in overlaylayout.js, shared with the DOM placed over the canvas.
+// the axes gizmo, a divider between two panes, and in the eye's details
+// the about card (about.js). Used by the live view (main.js), video frames
+// (record.js) and the print page. Where things go is in overlaylayout.js,
+// shared with the DOM placed over the canvas.
 
 import { ORBITALS } from './orbitals.js';
 import { qToMat3, hslCss, BOHR_PM } from './math.js';
 import { drawElementTile, TILE_W } from './tile.js';
-import { paneK, scaleBarY, detailLines, topRightPane, TILE_INSET } from './overlaylayout.js';
+import { paneK, scaleBarY, detailLines, topRightPane, bottomLeftPane, cardSpot, cardFloor, TILE_INSET } from './overlaylayout.js';
 import { periodGroup, en } from './facts.js';
+import { drawAboutCard } from './about.js';
 
 // Fill text with a halo in the background color so labels stay legible
 // over the atomic-radius ring and the speckle.
@@ -25,10 +27,10 @@ function haloText( ctx, text, x, y, halo, width ) {
 // Everything drawOverlay reads, as a string: an unchanged key means an
 // unchanged drawing, so the live view can skip redrawing it. Keep it in step
 // with drawOverlay and the functions it calls.
-export function overlayKey( canvas, state, views, scale = null ) {
+export function overlayKey( canvas, state, views, scale = null, { chart = false, link = null } = {}) {
   const visible = state.preview ?? state.visible;
   return [
-    canvas.width, canvas.height, scale ?? canvas.clientWidth, state.overlay, state.mode, !!state.details,
+    canvas.width, canvas.height, scale ?? canvas.clientWidth, state.overlay, state.mode, !!state.details, chart, link,
     state.orientation.join(), visible ? visible.map( v => ( v ? 1 : 0 )).join( '' ) : '',
     ...views.map(({ element, geo: { rect: r, halfExtent }}) =>
       `${ element.z }:${ r.x },${ r.y },${ r.w },${ r.h }:${ halfExtent[ 1 ]}` ),
@@ -42,11 +44,15 @@ export function overlayKey( canvas, state, views, scale = null ) {
 // `scale`: device pixels per CSS pixel. Defaults to the canvas' on-screen
 // ratio; give it for canvases that are not in the page (video frames).
 // The scale bar sits top-right, under the radius label (overlaylayout.js).
-export function drawOverlay( canvas, state, views, scale = null ) {
+// With the details (state.details) and a link (about.js deepLink), the
+// about card goes in the bottom-left pane under its tile (overlaylayout.js
+// cardSpot; chart: the view shows the details chart, in the top-right pane).
+// Returns { card }: where the card went (about.js drawAboutCard), or null.
+export function drawOverlay( canvas, state, views, scale = null, { chart = false, link = null } = {}) {
   const ctx = canvas.getContext( '2d' );
   const w = canvas.width, hgt = canvas.height;
   ctx.clearRect( 0, 0, w, hgt );
-  if( !state.overlay ) return;
+  if( !state.overlay ) return { card: null };
   const dpr = scale ?? ( w / canvas.clientWidth || 1 );
   const cssWidth = w / dpr;
   const fg = state.mode === 'white' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)';
@@ -73,6 +79,21 @@ export function drawOverlay( canvas, state, views, scale = null ) {
         scaleBar: i === tr });
     ctx.restore();
   });
+
+  // The about card, in the bottom-left pane under its tile.
+  let card = null;
+  if( state.details && link && views.length ) {
+    const rects = views.map( v => v.geo.rect ), bl = bottomLeftPane( rects );
+    const r = rects[ bl ], wCss = r.w / dpr, k = paneK( wCss );
+    const top = hgt - r.y - r.h, spot = cardSpot( wCss, k, chart && bl === tr );
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect( r.x, top, r.w, r.h );
+    ctx.clip();
+    card = drawAboutCard( ctx, { left: r.x + spot.left * dpr, top: top + spot.top * dpr, w: spot.w,
+      bottom: top + r.h - cardFloor( k ) * dpr, dpr, mode: state.mode, link });
+    ctx.restore();
+  }
 
   // Divider between two panes.
   if( views.length > 1 ) {
@@ -106,6 +127,7 @@ export function drawOverlay( canvas, state, views, scale = null ) {
     ctx.fillText( 'xyz'[ a ], gx + v[ 0 ] * ( gl + 9 * dpr ) - 3 * dpr, gy - v[ 1 ] * ( gl + 9 * dpr ) + 4 * dpr );
   }
   ctx.restore();
+  return { card };
 }
 
 // One pane: atomic-radius ring, scale bar and element tile within `box`

@@ -1,4 +1,7 @@
-# Electron Orbitals
+# Heisenberg Scope
+
+*Electron orbitals, H to Rn.* Live at
+<https://difficult-tech.com/electron_orbitals/>.
 
 An animation of the electron cloud of any atom from hydrogen to radon
 (Z = 1–86). Each frame, every pixel looks along its line of sight and counts
@@ -10,6 +13,12 @@ elements can be compared side-by-side. Renderings can be on a dark background
 with additive colors for screens, or on a white background with subtractive
 colors for printing. Animations can be rendered to a higher or lower quality
 than what is displayed. 
+
+The name is after Heisenberg's 1927 thought-experiment microscope for
+locating an electron. The dots themselves are the Born rule at work
+(detections drawn from |ψ|²), and each frame is a fresh, independent
+sample of the same state: the app does not model a measurement disturbing
+the electron, nor claim to demonstrate the uncertainty principle.
 
 ## Purpose
 
@@ -111,26 +120,29 @@ Then open <http://localhost:8000/> in a browser that supports WebGL2 (almost all
 - **Model notes** for the atoms shown sit in the periodic table, above
   the transition metals, with a line to each atom's cell; when the table
   is collapsed, an amber dot on its ▾ says there are some. A * or † after
-  a note opens ⓘ at its footnote: the order in which a partly filled
+  a note opens its footnote under it: the order in which a partly filled
   subshell's orbitals are filled, or what the non-relativistic model
-  leaves out.
-
-- **ⓘ** lists the keys and the model notes' footnotes. The links to this page, the source code and the
-  license are in the top bar's bottom-right corner.
+  leaves out. The links to this page, the source code and the license are
+  in the top bar's bottom-right corner.
 
 - **The eye** (or `o`) cycles three states. *Shown* is the default. *Details*
   adds the element's period and group, electronegativity and ionization
   energy, the radial density chart at the top right (electrons per bohr
   radius against distance; click it to switch between shells, subshells
-  and, for a pair, A vs B; hover to read values) and the frame rate.
-  *Hidden* removes the labels and every control over the picture, for a
+  and, for a pair, A vs B; hover to read values), the frame rate and the
+  mouse and touch gestures. Each control with a key shows it on a small
+  cap (not on phones). Under the element's tile, a card says what this is
+  and has a QR code of this view: the app's address with the atoms,
+  settings and (unless the atom is turning) the orientation. The card is
+  in saved pictures and videos too. *Hidden* removes the labels and every control over the picture, for a
   clean view to project or capture (saved pictures and videos then leave
   the labels out too).
 
 - **⤓ Save PNG** downloads the current frame as a picture (with the
   labels, if shown), as the `s` key does. The printer next to it opens the
   print page (`p`), which also has the element card, the orbital table
-  (electron counts, Z<sub>eff</sub>, RMS radius) and the radial density.
+  (electron counts, Z<sub>eff</sub>, RMS radius), the radial density, and
+  a QR code of the printed view.
 
 - **↻ Reset** starts over with the same atoms: the start orientation, zoom and spin,
   every setting at its default and every orbital shown. The
@@ -153,9 +165,10 @@ Then open <http://localhost:8000/> in a browser that supports WebGL2 (almost all
   it is shown. Per-pixel noise is hard to compress, so files are large (High
   at 1080p60 is about 100 Mbit/s). Needs a browser with WebCodecs.
 
-- **Keys:** space pause · r reset · s save PNG · c cut away · v valence orbitals 
-  · a all orbitals · n blend / nearest color · o labels on/off · ←/→ element · 
-  Esc stop comparing.
+- **Keys:** space pause · r reset · s save PNG · p print · c cut away · n X-ray
+  · m momentum lines · e expected · f depth fog · v valence orbitals · a all
+  orbitals · o labels: shown, details, hidden · ←/→ element · Esc stop
+  comparing. In the eye's details each is shown on its control.
 
 ### Reading the picture
 

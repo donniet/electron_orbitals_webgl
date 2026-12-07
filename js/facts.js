@@ -20,7 +20,7 @@ const partialSubshells = el => SUBSHELLS.filter( sh => {
   return sh.l > 0 && c > 0 && c < CAPACITY[ sh.l ];
 });
 
-// The footnotes in ⓘ that the view's short notes refer to, by name: the
+// The footnotes that the view's short notes refer to (opened under a note), by name: the
 // mark the note carries, the text, and an optional list of [ term, what ].
 export const FOOTNOTES = {
   // Which of the equivalent fillings is shown, for every l.
@@ -41,7 +41,7 @@ export const FOOTNOTES = {
 const RELATIVISTIC = 'Non-relativistic heavy-atom orbitals for atomic numbers 55+';
 
 // Model caveats for these atoms, as sentences (the print page, which has no
-// ⓘ, so no footnotes: the Hund order is spelled out).
+// footnotes: the Hund order is spelled out).
 export function modelNotes( atoms ) {
   const notes = [];
   const partial = atoms.flatMap( el => partialSubshells( el ).map( sh => ({ el, sh })));
@@ -60,7 +60,7 @@ export function modelNotes( atoms ) {
 
 /**
  * The notes for one atom, for the view (beside its cell in the table), as
- * { text, foot }: foot names the footnote in ⓘ that explains it (FOOTNOTES).
+ * { text, foot }: foot names the footnote that explains it (FOOTNOTES).
  */
 export function atomNotes( el ) {
   const partial = partialSubshells( el );

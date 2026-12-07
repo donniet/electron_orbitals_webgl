@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Electron Orbitals · Print</title>
+  <title>Heisenberg Scope · Print</title>
   <link rel="stylesheet" href="css/categories.css">
   <link rel="stylesheet" href="css/print.css">
   <style id="page-size"></style>
@@ -31,11 +31,12 @@
   </div>
 
   <!-- Page 1: notes, the boxed simulation, notes (the notes share the
-       space the image leaves). Page 2: the details. -->
+       space the image leaves). Page 2: the details, and what the app is
+       with a QR code of this view. -->
   <article class="sheet page1">
     <header class="head">
       <h1 class="title"></h1>
-      <span class="head-right">Electron Orbitals · <span id="date"></span></span>
+      <span class="head-right">Heisenberg Scope · <span id="date"></span></span>
     </header>
 
     <section class="notes" aria-label="Notes"><span class="notes-label">Notes</span></section>
@@ -78,6 +79,18 @@
         </section>
       </div>
     </div>
+
+    <!-- What the app is, and this view in it: a QR code of the deep link. -->
+    <section class="about" aria-label="About">
+      <svg id="about-qr" class="about-qr" role="img" aria-label="QR code: this view in the app"
+           xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"></svg>
+      <div class="about-text">
+        <div class="about-name"><b id="about-name"></b> <span id="about-sub"></span></div>
+        <p id="about-desc"></p>
+        <p class="about-url">This view: <span id="about-url"></span></p>
+        <p class="about-src">Source code: github.com/donniet/electron_orbitals_webgl · AGPL-3.0</p>
+      </div>
+    </section>
 
     <footer class="foot">
       Each image is one frame: electron detections sampled along every ray from |ψ|² of

@@ -1,6 +1,7 @@
 // The view's settings in a URL: the app reads them at start (?z=26&cut=1…),
 // its Print button writes them for print.html (settingsParams), and the
-// print page reads them back. One reader and one writer, so a setting added
+// print page reads them back; the about card's deep link (js/about.js) is
+// written the same way. One reader and one writer, so a setting added
 // here travels everywhere. Options only the app has (paused, debug, spin,
 // mode, record, pick, …) stay in main.js; the print page's own (paper,
 // grain, seed) in print.js.
@@ -78,18 +79,24 @@ export function readSettings( params ) {
 
 /**
  * URL parameters for print.html: the view (atoms, orientation, zoom), the
- * exposure and tone settings and which orbitals are hidden. The background
- * is always white there; the seed is not passed (the page draws a fresh
- * sample, re-rollable; ?seed= fixes it).
+ * exposure and tone settings and which orbitals are hidden; settings at
+ * their defaults are left out (readSettings gives them back). The
+ * background is always white there; the seed is not passed (the page draws
+ * a fresh sample, re-rollable; ?seed= fixes it).
+ *
+ * link: the deep link's query instead (js/about.js): the same view, short
+ * enough for a small QR code, so without the viewer's own choices (the
+ * eye, the chart's mode) and with the orientation to 3 decimals (about
+ * 0.1°), or (orientation: false) without it.
  */
-export function settingsParams( s ) {
+export function settingsParams( s, { link = false, orientation = true } = {}) {
   const p = new URLSearchParams({ z: s.element.z });
   if( s.second ) p.set( 'z2', s.second.z );
-  p.set( 'q', s.orientation.map( c => +c.toFixed( 6 )).join( ',' ));
-  if( s.zoom !== 1 ) p.set( 'zoom', +s.zoom.toFixed( 4 ));
-  p.set( 'density', +s.density.toFixed( 4 ));
-  p.set( 'kmax', s.kMax );
-  p.set( 'gamma', s.gamma );
+  if( orientation ) p.set( 'q', s.orientation.map( c => +c.toFixed( link ? 3 : 6 )).join( ',' ));
+  if( s.zoom !== 1 ) p.set( 'zoom', +s.zoom.toFixed( link ? 2 : 4 ));
+  if( s.density !== DEFAULTS.density ) p.set( 'density', +s.density.toFixed( 4 ));
+  if( s.kMax !== DEFAULTS.kMax ) p.set( 'kmax', s.kMax );
+  if( s.gamma !== DEFAULTS.gamma ) p.set( 'gamma', s.gamma );
   if( s.equalize ) p.set( 'equalize', '1' );
   if( s.fixedScale ) p.set( 'scale', 'fixed' );
   if( s.cut ) p.set( 'cut', '1' );
@@ -98,8 +105,8 @@ export function settingsParams( s ) {
   if( s.scheme !== 'shape' ) p.set( 'scheme', s.scheme );
   if( s.streaks ) p.set( 'streaks', s.streaks );
   if( s.fogOn ) p.set( 'fog', s.fogStrength );
-  if( !s.overlay ) p.set( 'overlay', '0' );
-  if( s.radialMode !== 'auto' ) p.set( 'radial', s.radialMode );
+  if( !link && !s.overlay ) p.set( 'overlay', '0' );
+  if( !link && s.radialMode !== 'auto' ) p.set( 'radial', s.radialMode );
   const hidden = s.visible.flatMap(( v, i ) => ( v ? [] : [ i ]));
   if( hidden.length ) p.set( 'hide', hidden.join( ',' ));
   return p.toString();

@@ -13,8 +13,9 @@
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
 //                 a fan or menu as holding the hover does (for screenshots)
 //   ?palettes=open  open the palette picker's row (for screenshots)
-//   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider, or ?open=info the ⓘ sheet
+//   ?open=exposure  open the Exposure (or ?open=tone, ?open=fog) slider
 //                 (for screenshots)
+//   ?foot=hund    open a footnote of the model notes (hund, rel; for screenshots)
 
 import { elementByZ, ORBITALS, stepElement } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
@@ -30,6 +31,7 @@ import { atomsOf, paneViews } from './selection.js';
 import { configModel } from './orbitalpick.js';
 import { placeAtomNav } from './atomnav.js';
 import { placeDetails, drawDetails, detailsShown, detailsImage } from './details.js';
+import { deepLink } from './about.js';
 import { createRecorderUI } from './recordui.js';
 
 const params = new URLSearchParams( location.search );
@@ -441,9 +443,13 @@ function frame( t ) {
     lastViews = views.map(( v, i ) => ({ element: v.element, geo: geos[ i ]}));
     // The overlay (and the Render crop dimmed over it) is redrawn only when
     // something it shows has changed.
-    const drawn = `${ overlayKey( overlay, state, lastViews )}|${ JSON.stringify( recorder.crop())}`;
+    // In the details, the about card: under the chart, with the view's
+    // deep link (its orientation only while it is not turning).
+    const card = state.details
+      ? { chart: detailsShown( state ), link: deepLink( state, { still: !state.spin || state.paused }) } : {};
+    const drawn = `${ overlayKey( overlay, state, lastViews, null, card )}|${ JSON.stringify( recorder.crop())}`;
     if( drawn !== overlayDrawn ) {
-      drawOverlay( overlay, state, lastViews );
+      app.aboutCard = drawOverlay( overlay, state, lastViews, null, card ).card;   // (for the tests)
       recorder.drawCrop( overlay );
       overlayDrawn = drawn;
     }

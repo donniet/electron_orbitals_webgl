@@ -38,8 +38,8 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | Path | Role |
 |---|---|
 | `index.html`, `css/style.css` | Page and styles: the dock (periodic table or render bar, the tools, and the About / Source / license links in its corner), and below it the view with its controls. Narrow stages put the view's controls in strips below it; the table collapses to one row on phones and short windows. `css/categories.css`: element-category colors, shared with the print page. |
-| `STYLE.md` | Style guide for the controls on the view and in the dock (bar, orbital chips, popovers, tools, the eye, ⓘ): halo legibility, both themes, toggle/slider anatomy, tap/hover behaviour, icons, tooltips. Follow it when moving a panel control onto the view. |
-| `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme) and model notes. State comes in the URL (`js/settings.js`, as the app reads its own). |
+| `STYLE.md` | Style guide for the controls on the view and in the dock (bar, orbital chips, popovers, tools, the eye, key caps, the about card): halo legibility, both themes, toggle/slider anatomy, tap/hover behaviour, icons, tooltips. Follow it when moving a panel control onto the view. |
+| `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme), model notes, and the about card with a QR code of the view. State comes in the URL (`js/settings.js`, as the app reads its own). |
 | `js/main.js` | App state, frame loop, resize, render scale (Auto/Full/Half/Quarter; Auto drops to half, then quarter, when frames are slow), spin, selection actions. |
 | `js/settings.js` | The view's settings in URLs: `DEFAULTS` (what Reset returns to), `readSettings` (app and print page), `settingsParams` (the Print button's query). |
 | `js/renderer.js` | WebGL renderer: `renderViews` (one pane per atom) by one of two paths, *image* (one pass) or *streaks* (detect into an RGBA8 + RGBA32F target pair, then draw; needs `EXT_color_buffer_float`, else `canStreak` is false and the Momentum button is disabled); `splitViews`, view geometry (`viewRadius`, `baseHalf`), equalize gains, d/f peak search. |
@@ -54,7 +54,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/selection.js` | The selected atoms A (+ optional B) and everything derived from their union. |
 | `js/math.js` | CPU mirrors of the shader (column density, `pcg4d`, Poisson) used by tests, plus quaternions. |
 | `js/record.js`, `js/recordui.js`, `js/mux-mp4.js`, `js/mux-webm.js`, `js/barsnapshot.js` | Video recording: frame plan, offscreen rendering at a fixed scale (centre crop of the view), blending sub-frames, WebCodecs encoding, codec levels; the red dot and recording controls; hand-written MP4 (H.264) and WebM (VP9/AV1/VP8) muxers; a picture of the view's control bar (DOM: icons serialized with computed styles) drawn into the frames. The UI calls it *Render*; the code says record. |
-| `js/ui.js`, `js/commands.js`, `js/valueui.js` | The periodic table and the build/sync entry points; every key and bar/dock button in one table (keys, ⓘ help line, button, action, pressed state and tooltip); Exposure, Tone and Depth fog, one spec each. There is no side panel (removed; tag `panel-optional` has the last version with it). |
+| `js/ui.js`, `js/commands.js`, `js/valueui.js` | The periodic table and the build/sync entry points; every key and bar/dock button in one table (keys, the control its cap goes on, button, action, pressed state and tooltip; the gestures); Exposure, Tone and Depth fog, one spec each. There is no side panel (removed; tag `panel-optional` has the last version with it). |
 | `js/overlay.js`, `js/facts.js` | The 2D canvas overlay (ring, tile and labels, scale bar, axes), drawn for the view, video frames and the print page; element facts and model notes as text. |
 | `js/radial.js`, `js/tile.js`, `js/controls.js`, `js/view.js`, `js/tables.js` | Radial-density chart (details and print page; legend in the canvas); element tile; input; scale animation; table loader. |
 | `js/dom.js`, `js/bytes.js` | `$` and `h()` for building DOM; `concat` for the muxers. |
@@ -62,8 +62,9 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/paletteui.js`, `js/paletteicons.js` | Palette picker on the view: a row of palette icons drawn in the renderer's colors (white theme = exact dual), hover preview via `state.schemePreview`. |
 | `js/press.js` | Long-press (touch stand-in for shift-click) and hover preview (orbital chips, palettes). |
 | `js/atomnav.js` | Element steppers on the view: ‹ › under each pane's tile (A and B step on their own, past each other), ⇆ while comparing; `navSpots` mirrors the overlay's tile layout. |
-| `js/details.js`, `js/overlaylayout.js` | The eye's details on the view (radial chart from `radial.js`, frame rate), and the overlay's shared layout (compact panes, scale bar, details, top-right pane) used by the canvas and the DOM over it. |
-| `js/infoui.js`, `js/notesui.js` | ⓘ in the dock: what the picture is, the keys, and the notes' footnotes. The model notes for the atoms shown, in the expanded periodic table's gap with a leader line to each atom's cell (collapsed: a dot on ▾). |
+| `js/details.js`, `js/overlaylayout.js` | The eye's details on the view (radial chart from `radial.js`, frame rate, gestures), and the overlay's shared layout (compact panes, scale bar, details, about card, top-right and bottom-left panes) used by the canvas and the DOM over it. |
+| `js/about.js`, `js/qr.js` | The app's name and description, the deep link (the view as a URL on the app's site) and the about card the overlay draws in the eye's details (and the print page on page 2); a QR encoder (byte mode, level M, versions 1–10; no libraries). |
+| `js/notesui.js` | The model notes for the atoms shown, in the expanded periodic table's gap with a leader line to each atom's cell (collapsed: a dot on ▾); a note's mark opens its footnote under it. |
 | `js/popover.js` | A bar button's row above it (palette picker, Exposure, Tone and Depth fog sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
 | `js/lobetrace.js` | The lobe icons' tracer (contours of the projected density, start orientation): the reference `tools/gen_icons.py` mirrors; only the tests run it. |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
@@ -206,8 +207,8 @@ counts and marks the differing pixels).
   the source (a GPU readback or the CPU mirror) rather than reasoning from
   pictures.
 - It covers the app's view (`/`), not the print page, the video frames or
-  DOM controls. Add a case to `CASES` when a feature needs one (keep
-  `overlay=details` out: it shows the frame rate).
+  DOM controls. Add a case to `CASES` when a feature needs one
+  (`overlay=details` is fine: the frame rate it shows is DOM, not hashed).
 
 ### Screenshots: for looking, not comparing
 

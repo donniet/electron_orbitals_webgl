@@ -9,10 +9,9 @@
 //   paper=letter|a4     grain=1|2|4 (image pixels per noise sample at 300/in)
 //   seed=n              fixed random seed (default: a fresh sample)
 //
-// TODO: put the license (AGPL-3.0) and the GitHub link on the page, as the
-//       dock's corner does (index.html #dock-links), perhaps as a QR code
-//       of the repository URL. No libraries: the URL is fixed, so the code
-//       could be made once (a stdlib tool under tools/) and kept as an SVG.
+// Page 2 ends with what the app is (js/about.js), the source and license,
+// and a QR code of this view in the app (the deep link). Page 1's overlay
+// has no about card: the eye's details are the app's.
 
 import { ORBITALS } from './elements.js';
 import { SUBSHELLS, CAPACITY, orbitalsOf, orbitalColor, SCHEME_LABELS, NEAREST_ONLY_SCHEMES } from './orbitals.js';
@@ -25,6 +24,7 @@ import { periodGroup, en, rmsPm, modelNotes } from './facts.js';
 import { renderTileCanvas } from './tile.js';
 import { createRadialPlot, radialMode } from './radial.js';
 import { paneViews } from './selection.js';
+import { APP_NAME, APP_SUBTITLE, APP_DESCRIPTION, APP_NAMESAKE, deepLink, qrOf, qrPath } from './about.js';
 import { $, h } from './dom.js';
 
 const params = new URLSearchParams( location.search );
@@ -268,11 +268,28 @@ function renderRadial() {
 function renderText() {
   const name = el => `${ el.name } (${ el.symbol }) · Z = ${ el.z }`;
   for( const t of document.querySelectorAll( '.title' )) t.textContent = B ? `${ name( A )}  vs  ${ name( B )}` : name( A );
-  document.title = `${ atoms.map( el => el.symbol ).join( ' vs ' )} · Electron Orbitals · Print`;
+  document.title = `${ atoms.map( el => el.symbol ).join( ' vs ' )} · ${ APP_NAME } · Print`;
   $( '#date' ).textContent = new Date().toLocaleDateString( undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   const notes = modelNotes( atoms );
   $( '#model-notes' ).hidden = notes.length === 0;
   $( '#model-notes' ).textContent = notes.join( ' ' );
+}
+
+// What the app is, and this view in it: the deep link (as still, and on
+// the app's own dark background) as a QR code and as text.
+function renderAbout() {
+  const link = deepLink( state, { still: true, theme: false });
+  const qr = qrOf( link ), n = qr.size + 8;
+  const svg = $( '#about-qr' ), NS = 'http://www.w3.org/2000/svg';
+  svg.setAttribute( 'viewBox', `0 0 ${ n } ${ n }` );
+  const rect = document.createElementNS( NS, 'rect' ), path = document.createElementNS( NS, 'path' );
+  Object.entries({ width: n, height: n, fill: '#fff' }).forEach(([ k, v ]) => rect.setAttribute( k, v ));
+  path.setAttribute( 'd', qrPath( qr ));
+  svg.replaceChildren( rect, path );
+  $( '#about-name' ).textContent = APP_NAME;
+  $( '#about-sub' ).textContent = `· ${ APP_SUBTITLE }`;
+  $( '#about-desc' ).textContent = `${ APP_DESCRIPTION } ${ APP_NAMESAKE }`;
+  $( '#about-url' ).textContent = link;
 }
 
 // ------------------------------------------------------------ toolbar
@@ -312,6 +329,7 @@ $( '#do-print' ).addEventListener( 'click', () => window.print());
 
 applyPaper();
 renderText();
+renderAbout();
 renderCard();
 renderLegend();
 renderRadial();

@@ -455,25 +455,27 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
   color: var(--ov-fg); font: 11px ui-monospace, monospace; opacity: 0.75;
   text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo);
 }
-/* ⓘ (js/infoui.js): a sheet below the dock, over the view, in the panel's colors: what the
-   picture is, and the keys. */
-#v-info-wrap { margin-left: 4px; }
-.vinfo {
-  top: 100%; bottom: auto; margin-top: 4px;
-  left: auto; right: 0; transform: none; width: min(360px, calc(100vw - 24px));
-  max-height: 60vh; overflow-y: auto; padding: 10px 12px;
-  background: var(--panel-2); color: var(--fg); border: 1px solid var(--border); border-radius: 8px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 1.45; z-index: 3;
+/* The gestures, a line each, right-aligned like the frame rate. */
+.vhints {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+  color: var(--ov-fg); font-size: 11px; line-height: 14px; opacity: 0.85;
+  text-shadow: 0 0 2px var(--ov-halo), 0 0 5px var(--ov-halo);
 }
-.vinfo p { margin: 0 0 8px; color: var(--muted); }
-.vinfo-keys { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0; }
-.vinfo-keys dt { color: var(--fg); font-weight: 600; white-space: nowrap; }
-.vinfo-keys dd { margin: 0; color: var(--muted); }
-/* The footnote the model notes' * points to (the Hund order). */
-.vinfo-foot { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
-.vinfo-foot p { margin-bottom: 4px; }
-.vinfo-foot > div + div { margin-top: 8px; }
-.vinfo-foot sup, .pt-note-foot { color: #f0a050; font-weight: 700; }
+.vhints b { font-weight: 600; }
+.vhints span { white-space: nowrap; }
+/* Key caps (STYLE.md): in the eye's details each control with a key shows it
+   at its bottom-right corner; js/commands.js writes a rule per control
+   (position and content). Not on phones (the narrow and short stages),
+   which have no keys. */
+body.keycaps button::before {
+  position: absolute; right: -6px; bottom: -7px; z-index: 2; pointer-events: none;
+  min-width: 8px; padding: 0 3px; border-radius: 3px;
+  font: 600 9px/12px ui-monospace, monospace; text-align: center; letter-spacing: 0;
+  background: var(--ov-fg); color: var(--ov-halo); box-shadow: 0 0 0 1px var(--ov-halo);
+}
+@media (max-width: 640px), (max-height: 520px) { body.keycaps button::before { display: none; } }
+/* The model notes' footnote marks, and the marks in an open footnote. */
+.pt-foot sup, .pt-note-foot { color: #f0a050; font-weight: 700; }
 /* Labels off (the eye): a clean picture. Everything over the view hides:
    the canvas labels (not drawn), the steppers, the bar and the orbital
    controls. Strips below a narrow view stay (they cover nothing). */
@@ -576,12 +578,19 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 }
 .pt-note p { margin: 0 0 3px; color: #f0c08a; }
 .pt-note p:last-child { margin-bottom: 0; }
-/* Footnote marker: opens ⓘ at the footnote. */
+/* Footnote marker: opens its footnote under the note (.pt-foot). */
 .pt-note-foot {
   padding: 0 3px; margin: 0; border: 0; background: none; cursor: pointer;
   font: 700 1em/1 system-ui, sans-serif; vertical-align: super; font-size: 0.85em;
 }
 .pt-note-foot:hover, .pt-note-foot:focus-visible { color: #ffd08a; text-decoration: underline; }
+.pt-note-foot[aria-expanded=true] { text-decoration: underline; }
+/* An open footnote: smaller, in the panel's muted text, its list in two columns. */
+.pt-foot { max-width: 30em; margin: 2px 0 5px; font-size: 0.85em; color: var(--muted); }
+.pt-note .pt-foot p { color: var(--muted); margin: 0 0 2px; }
+.pt-foot dl { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; margin: 0; }
+.pt-foot dt { color: var(--fg); font-weight: 600; }
+.pt-foot dd { margin: 0; }
 .pt-leaders { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .pt-leaders polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .pt-leader-halo { stroke: var(--panel); stroke-width: 3.5; stroke-opacity: 0.8; }

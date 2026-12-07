@@ -48,7 +48,7 @@ function lineSample( color, dash = []) {
 // card on a white view). The series colors are the same on both; they were also validated on #ffffff (same results: contrast,
 // lightness and normal-vision PASS, CVD n5/n6 in the 6-8 band, which the
 // direct labels cover).
-const INKS = {
+export const INKS = {
   dark: { muted: '#8b93a7', faint: '#2a3142', text: '#e6e9f0', total: '#c5cad6', surface: '#151922',
     backing: 'rgba(21, 25, 34, 0.86)' },
   light: { muted: '#5c6375', faint: '#dfe3ea', text: '#1d2230', total: '#6b7280', surface: '#ffffff',

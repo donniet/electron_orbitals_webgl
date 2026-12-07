@@ -22,6 +22,7 @@
 import { createRenderer, splitViews } from './renderer.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
 import { drawOverlay } from './overlay.js';
+import { deepLink } from './about.js';
 import { drawOrbitalChips } from './orbitalchips.js';
 import { drawBar } from './barsnapshot.js';
 import { muxMp4 } from './mux-mp4.js';
@@ -318,6 +319,9 @@ export async function record( opts ) {
     baseHalf: null,
   };
   const overlayScale = view.dpr / crop.scale;   // keep the overlay's on-screen proportions
+  // In the details, the about card (no chart in the frames): the deep link
+  // keeps the orientation if the atom does not turn, the start's.
+  const card = state.details ? { link: deepLink( state, { still: !state.spin }) } : {};
   if( controls ) {                               // the same in every frame
     drawOrbitalChips( controls, { atoms: views.map( v => v.element ), visible: state.visible, pick,
       mode: state.mode, scale: overlayScale });
@@ -338,7 +342,7 @@ export async function record( opts ) {
       averager?.finish();
       rs.orientation = plan.orientation( i );   // the overlay's axes: the frame's centre
       if( compose ) {
-        drawOverlay( overlay, rs, views.map(( v, j ) => ({ element: v.element, geo: geos[ j ]})), overlayScale );
+        drawOverlay( overlay, rs, views.map(( v, j ) => ({ element: v.element, geo: geos[ j ]})), overlayScale, card );
         const ctx = compose.getContext( '2d' );
         ctx.drawImage( image, 0, 0 );
         ctx.drawImage( overlay, 0, 0 );

@@ -55,6 +55,9 @@ export const CASES = [
   [ 'expected', 'z=26&expected=1' ],
   [ 'expected-pair-cut-fog', 'z=10&z2=54&expected=1&cut=1&fog=0.6&mode=white' ],
   [ 'no-overlay', 'z=26&overlay=0' ],
+  // The eye's details: the about card and its QR code (the frame rate is DOM, not hashed).
+  [ 'about', 'z=26&z2=79&overlay=details&q=0.3,0.1,0.2,0.9' ],
+  [ 'about-white', 'z=54&overlay=details&mode=white&cut=1' ],
 ];
 
 const POLL_MS = 250;

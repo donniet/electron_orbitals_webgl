@@ -8,7 +8,6 @@ import { categoryClass } from './tile.js';
 import { onLongPress } from './press.js';
 import { atomNotes } from './facts.js';
 import { buildAtomNav, syncAtomNav } from './atomnav.js';
-import { buildInfo } from './infoui.js';
 import { buildNotes, syncNotes } from './notesui.js';
 import { buildDetails, syncPerf } from './details.js';
 import { buildOrbitalControls, syncOrbitalControls } from './orbitalui.js';
@@ -78,7 +77,6 @@ export function buildUI( app ) {
   buildOrbitalControls( app );
   buildPaletteControl( app );
   buildAtomNav( app );
-  buildInfo();
   buildDetails( app );
   bindCommands( app );
 }

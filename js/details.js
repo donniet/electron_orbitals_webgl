@@ -6,7 +6,7 @@
 // hovering reads values. The element facts are drawn by the overlay.
 
 import { createRadialPlot, radialMode } from './radial.js';
-import { paneK, chartTop, topRightPane } from './overlaylayout.js';
+import { paneK, chartTop, chartSize, topRightPane } from './overlaylayout.js';
 import { $ } from './dom.js';
 
 let plot = null;
@@ -38,7 +38,7 @@ export function placeDetails( views, canvas, state ) {
   const wCss = r.w / dpr, k = paneK( wCss );
   const top = ( canvas.height - r.y - r.h + chartTop( wCss, k, true ) * dpr ) / canvas.height;
   const right = ( canvas.width - r.x - r.w ) / canvas.width;
-  const w = Math.round( Math.min( 300, wCss - 24 )), h = k < 1 ? 110 : 150;
+  const { w, h } = chartSize( wCss, k );
   const key = `${ top }|${ right }|${ w }|${ h }`;
   if( key === placed ) return false;
   placed = key;

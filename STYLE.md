@@ -65,14 +65,16 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
   has its own. Nothing else goes here.
 - **Top-right** (of the top-right pane: B side by side, A stacked): the
   radius label, the scale bar right under it, and in the eye's details the
-  radial density chart and frame rate below that (`js/overlaylayout.js`
-  holds these positions for the canvas and the DOM alike). On a compact
-  pane the scale bar sits below the steppers instead (the labels span the
-  pane there).
+  radial density chart, the frame rate and the gestures below that
+  (`js/overlaylayout.js` holds these positions for the canvas and the DOM
+  alike). On a compact pane the scale bar sits below the steppers instead
+  (the labels span the pane there).
+- **Under the tile** (of the bottom-left pane: A side by side, B stacked),
+  in the eye's details: the about card (below).
 - **Above the view, the dock** (`#dock`): the periodic table (or, while a
   video is set up, the render bar in its place) and, at its top-right,
   the tools (`#vtools`): reset, play/pause, step, save PNG, print, the
-  record dot, the eye (labels: shown, details, hidden), ⓘ and the table's
+  record dot, the eye (labels: shown, details, hidden) and the table's
   ▴/▾. They act on the
   app, not the picture, so they sit outside it and stay whatever the eye
   hides. On the panel's background, in the panel's colors (no halo). On a
@@ -113,8 +115,11 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
     energy under the labels, and top-right the radial density chart
     (`js/details.js`: the radial chart of `radial.js` with its legend drawn in, on a
     backing card in the view's theme — data needs that card over the
-    speckle; click cycles Shells, Subshells, A vs B; hover reads values)
-    and the frame rate.
+    speckle; click cycles Shells, Subshells, A vs B; hover reads values),
+    the frame rate and the gestures (a line each, right-aligned: drag,
+    scroll / pinch, shift-click / long-press; `hint` in `js/commands.js`).
+    Each control with a key shows it on a cap (below), and under the tile
+    the about card (below).
   - *Hidden*: a clean picture. The canvas labels are not drawn and every
     control over the view hides: the steppers, the bar, the orbital
     controls, the details. Strips below a narrow view stay, as they
@@ -247,8 +252,9 @@ that shows its value, with its slider in a popover row above it.
   groups 3–12 of periods 1–3, columns 3–26 in the wide layout. Notes text
   amber (`#f0c08a`), a header with the symbol and name (and the A/B badge
   while comparing). Notes are short ("Partly filled 3d"); what needs more
-  words goes in a footnote in ⓘ (`FOOTNOTES` in `js/facts.js`), marked
-  with an amber superscript that opens ⓘ at it: * the Hund order of
+  words goes in a footnote (`FOOTNOTES` in `js/facts.js`), marked with an
+  amber superscript that opens it under the note, in the panel's muted
+  text (and closes it again; underlined while open): * the Hund order of
   partly filled subshells, † what the non-relativistic model leaves out
   ("Non-relativistic", for Z ≥ 55). Long notes scroll inside the block rather than grow
   the table (compact tables).
@@ -268,14 +274,38 @@ that shows its value, with its slider in a popover row above it.
 - Collapsed table: no gap, so the ▾ carries an amber dot and its tooltip
   counts the notes; it expands the table.
 
-### ⓘ sheet (`#v-info`, `js/infoui.js`)
-- Opens below the dock, over the view's top-right (a popover, click only):
-  a line on what the picture is, the keys in two columns, and the
-  footnotes the model notes point to (below a rule). In the
-  panel's colors. The key list is the `help` lines of `js/commands.js`: a
-  key added there is listed here.
-- Interim: the keys are to move next to their controls, in a fourth state
-  of the eye (help); the sheet goes then.
+### Key caps (`body.keycaps`, `js/commands.js`)
+- In the eye's details every control with a key shows it on a cap at its
+  bottom-right corner, overhanging it: 9 px monospace on an `--ov-fg`
+  rounded tab, the text in `--ov-halo`, a 1 px halo ring. Space reads
+  "space", the arrows ← →, Escape "Esc" (on the steppers' ×, shown while
+  comparing).
+- The caps are one rule per control in a style sheet `js/commands.js`
+  writes from the command table (a key on its `button`, or on `cap`, the
+  control another module builds), so a key added there gets its cap, and a
+  rebuilt control (the orbital chips) keeps it. They are pseudo-elements,
+  so saved pictures and the bar drawn into videos leave them out.
+- Not on phones (the narrow and short stages): no keys there.
+
+### About card (`js/about.js`)
+- In the eye's details, under the tile of the bottom-left pane (below the
+  steppers and the detail lines), left-aligned at the tile's inset; on a
+  pane that also holds the details chart and is too narrow for both side
+  by side, under the chart and the gestures. Drawn by the canvas overlay,
+  so the view, saved pictures and video frames all have it; the print page
+  has it on page 2 instead.
+- On the details chart's backing card, in its inks: the name (15 px,
+  600), the subtitle (12 px, muted), a line on what the picture is, and a
+  QR code of the deep link with the address beside it and "Scan for this
+  view". The code is dark on white with a quiet zone of four modules in
+  both themes (not every scanner reads a light-on-dark code), its modules
+  whole device pixels, 3 CSS px.
+- Where it does not fit above the axes and the bar (100 px, scaled), the
+  line goes, then the modules shrink to 2 px; then the card is left out.
+- The deep link: the app's address with the view (`settingsParams` in its
+  link form: no defaults, no eye or chart mode, the orientation to 3
+  decimals) and `spin=0`; a turning view links without its orientation.
+  Too long for a version-10 code, it keeps only the atoms.
 
 ### Popover row (`.vpop`, `js/popover.js`)
 - A bar button can open a row above it: the palette picker (every option)
@@ -361,7 +391,6 @@ page and the URL); what was picked is `app.orbPick`, kept only to know what
 | Palette | the current palette's icon (below) | what hue encodes |
 | Reset | clockwise circular arrow ↻ | back to the start view and defaults |
 | Play / Step | ▶ ❚❚ / ▶\| | transport |
-| ⓘ | i in a circle | what the picture is, keys, footnotes |
 | ▴ / ▾ | the table's toggle; an amber dot on ▾ while a model note applies | expand / collapse the table |
 | Labels (the eye) | open eye / eye with lashes / faded eye with a slash | labels and controls shown / with details / hidden |
 | Save PNG | arrow down into a tray | download this frame |

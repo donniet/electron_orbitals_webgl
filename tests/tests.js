@@ -24,10 +24,12 @@ import { atomsOf, paneViews, valenceUnion, collapsedRows, tableRow, tablePlace }
 import { createScaleAnimator } from '../js/view.js';
 import { pinchZoom, ZOOM_MIN, ZOOM_MAX, flingSpin, FLING_MIN_SPEED, SPIN_MAX_RATE } from '../js/controls.js';
 import { navSpots } from '../js/atomnav.js';
-import { topRightPane, chartTop, scaleBarY, steppersBottom } from '../js/overlaylayout.js';
+import { topRightPane, chartTop, scaleBarY, steppersBottom, GESTURE_LINES } from '../js/overlaylayout.js';
 import { radialMode } from '../js/radial.js';
 import { readSettings, settingsParams, DEFAULTS } from '../js/settings.js';
-import { COMMANDS, keyHelp } from '../js/commands.js';
+import { COMMANDS, keycaps, gestureHints } from '../js/commands.js';
+import { encodeQr, rsRemainder, formatBits, versionBits, capacity } from '../js/qr.js';
+import { deepLink, APP_URL } from '../js/about.js';
 
 const TABLES = await loadTables();
 const P = id => orbitalIndex( id );
@@ -868,6 +870,72 @@ test( 'settings: URL round trip, defaults for missing or invalid values', () => 
     'fogOn', 'fogStrength', 'overlay', 'radialMode' ]) assert( back[ k ] === s[ k ], `round trip ${ k }: ${ back[ k ]} vs ${ s[ k ]}` );
   assert( back.element === s.element && back.second === s.second && back.visible.join() === s.visible.join(), 'atoms, hidden' );
   assert( back.orientation.every(( c, i ) => Math.abs( c - s.orientation[ i ]) < 1e-6 ), 'orientation' );
+  const plain = settingsParams( read( 'z=26' ));
+  assert( !/density|kmax|gamma|overlay|radial|hide/.test( plain ), `settings at their defaults are left out: ${ plain }` );
+});
+
+test( 'about: the deep link is the view, short enough for a small QR code', () => {
+  const read = q => readSettings( new URLSearchParams( q ));
+  const s = read( 'z=26&z2=79&q=0.1234567,0.2,0.3,0.9&density=0.25&overlay=details&radial=compare&hide=3,4' );
+  const still = deepLink( s, { still: true });
+  assert( still.startsWith( `${ APP_URL }?` ), still );
+  const p = new URL( still ).searchParams;
+  assert( p.get( 'z' ) === '26' && p.get( 'z2' ) === '79' && p.get( 'density' ) === '0.25' && p.get( 'hide' ) === '3,4' &&
+    p.get( 'spin' ) === '0', still );
+  assert( p.get( 'q' ).split( ',' ).every( c => /^-?\d+(\.\d{1,3})?$/.test( c )), `orientation to 3 decimals: ${ p.get( 'q' )}` );
+  assert( !p.has( 'overlay' ) && !p.has( 'radial' ), "not the viewer's own choices (the eye, the chart)" );
+  const back = readSettings( p );
+  assert( back.element === s.element && back.second === s.second && back.density === s.density &&
+    back.visible.join() === s.visible.join() && back.orientation.every(( c, i ) => Math.abs( c - s.orientation[ i ]) < 1e-3 ), 'reads back as the view' );
+  const turning = new URL( deepLink( s, { still: false })).searchParams;
+  assert( !turning.has( 'q' ) && !turning.has( 'spin' ), 'a turning view: no orientation, and it keeps turning' );
+  const white = { ...s, mode: 'white' };
+  assert( new URL( deepLink( white, { still: true })).searchParams.get( 'mode' ) === 'white' &&
+    !new URL( deepLink( white, { still: true, theme: false })).searchParams.has( 'mode' ), 'the background, unless left out' );
+  // A still pair: a 41-module code (version 6); turning, 33 (version 4).
+  const pairView = read( 'z=26&z2=79&q=0.123456,-0.234567,0.345678,0.901234' );
+  const sizes = [ true, false ].map( still => encodeQr( deepLink( pairView, { still })).version );
+  assert( sizes.join() === '6,4', `versions ${ sizes }` );
+  // Too long for version 10: the atoms only.
+  const busy = read( 'z=26&zoom=1.4142&density=0.0123&kmax=6&gamma=0.65&equalize=1&scale=fixed&cut=1&scheme=subshell&streaks=local' +
+    `&fog=0.6&hide=${ ORBITALS.map(( o, i ) => i ).join( ',' )}` );
+  assert( deepLink( busy, { still: true }) === `${ APP_URL }?z=26`, deepLink( busy, { still: true }));
+});
+
+test( 'qr: Reed-Solomon, format and version bits, capacities (published values)', () => {
+  // The standard's worked example (thonky.com): "HELLO WORLD" at 1-M, its
+  // 16 data codewords and their 10 error-correction codewords.
+  const ec = rsRemainder([ 32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17 ], 10 );
+  assert( ec.join( ' ' ) === '196 35 39 119 235 215 231 226 93 23', ec.join( ' ' ));
+  // Format information, level M, masks 0-7 (the standard's table).
+  [ '101010000010010', '101000100100101', '101111001111100', '101101101001011',
+    '100010111111001', '100000011001110', '100111110010111', '100101010100000' ]
+    .forEach(( bits, m ) => assert( formatBits( m ).toString( 2 ).padStart( 15, '0' ) === bits, `format bits, mask ${ m }` ));
+  assert( [ 7, 8, 9, 10 ].map( versionBits ).join() === [ 0x07C94, 0x085BC, 0x09A99, 0x0A4D3 ].join(), 'version information' );
+  assert( [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ].map( capacity ).join() === '14,26,42,62,84,106,122,152,180,213', 'byte capacities at M' );
+});
+
+test( 'qr: the smallest version, its size, finders, timing and dark module', () => {
+  const finder = ( dark, x0, y0 ) => {
+    for( let y = 0; y < 7; y++ ) {
+      for( let x = 0; x < 7; x++ ) {
+        const d = Math.max( Math.abs( x - 3 ), Math.abs( y - 3 ));
+        if( dark[ y0 + y ][ x0 + x ] !== ( d !== 2 )) return false;
+      }
+    }
+    return true;
+  };
+  for( const n of [ 1, 14, 15, 42, 43, 84, 122, 123, 180, 213 ]) {
+    const q = encodeQr( 'x'.repeat( n ));
+    const v = q.version, s = q.size;
+    assert( capacity( v ) >= n && ( v === 1 || capacity( v - 1 ) < n ) && s === 17 + 4 * v, `${ n } bytes: version ${ v }, ${ s } modules` );
+    assert( finder( q.dark, 0, 0 ) && finder( q.dark, s - 7, 0 ) && finder( q.dark, 0, s - 7 ), `finders (${ n } bytes)` );
+    for( let i = 8; i < s - 8; i++ ) assert( q.dark[ 6 ][ i ] === ( i % 2 === 0 ) && q.dark[ i ][ 6 ] === ( i % 2 === 0 ), 'timing' );
+    assert( q.dark[ s - 8 ][ 8 ], 'the dark module' );
+    assert( q.mask >= 0 && q.mask < 8 && q.dark.every( row => row.length === s ), 'mask, square' );
+  }
+  assert( encodeQr( 'x'.repeat( 214 )) === null, 'longer than version 10 holds' );
+  assert( encodeQr( 'é'.repeat( 7 )).version === 1, 'UTF-8 bytes: 14' );
 });
 
 test( 'selection: unions over A and B', () => {
@@ -1288,6 +1356,18 @@ await testAsync( 'print page: boxed 300 dpi image on white, details for both ato
   // The chart compares the totals (its legend, A and B, is drawn in the canvas).
   assert( doc.getElementById( 'radial' ).width > 0 &&
     /Carbon and Oxygen/.test( doc.getElementById( 'radial' ).getAttribute( 'aria-label' )), 'radial A vs B' );
+  f.remove();
+});
+
+await testAsync( 'print page: page 2 ends with the about card and a QR code of the view', async () => {
+  const f = await loadFrame( '../print.html?z=26&z2=79&q=0.1,0.2,0.3,0.927&cut=1&seed=7&paper=letter&grain=4' );
+  const doc = f.contentDocument;
+  const url = doc.getElementById( 'about-url' ).textContent, p = new URL( url ).searchParams;
+  assert( url.startsWith( `${ APP_URL }?` ) && p.get( 'z' ) === '26' && p.get( 'z2' ) === '79' && p.get( 'cut' ) === '1' &&
+    p.get( 'q' ) === '0.1,0.2,0.3,0.927' && p.get( 'spin' ) === '0' && !p.has( 'mode' ), url );
+  const qr = encodeQr( url ), svg = doc.getElementById( 'about-qr' );
+  assert( svg.getAttribute( 'viewBox' ) === `0 0 ${ qr.size + 8 } ${ qr.size + 8 }` && svg.querySelector( 'path' ).getAttribute( 'd' ).length > 100, 'the code, with its quiet zone' );
+  assert( doc.querySelector( '.page2 .about' ) && !doc.querySelector( '.page1 .about' ) && doc.getElementById( 'about-name' ).textContent === 'Heisenberg Scope', 'on page 2' );
   f.remove();
 });
 
@@ -1822,6 +1902,24 @@ async function loadApp( query, size = 'width:1400px;height:1000px' ) {
 }
 const sleep = ms => new Promise( r => setTimeout( r, ms ));
 
+// Wait until cond() holds: for what the app draws. Under
+// --virtual-time-budget the timers run in virtual time, which skips ahead
+// whenever the page only waits, while frames come in real time, so this can
+// time out with no frame drawn (AGENTS.md, Pitfalls; tests/frames.py runs
+// in real time for that reason). Asking for frames meanwhile helps.
+async function untilDrawn( cond, what, probe = () => '', ms = 30000 ) {
+  const t0 = performance.now();
+  let waiting = true;
+  const animate = () => { if( waiting ) requestAnimationFrame( animate ); };
+  animate();
+  try {
+    while( !cond()) {
+      if( performance.now() - t0 > ms ) throw new Error( `timed out: ${ what } (${ probe()})` );
+      await sleep( 50 );
+    }
+  } finally { waiting = false; }
+}
+
 await testAsync( 'app: orbital chips solo, step up, add (shift), keys', async () => {
   const f = await loadApp( 'z=26&paused=1&spin=0' );
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel );
@@ -1991,10 +2089,7 @@ await testAsync( 'app: download and print in the tools dock, as s and p', async 
   assert( dock.bottom <= view.top + 0.5, `the dock sits above the view (${ dock.bottom } vs ${ view.top })` );
   const toggle = q( '#ptable-toggle' );
   assert( toggle.textContent === ( app.tableCollapsed ? '▾' : '▴' ), `the table's toggle points the way it opens: ${ toggle.textContent }` );
-  q( '#v-info' ).click();
-  const sheet = q( '#v-info-pop' ).getBoundingClientRect(), btn = q( '#v-info' ).getBoundingClientRect();
-  assert( !q( '#v-info-pop' ).hidden && sheet.top >= btn.bottom, `ⓘ opens below its button (${ sheet.top } vs ${ btn.bottom })` );
-  q( '#v-info' ).click();
+  assert( !q( '#v-info' ), 'no ⓘ: the keys and the about card are in the eye\'s details' );
   f.remove();
 });
 
@@ -2033,31 +2128,56 @@ await testAsync( 'app: Equalize and Fixed scale toggles on the view', async () =
   f.remove();
 });
 
-await testAsync( 'app: ⓘ in the dock: what the picture is, the keys, the Hund footnote', async () => {
-  const f = await loadApp( 'z=26&paused=1&spin=0' );
-  const q = sel => f.contentDocument.querySelector( sel );
-  assert( q( '#vtools #v-info' ) && q( '#v-info-pop' ).hidden, 'in the dock, closed' );
-  q( '#v-info' ).click();
-  assert( !q( '#v-info-pop' ).hidden, 'opens' );
-  assert( !/Partly filled/.test( q( '#v-info-pop' ).textContent ) && !q( '#v-info-pop a' ), 'no notes or links in it' );
-  const pop = q( '#v-info-pop' );
-  // The footnote the notes' * points to: the Hund order for p, d and f.
-  const hund = [ ...q( '#vinfo-hund' ).querySelectorAll( 'dt' )].map( dt => `${ dt.textContent }: ${ dt.nextSibling.textContent }` );
-  assert( hund.join( '; ' ) === [ 1, 2, 3 ].map( l => `${ 'spdf'[ l ]}: ${ HUND_ORDER[ l ]}` ).join( '; ' ), `Hund footnote: ${ hund }` );
-  // And the one the † points to: what the non-relativistic model leaves out.
-  assert( /^† Non-relativistic hydrogen-like model: .*6s, 5d/.test( q( '#vinfo-rel' ).textContent ), q( '#vinfo-rel' ).textContent );
-  assert( pop.scrollWidth <= pop.clientWidth, `no sideways scroll (${ pop.scrollWidth } > ${ pop.clientWidth })` );
-  // The key list is the command table's: every command is a key, a
-  // button on the page, or a gesture listed in the help; keys are unique.
-  const keys = [ ...q( '#v-info-pop > .vinfo-keys' ).querySelectorAll( 'dt' )].map( dt => dt.textContent );
-  assert( keys.join() === keyHelp().map(([ k ]) => k ).join() && keys.includes( 'Esc' ) && keys.includes( 'o' ), keys.join());
+await testAsync( "app: the eye's details: key caps on their controls, the gestures, the about card", async () => {
+  // Every key is on a control (its button, or cap), every other command a gesture; keys are unique.
   const all = COMMANDS.flatMap( c => c.keys ?? []);
   assert( new Set( all ).size === all.length, `duplicate keys: ${ all.join( ' ' )}` );
   for( const c of COMMANDS ) {
-    assert( c.run || ( c.help && !c.keys && !c.button ), `command without an action: ${ c.help ?? c.button }` );
-    if( c.button ) assert( q( `#${ c.button }` ), `no button #${ c.button }` );
+    assert( c.run || ( c.hint && !c.keys && !c.button ), `command without an action: ${ c.hint ?? c.button }` );
+    assert( !c.keys || c.button || c.cap, `key ${ c.keys } shown on no control` );
   }
+  assert( gestureHints().length === GESTURE_LINES, `the layout leaves room for ${ GESTURE_LINES } gesture lines` );
+
+  // Let the browser settle after the last test's iframe (as frames.js used
+  // to): a new iframe right after one was removed is often left undrawn.
+  await sleep( 2000 );
+
+  const f = await loadApp( 'z=26&paused=1&spin=0' );
+  const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel );
+  const frame0 = app.state.frame;
+  const probe = () => `frames ${ app.state.frame - frame0 }, gl ${ q( '#gl' ).width }x${ q( '#gl' ).height }, error "${ q( '#error' ).hidden ? '' : q( '#error' ).textContent }"`;
+  const cap = sel => f.contentWindow.getComputedStyle( q( sel ), '::before' ).content;
+  const rect = sel => q( sel ).getBoundingClientRect();
+  assert( cap( '#v-play' ) === 'none' && app.aboutCard == null, 'no caps or card with the labels only' );
+  app.setLabels( 'details' );
+  await untilDrawn(() => app.aboutCard, 'the about card', probe );
+  for( const { sel, label } of keycaps()) {
+    assert( q( sel ), `no control ${ sel }` );
+    assert( cap( sel ) === JSON.stringify( label ), `${ sel }: cap ${ cap( sel )}, not ${ label }` );
+  }
+  assert( cap( '#v-play' ) === '"space"' && cap( '#v-overlay' ) === '"o"' && cap( '#vorbs [data-act=all]' ) === '"a"', 'e.g. space, o, a' );
+  const hints = [ ...q( '#vhints' ).children ].map( s => s.textContent );
+  assert( hints.join( '; ' ) === gestureHints().map(([ g, what ]) => `${ g } ${ what }` ).join( '; ' ), hints.join( '; ' ));
+  // The card: under the tile and steppers, clear of the chart and the lines under it.
+  const ov = rect( '#overlay' ), k = q( '#overlay' ).width / ov.width;
+  const c = app.aboutCard, card = { left: ov.left + c.x / k, top: ov.top + c.y / k, right: ov.left + ( c.x + c.w ) / k, bottom: ov.top + ( c.y + c.h ) / k };
+  const apart = ( a, b ) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+  assert( card.top >= rect( '#vnav-a' ).bottom && card.left >= ov.left && card.bottom <= ov.bottom, 'under the steppers, in the view' );
+  assert( apart( card, rect( '#vdetails' )), 'clear of the chart' );
+  assert( c.line && c.module === Math.round( 3 * k ), `the full card, 3 px modules (${ JSON.stringify( c )})` );
+  app.setLabels( 'hidden' );
+  await untilDrawn(() => !app.aboutCard, 'no card in the clean picture' );
+  assert( cap( '#v-play' ) === 'none', 'no caps in the clean picture' );
   f.remove();
+  // A phone: under the chart, which takes the pane's width; no caps.
+  await sleep( 2000 );
+  const g = await loadApp( 'z=26&paused=1&spin=0&overlay=details', 'width:390px;height:844px' );
+  const ag = g.contentWindow.orbitalsApp, qg = sel => g.contentDocument.querySelector( sel );
+  await untilDrawn(() => ag.aboutCard, 'phone: the about card' );
+  const ovg = qg( '#overlay' ).getBoundingClientRect(), kg = qg( '#overlay' ).width / ovg.width;
+  assert( ovg.top + ag.aboutCard.y / kg >= qg( '#vdetails' ).getBoundingClientRect().bottom, 'phone: under the chart and gestures' );
+  assert( g.contentWindow.getComputedStyle( qg( '#v-play' ), '::before' ).display === 'none', 'phone: no key caps' );
+  g.remove();
 });
 
 await testAsync( 'app: model notes in the table gap, a leader line to each atom; a dot on ▾ when collapsed', async () => {
@@ -2082,12 +2202,15 @@ await testAsync( 'app: model notes in the table gap, a leader line to each atom;
   const notes = () => q( '#pt-notes' ).hidden ? '' : q( '#pt-notes' ).textContent;
   // Fe: the Hund note, in the gap above the transition metals, a line to Fe.
   assert( /Partly filled 3d\*/.test( notes()) && qa( '#pt-leaders g' ).length === 1 && endsAt( 26 ), `Fe: ${ notes()}` );
-  // Short: the order is a footnote in ⓘ, which the * opens.
-  assert( !/Hund/.test( notes()) && q( '#v-info-pop' ).hidden, 'the order is not in the note' );
+  // Short: the order is a footnote, which the * opens under the note.
+  assert( !/Hund/.test( notes()) && !q( '#pt-notes .pt-foot' ), 'the order is not in the note' );
   q( '#pt-notes .pt-note-foot' ).click();
-  assert( !q( '#v-info-pop' ).hidden && q( '#vinfo-hund' ), 'the * opens ⓘ at the footnote' );
-  q( '#v-info' ).click();
-  assert( q( '#v-info-pop' ).hidden, 'and ⓘ closes again' );
+  const hund = q( '#pt-notes .pt-foot[data-foot=hund]' );
+  const order = hund ? [ ...hund.querySelectorAll( 'dt' )].map( dt => `${ dt.textContent }: ${ dt.nextSibling.textContent }` ) : [];
+  assert( order.join( '; ' ) === [ 1, 2, 3 ].map( l => `${ 'spdf'[ l ]}: ${ HUND_ORDER[ l ]}` ).join( '; ' ), `the * opens the Hund order: ${ order }` );
+  assert( q( '#pt-notes .pt-note-foot' ).getAttribute( 'aria-expanded' ) === 'true' && endsAt( 26 ), 'the line still reaches Fe' );
+  q( '#pt-notes .pt-note-foot' ).click();
+  assert( !q( '#pt-notes .pt-foot' ), 'and closes again' );
   const gap = rect( q( '#pt-notes' )), sc = rect( cell( 21 )), be = rect( cell( 4 )), b = rect( cell( 5 ));
   assert( gap.left >= be.right && gap.right <= b.left && gap.bottom <= sc.top + 0.5, 'the notes sit in the gap' );
   // Ne: nothing to note.
@@ -2096,8 +2219,9 @@ await testAsync( 'app: model notes in the table gap, a leader line to each atom;
   app.setElement( 86 );
   assert( /^Rn RadonNon-relativistic†$/.test( notes()) && endsAt( 86 ), `Rn: the relativistic note, short (${ notes()})` );
   q( '#pt-notes .pt-note-foot' ).click();
-  assert( !q( '#v-info-pop' ).hidden && q( '#vinfo-rel' ), 'the † opens ⓘ at its footnote' );
-  q( '#v-info' ).click();
+  assert( /^† Non-relativistic hydrogen-like model: .*6s, 5d/.test( q( '#pt-notes .pt-foot[data-foot=rel]' )?.textContent ),
+    'the † opens its footnote' );
+  q( '#pt-notes .pt-note-foot' ).click();
   // Two atoms: a block each, left to right as their lines go, each line to its own cell.
   app.setElement( 82 );
   app.toggleSecond( 26 );
@@ -2241,11 +2365,10 @@ await testAsync( 'GPU: picking 3d on the view draws the same frame as hiding eve
   const litCount = px => { let n = 0; for( let i = 0; i < px.length; i += 4 ) if( px[ i ] + px[ i + 1 ] + px[ i + 2 ] > 0 ) n++; return n; };
   // Wait until both have drawn their (paused, seed = frame) frame.
   let pa, pb;
-  for( let t0 = performance.now(); ; await sleep( 100 )) {
+  await untilDrawn(() => {
     pa = pixels( a ); pb = pixels( b );
-    if( litCount( pa ) > 1000 && litCount( pb ) > 1000 ) break;
-    if( performance.now() - t0 > 30000 ) throw new Error( `no frame drawn (${ litCount( pa )}, ${ litCount( pb )} lit pixels)` );
-  }
+    return litCount( pa ) > 1000 && litCount( pb ) > 1000;
+  }, 'no frame drawn', () => `${ litCount( pa )}, ${ litCount( pb )} lit pixels` );
   assert( pa.length === pb.length, 'same size' );
   let diff = 0;
   for( let i = 0; i < pa.length; i += 4 ) {

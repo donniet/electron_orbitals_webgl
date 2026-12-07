@@ -3,12 +3,16 @@
 // surface them) in the empty block above the transition metals, groups 3-12
 // of periods 1-3 (columns 3-26 in the wide layout), with a leader line from
 // each atom's notes to its cell. While comparing, each atom has its own
-// notes, ordered by where their lines go so they don't cross. The collapsed
-// table has no gap: the ▾ carries a dot instead (js/ui.js).
+// notes, ordered by where their lines go so they don't cross. A note's
+// mark (* or †) opens its footnote under it, in place (?foot=hund opens
+// one at start, for screenshots). The collapsed table has no gap: the ▾
+// carries a dot instead (js/ui.js).
 
 import { atomNotes, FOOTNOTES } from './facts.js';
-import { openFootnote } from './infoui.js';
 import { $, h } from './dom.js';
+
+const openFeet = new Set();     // the footnotes shown, by name (FOOTNOTES)
+let last = null;                // syncNotes' arguments, to lay out again when one opens
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -19,6 +23,8 @@ const svgEl = ( tag, attrs ) => {
 };
 
 export function buildNotes() {
+  const foot = new URLSearchParams( location.search ).get( 'foot' );
+  if( foot in FOOTNOTES ) openFeet.add( foot );
   // The grid item takes the gap; the box inside is positioned over it, so
   // long notes scroll rather than grow the table's rows.
   $( '#ptable' ).append(
@@ -33,6 +39,7 @@ export function buildNotes() {
  * changes size.
  */
 export function syncNotes({ atoms, collapsed, columns }) {
+  last = { atoms, collapsed, columns };
   const pt = $( '#ptable' ), wrap = $( '#pt-notes' ), box = wrap.firstChild, svg = $( '#pt-leaders' );
   const cellOf = el => pt.querySelector( `.pt-cell[data-z="${ el.z }"]` );
   const noted = atoms.map(( el, i ) => ({ el, badge: atoms.length > 1 ? 'AB'[ i ] : '', notes: atomNotes( el ), cell: cellOf( el )}))
@@ -55,7 +62,9 @@ export function syncNotes({ atoms, collapsed, columns }) {
       h( 'div', { class: 'pt-note-head' },
         badge ? h( 'span', { class: 'pt-note-badge' }, badge ) : null,
         h( 'b', {}, el.symbol ), ` ${ el.name }` ),
-      ...notes.map(({ text, foot }) => h( 'p', { class: text.length < 32 ? 'short' : null }, text, foot ? footMark( foot ) : null ))));
+      ...notes.flatMap(({ text, foot }) => [
+        h( 'p', { class: text.length < 32 ? 'short' : null }, text, foot ? footMark( foot ) : null ),
+        foot && openFeet.has( foot ) ? footnote( foot ) : null ])));
     box.replaceChildren( ...blocks );
     // Each block's visible part, should its text overflow the gap and scroll;
     // and its lines of text, which its leader line starts from.
@@ -110,9 +119,27 @@ export function syncNotes({ atoms, collapsed, columns }) {
   });
 }
 
-// A note's footnote mark (* or †, superscript) that opens ⓘ at the footnote.
-const footMark = foot => h( 'button', { class: 'pt-note-foot', onclick: () => openFootnote( foot ),
-  title: 'More in ⓘ', 'aria-label': 'Footnote in ⓘ' }, FOOTNOTES[ foot ].mark );
+// A note's footnote mark (* or †, superscript): opens or closes the
+// footnote under the note, and lays the notes out again.
+const footMark = foot => {
+  const open = openFeet.has( foot );
+  return h( 'button', {
+    class: 'pt-note-foot', 'aria-expanded': String( open ),
+    title: open ? 'Hide the footnote' : 'Show the footnote', 'aria-label': open ? 'Hide the footnote' : 'Show the footnote',
+    onclick: () => {
+      if( !openFeet.delete( foot )) openFeet.add( foot );
+      if( last ) syncNotes( last );
+    },
+  }, FOOTNOTES[ foot ].mark );
+};
+
+// A footnote: its mark and text, and its list of [ term, what ] if any.
+function footnote( name ) {
+  const { mark, text, list } = FOOTNOTES[ name ];
+  return h( 'div', { class: 'pt-foot', 'data-foot': name },
+    h( 'p', {}, h( 'sup', {}, mark ), ` ${ text }${ list ? ':' : '' }` ),
+    list ? h( 'dl', {}, ...list.flatMap(([ k, what ]) => [ h( 'dt', {}, k ), h( 'dd', {}, what )])) : null );
+}
 
 // Where a cell is from the gap: beside it on the left, below it, or beside
 // it on the right. Rects are { l, t, r, b }.
