@@ -174,7 +174,7 @@ timeout 240 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
   --enable-unsafe-swiftshader --user-data-dir="$(mktemp -d)" \
   --enable-logging=stderr --v=0 http://localhost:8000/tests/video.html 2>&1 \
   | grep -m1 -o 'TESTS.*'                          # expect: TESTS PASS n/n
-# What the app draws, against a revision (runs its own servers; ~1 min):
+# What the app draws, against a revision (its own servers, Chrome in real time; ~3 min):
 timeout 1200 python3 tests/frames.py --against main   # expect: all SAME (exit 0)
 ```
 
@@ -266,13 +266,18 @@ and `zoom=`, are listed in `js/settings.js`, the app's own at the top of
   canvas, reads the overlay once, and runs Chrome with
   `--disable-accelerated-2d-canvas`. Calling `getContext` on a canvas the
   app has not set up yet creates the context, with the wrong attributes.
-- **Headless virtual time:** a newly added iframe's
-  `requestAnimationFrame` sometimes never runs right after another was
-  removed (`frames.js` waits between cases, and keeps its own page
-  animating, without which about half the cases stayed undrawn once the
-  app started faster). Symptom: ERROR "no frame drawn (canvases 300x150)"
-  on varying cases; a probe shows the app arming its loop and `frame()`
-  never running.
+- **Headless virtual time and frames:** under `--virtual-time-budget`
+  timers run in virtual time, which skips ahead whenever the page only
+  waits, while frames come in real time (a page waiting on
+  `requestAnimationFrame` alone lost the whole 3600 s budget in under a
+  second; keeping a request in flight held virtual time, but frames then
+  came seconds apart). A wait counted in timers can end with no frame
+  drawn. Symptom: ERROR "no frame drawn (canvases 300x150)" on varying
+  cases, with the app loaded and waiting for its first frame; the harness
+  page's own callbacks had run 0 times in 40 s of polling. `frames.py`
+  therefore runs Chrome in real time (the page posts its output to
+  `/__frames`). `tests/test.html` still runs under virtual time: its two
+  tests that wait for the app to draw can fail this way.
 
 ## Charts and color
 

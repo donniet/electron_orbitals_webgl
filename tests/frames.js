@@ -12,13 +12,19 @@
 // the app's own context: it keeps its drawing buffer), and hashes it and,
 // once, the overlay (its 2-D context; see snapshot).
 //
+// It runs in real time: under --virtual-time-budget, timers run in virtual
+// time, which skips ahead whenever the page only waits, while frames come in
+// real time, so a wait for the app's first frame could end with none drawn
+// ("no frame drawn" on varying cases; AGENTS.md, Pitfalls). The output is
+// posted to the server (frames.py's: POST /__frames) when done.
+//
 // URL: ?case=name:query (repeatable; default CASES), &w=, &h= (iframe CSS
 // size, default 1200 x 900), &png=1 (also print each canvas as a data URL).
 // Output: one line per case in #out,
 //   FRAME name status glW glH glHash overlayHash
 // status OK, UNSETTLED (still changing at the end: its last hashes) or
 // ERROR (the app's error message instead of the hashes); then the title
-// becomes "frames: done n".
+// becomes "frames: done n" and #out is posted to /__frames.
 
 // Reproducible frames: seed = frame number, paused, no spin, full resolution.
 // A case's own options replace these (the app reads the first of a repeated
@@ -53,7 +59,7 @@ export const CASES = [
 
 const POLL_MS = 250;
 const SETTLE_READS = 4;       // the same hashes this many polls in a row
-const MAX_POLLS = 160;        // 40 s (virtual time under --virtual-time-budget)
+const MAX_POLLS = 160;        // 40 s
 
 const params = new URLSearchParams( location.search );
 const W = Number( params.get( 'w' )) || 1200, H = Number( params.get( 'h' )) || 900;
@@ -153,24 +159,9 @@ async function runCase( name, query ) {
   frame.contentDocument.getElementById( 'gl' )?.getContext( 'webgl2' )
     ?.getExtension( 'WEBGL_lose_context' )?.loseContext();
   frame.remove();
-  // Let the browser settle before the next iframe: under
-  // --virtual-time-budget, headless Chrome otherwise often never runs the
-  // next app's requestAnimationFrame callbacks (it stays undrawn). Virtual
-  // time, so this costs almost nothing.
-  await sleep( 2000 );
 }
-
-// Keep this page asking for frames. Under --virtual-time-budget, headless
-// Chrome sometimes never runs a new iframe's requestAnimationFrame
-// callbacks: the app arms its loop and the frame stays undrawn (canvases
-// 300x150). The pause after each case made that rare, until the app
-// started faster (lobe icons pre-traced, ~250 ms less work before its
-// first frame) and about half the cases then stayed undrawn. A same-origin
-// iframe shares this page's compositor, so a page that is always animating
-// keeps its frames coming. The hashes are canvas readbacks: unaffected.
-const keepAnimating = () => requestAnimationFrame( keepAnimating );
-keepAnimating();
 
 const list = cases.length ? cases : CASES;
 for( const [ name, query ] of list ) await runCase( name, query );
 document.title = `frames: done ${ list.length }`;
+await fetch( '/__frames', { method: 'POST', body: out.textContent }).catch(() => {});   // frames.py waits for it

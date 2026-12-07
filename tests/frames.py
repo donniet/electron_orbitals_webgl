@@ -13,6 +13,11 @@ unless the case sets them, e.g. res=half). tests/frames.html loads it in an ifra
 overlay canvases read back directly. That is deterministic, unlike
 screenshots, which can catch a frame drawn before the last resize.
 
+Chrome runs in real time, not under --virtual-time-budget: there the page's
+timers skip ahead whenever it only waits, while frames come in real time,
+so cases ended "no frame drawn" at random. The page posts its output to
+this server (POST /__frames), and Chrome is then stopped.
+
 --against REV exports REV with `git archive` (committed files only), copies
 this tree's harness (tests/frames.html, tests/frames.js) into it, so both
 sides are measured the same way, and serves each tree on its own port.
@@ -34,6 +39,7 @@ import io
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -52,15 +58,28 @@ CHROME_NAMES = ("google-chrome", "google-chrome-stable", "chromium",
                 "chromium-browser")
 
 
-class QuietHandler(NoCacheHandler):
+class HarnessHandler(NoCacheHandler):
+    """The tree's files, and POST /__frames: the harness's output."""
+
     def log_message(self, *args):
         pass
+
+    def do_POST(self):
+        if self.path != "/__frames":
+            self.send_error(404)
+            return
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self.server.output = body.decode("utf-8")
+        self.send_response(204)
+        self.end_headers()
+        self.server.posted.set()
 
 
 def serve(directory):
     """Serve `directory` on a free local port; returns the server."""
-    handler = functools.partial(QuietHandler, directory=str(directory))
+    handler = functools.partial(HarnessHandler, directory=str(directory))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server.output, server.posted = None, threading.Event()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -90,22 +109,28 @@ def run_harness(chrome, directory, query, timeout):
     url = f"http://127.0.0.1:{server.server_address[1]}/tests/frames.html?{query}"
     # Software 2-D canvases: Chrome otherwise accelerates some and not
     # others from run to run, and anti-aliased lines (the overlay's axes)
-    # rasterize differently on the two paths.
+    # rasterize differently on the two paths. Its own process group, so
+    # that stopping it stops its helper processes too.
+    chrome_proc = subprocess.Popen(
+        [chrome, "--headless=new", "--no-sandbox", "--use-angle=swiftshader",
+         "--enable-unsafe-swiftshader", "--disable-accelerated-2d-canvas",
+         f"--user-data-dir={profile}",
+         "--window-size=1600,1200", "--hide-scrollbars", url],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True)
     try:
-        dom = subprocess.run(
-            [chrome, "--headless=new", "--no-sandbox", "--use-angle=swiftshader",
-             "--enable-unsafe-swiftshader", "--disable-accelerated-2d-canvas",
-             f"--user-data-dir={profile}",
-             "--window-size=1600,1200", "--hide-scrollbars",
-             "--virtual-time-budget=3600000", "--dump-dom", url],
-            capture_output=True, text=True, timeout=timeout).stdout
+        done = server.posted.wait(timeout)
     finally:
+        try:
+            os.killpg(chrome_proc.pid, signal.SIGTERM)
+            chrome_proc.wait(10)
+        except (ProcessLookupError, subprocess.TimeoutExpired):
+            os.killpg(chrome_proc.pid, signal.SIGKILL)
         server.shutdown()
         shutil.rmtree(profile, ignore_errors=True)
-    match = re.search(r'<pre id="out">(.*?)</pre>', dom, re.S)
-    if "frames: done" not in dom or not match:
-        sys.exit(f"frames.py: the harness did not finish ({url})")
-    return match.group(1)
+    if not done:
+        sys.exit(f"frames.py: the harness did not finish in {timeout} s ({url})")
+    return server.output
 
 
 def parse(output):
