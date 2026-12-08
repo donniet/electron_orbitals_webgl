@@ -1,7 +1,8 @@
 // In-browser tests. Serve the repo root (python3 -m http.server 8000) and open
 // http://localhost:8000/tests/test.html
 // Results are written into the page; document.title becomes
-// "PASS n/n" or "FAIL k/n" so headless runs can read it.
+// "PASS n/n" or "FAIL k/n" so headless runs can read it. ?only=text runs
+// only the tests whose names contain text (case-insensitive).
 
 import { ELEMENTS, ORBITALS, aufbau, hundFill, stepElement, nobleCore } from '../js/elements.js';
 import { commonCore, configChips, chipRows, configModel, shownState } from '../js/orbitalpick.js';
@@ -26,7 +27,8 @@ import { pinchZoom, ZOOM_MIN, ZOOM_MAX, flingSpin, FLING_MIN_SPEED, SPIN_MAX_RAT
 import { navSpots } from '../js/atomnav.js';
 import { topRightPane, chartTop, scaleBarY, steppersBottom, GESTURE_LINES } from '../js/overlaylayout.js';
 import { radialMode } from '../js/radial.js';
-import { readSettings, settingsParams, DEFAULTS } from '../js/settings.js';
+import { readSettings, readSpin, settingsParams, DEFAULTS, DEFAULT_SPIN } from '../js/settings.js';
+import { decodeLink, expandLink } from '../js/link.js';
 import { COMMANDS, keycaps, gestureHints } from '../js/commands.js';
 import { encodeQr, rsRemainder, formatBits, versionBits, capacity } from '../js/qr.js';
 import { deepLink, APP_URL } from '../js/about.js';
@@ -35,7 +37,10 @@ const TABLES = await loadTables();
 const P = id => orbitalIndex( id );
 
 const results = [];
+const ONLY = ( new URLSearchParams( location.search ).get( 'only' ) || '' ).toLowerCase();
+const skipped = name => ONLY && !name.toLowerCase().includes( ONLY );
 function test( name, fn ) {
+  if( skipped( name )) return;
   try {
     fn();
     results.push({ name, ok: true });
@@ -874,32 +879,67 @@ test( 'settings: URL round trip, defaults for missing or invalid values', () => 
   assert( !/density|kmax|gamma|overlay|radial|hide/.test( plain ), `settings at their defaults are left out: ${ plain }` );
 });
 
-test( 'about: the deep link is the view, short enough for a small QR code', () => {
-  const read = q => readSettings( new URLSearchParams( q ));
-  const s = read( 'z=26&z2=79&q=0.1234567,0.2,0.3,0.9&density=0.25&overlay=details&radial=compare&hide=3,4' );
-  const still = deepLink( s, { still: true });
-  assert( still.startsWith( `${ APP_URL }?` ), still );
-  const p = new URL( still ).searchParams;
-  assert( p.get( 'z' ) === '26' && p.get( 'z2' ) === '79' && p.get( 'density' ) === '0.25' && p.get( 'hide' ) === '3,4' &&
-    p.get( 'spin' ) === '0', still );
-  assert( p.get( 'q' ).split( ',' ).every( c => /^-?\d+(\.\d{1,3})?$/.test( c )), `orientation to 3 decimals: ${ p.get( 'q' )}` );
-  assert( !p.has( 'overlay' ) && !p.has( 'radial' ), "not the viewer's own choices (the eye, the chart)" );
-  const back = readSettings( p );
-  assert( back.element === s.element && back.second === s.second && back.density === s.density &&
-    back.visible.join() === s.visible.join() && back.orientation.every(( c, i ) => Math.abs( c - s.orientation[ i ]) < 1e-3 ), 'reads back as the view' );
-  const turning = new URL( deepLink( s, { still: false })).searchParams;
-  assert( !turning.has( 'q' ) && !turning.has( 'spin' ), 'a turning view: no orientation, and it keeps turning' );
-  const white = { ...s, mode: 'white' };
-  assert( new URL( deepLink( white, { still: true })).searchParams.get( 'mode' ) === 'white' &&
-    !new URL( deepLink( white, { still: true, theme: false })).searchParams.has( 'mode' ), 'the background, unless left out' );
-  // A still pair: a 41-module code (version 6); turning, 33 (version 4).
-  const pairView = read( 'z=26&z2=79&q=0.123456,-0.234567,0.345678,0.901234' );
-  const sizes = [ true, false ].map( still => encodeQr( deepLink( pairView, { still })).version );
-  assert( sizes.join() === '6,4', `versions ${ sizes }` );
-  // Too long for version 10: the atoms only.
-  const busy = read( 'z=26&zoom=1.4142&density=0.0123&kmax=6&gamma=0.65&equalize=1&scale=fixed&cut=1&scheme=subshell&streaks=local' +
-    `&fog=0.6&hide=${ ORBITALS.map(( o, i ) => i ).join( ',' )}` );
-  assert( deepLink( busy, { still: true }) === `${ APP_URL }?z=26`, deepLink( busy, { still: true }));
+test( 'link: x= is the whole view (atoms, orbitals shown, settings, rotation), a small code, read back as itself', () => {
+  // What a page given this query starts with: its settings, spin and background.
+  const open = q => {
+    const p = expandLink( new URLSearchParams( q ));
+    return { ...readSettings( p ), spin: readSpin( p ), mode: p.get( 'mode' ) === 'white' ? 'white' : 'dark' };
+  };
+  const only3d = ORBITALS.flatMap(( o, i ) => ( o.subshell === '3d' ? [] : [ i ])).join( ',' );
+  const views = {
+    plain: open( 'z=26' ),
+    busy: open( `z=26&z2=79&q=0.123456,-0.234567,0.345678,0.901234&zoom=1.37&hide=${ only3d }&mode=white&cut=1` +
+      `&scheme=phase&fog=0.45&gamma=0.85&density=${ 2 ** ( -4 / 3 )}&res=half&radial=compare&equalize=1&scale=fixed` +
+      '&expected=1&streaks=local&color=blend&overlay=0' ),
+    flung: open( 'z=54&spin=0.6,0.8,0,90' ),
+  };
+  const fields = [ 'element', 'second', 'density', 'gamma', 'kMax', 'equalize', 'fixedScale', 'cut', 'color', 'expected',
+    'scheme', 'streaks', 'fogOn', 'fogStrength', 'resMode', 'radialMode', 'mode' ];
+  for( const [ name, v ] of Object.entries( views )) {
+    for( const still of [ true, false ]) {
+      const link = deepLink( v, { still });
+      assert( link.startsWith( `${ APP_URL }?x=` ) && !link.includes( '&' ), `${ name }: ${ link }` );
+      assert( encodeQr( link ).version <= 4, `${ name }: a code of 33 modules at most (${ link })` );
+      const back = open( new URL( link ).search );
+      assert( back.overlay && back.details, `${ name }: opens with the eye's details` );
+      assert( deepLink( back, { still }) === link, `${ name }: the page it opens has the same link (${ deepLink( back, { still })} vs ${ link })` );
+      for( const k of fields ) assert( back[ k ] === v[ k ], `${ name } ${ k }: ${ back[ k ]} vs ${ v[ k ]}` );
+      const has = ORBITALS.map(( o, i ) => v.element.occupancy[ i ] > 0 || v.second?.occupancy[ i ] > 0 );
+      assert( back.visible.every(( b, i ) => !has[ i ] || b === v.visible[ i ]), `${ name }: the orbitals shown` );
+      assert( Math.abs( back.zoom / v.zoom - 1 ) < 1e-3, `${ name }: zoom ${ back.zoom } vs ${ v.zoom }` );
+      if( still ) {
+        const dot = back.orientation.reduce(( s, c, i ) => s + c * v.orientation[ i ], 0 );
+        assert( Math.abs( dot ) > Math.cos( 0.2 * Math.PI / 180 / 2 ), `${ name }: orientation within 0.2° (${ back.orientation })` );
+        assert( back.spin === null, `${ name }: still, no spin` );
+      } else if( v.spin ) {
+        const a = back.spin.axis, b = v.spin.axis;
+        assert( a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ] > Math.cos( Math.PI / 256 ) && Math.abs( back.spin.rate / v.spin.rate - 1 ) < 0.02,
+          `${ name }: the spin (${ JSON.stringify( back.spin )})` );
+      }
+    }
+  }
+  assert( views.busy.second && !views.busy.visible[ ORBITALS.findIndex( o => o.subshell === '4s' )], 'the busy view hides 4s' );
+  assert( deepLink( views.plain, { still: false }).length < deepLink( views.flung, { still: false }).length, 'the default spin is shorter' );
+  // Off the sliders' grids: written beside x=, exactly.
+  const odd = open( 'z=26&density=0.37&gamma=0.66&kmax=6&fog=0.33' );
+  const oddLink = deepLink( odd, { still: true }), back = open( new URL( oddLink ).search );
+  assert( back.density === 0.37 && back.gamma === 0.66 && back.kMax === 6 && back.fogStrength === 0.33, oddLink );
+  // A readable parameter beside x= replaces x='s; an x= this version cannot read is ignored.
+  const x = new URL( deepLink( views.busy, { still: true })).searchParams.get( 'x' );
+  assert( open( `x=${ x }&z=8&cut=0` ).element.z === 8 && !open( `x=${ x }&cut=0` ).cut, 'readable values win' );
+  for( const bad of [ '', '!!', 'AAAA', x.slice( 0, 5 ), `A${ x.slice( 1 )}` ]) {
+    assert( decodeLink( bad ) === null, `not a link: ${ bad }` );
+  }
+  assert( open( 'x=AAAA&z=8' ).element.z === 8, 'unreadable x=: the rest as it is' );
+  // theme: false leaves the background out.
+  assert( open( new URL( deepLink( views.busy, { still: true, theme: false })).search ).mode === 'dark', 'theme left out' );
+});
+
+test( 'settings: spin=0, spin=x,y,z,deg/s, or the default', () => {
+  const spin = q => readSpin( new URLSearchParams( q ));
+  assert( spin( 'spin=0' ) === null && spin( '' ) === DEFAULT_SPIN && spin( 'spin=1,2' ) === DEFAULT_SPIN, 'none, default' );
+  const s = spin( 'spin=0,2,0,180' );
+  assert( s.axis.join() === '0,1,0' && Math.abs( s.rate - Math.PI / 1000 ) < 1e-15, JSON.stringify( s ));
 });
 
 test( 'qr: Reed-Solomon, format and version bits, capacities (published values)', () => {
@@ -1300,6 +1340,7 @@ test( 'GPU: white mode background is white', () => {
 
 // ------------------------------------------------------------ print page
 async function testAsync( name, fn ) {
+  if( skipped( name )) return;
   try {
     await fn();
     results.push({ name, ok: true });
@@ -1363,8 +1404,10 @@ await testAsync( 'print page: page 2 ends with the about card and a QR code of t
   const f = await loadFrame( '../print.html?z=26&z2=79&q=0.1,0.2,0.3,0.927&cut=1&seed=7&paper=letter&grain=4' );
   const doc = f.contentDocument;
   const url = doc.getElementById( 'about-url' ).textContent, p = new URL( url ).searchParams;
-  assert( url.startsWith( `${ APP_URL }?` ) && p.get( 'z' ) === '26' && p.get( 'z2' ) === '79' && p.get( 'cut' ) === '1' &&
-    p.get( 'q' ) === '0.1,0.2,0.3,0.927' && p.get( 'spin' ) === '0' && !p.has( 'mode' ), url );
+  const view = readSettings( expandLink( p ));
+  assert( url.startsWith( `${ APP_URL }?x=` ) && view.element.z === 26 && view.second.z === 79 && view.cut && view.details &&
+    expandLink( p ).get( 'spin' ) === '0' && !expandLink( p ).has( 'mode' ) &&
+    view.orientation.every(( c, i ) => Math.abs( c - [ 0.1, 0.2, 0.3, 0.927 ][ i ] / Math.hypot( 0.1, 0.2, 0.3, 0.927 )) < 2e-3 ), url );
   const qr = encodeQr( url ), svg = doc.getElementById( 'about-qr' );
   assert( svg.getAttribute( 'viewBox' ) === `0 0 ${ qr.size + 8 } ${ qr.size + 8 }` && svg.querySelector( 'path' ).getAttribute( 'd' ).length > 100, 'the code, with its quiet zone' );
   assert( doc.querySelector( '.page2 .about' ) && !doc.querySelector( '.page1 .about' ) && doc.getElementById( 'about-name' ).textContent === 'Heisenberg Scope', 'on page 2' );
@@ -2347,6 +2390,21 @@ await testAsync( 'app: reset restores the view, every setting and the orbitals, 
   f.contentWindow.dispatchEvent( new f.contentWindow.KeyboardEvent( 'keydown', { key: 'r' }));
   assert( !st.cut, 'r resets' );
   f.remove();
+});
+
+await testAsync( 'app: a deep link opens the view it was made from, whose link is the same', async () => {
+  const only3d = ORBITALS.flatMap(( o, i ) => ( o.subshell === '3d' ? [] : [ i ])).join( ',' );
+  const from = readSettings( new URLSearchParams( `z=26&z2=79&q=0.1,0.2,0.3,0.9&zoom=1.37&hide=${ only3d }&cut=1&scheme=phase` ));
+  for( const [ still, spin ] of [[ true, null ], [ false, { axis: [ 0.6, 0.8, 0 ], rate: 0.004 }]]) {
+    const link = deepLink({ ...from, spin, mode: 'white' }, { still });
+    const f = await loadApp( new URL( link ).search.slice( 1 ));
+    const st = f.contentWindow.orbitalsApp.state;
+    assert( st.details && st.mode === 'white' && st.cut && st.scheme === 'phase' && st.second?.z === 79, `opened: ${ link }` );
+    assert( still ? !st.spin : Math.abs( st.spin.rate / 0.004 - 1 ) < 0.02, `spin ${ JSON.stringify( st.spin )}` );
+    const again = deepLink( st, { still: !st.spin || st.paused });
+    assert( again === link, `${ again } vs ${ link }` );
+    f.remove();
+  }
 });
 
 await testAsync( 'GPU: picking 3d on the view draws the same frame as hiding everything else', async () => {

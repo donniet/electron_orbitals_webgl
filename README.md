@@ -1,7 +1,7 @@
 # Heisenberg Scope
 
 *Electron orbitals, H to Rn.* Live at
-<https://difficult-tech.com/electron_orbitals/>.
+<http://difficult-tech.com/eo/>.
 
 An animation of the electron cloud of any atom from hydrogen to radon
 (Z = 1–86). Each frame, every pixel looks along its line of sight and counts
@@ -132,9 +132,10 @@ Then open <http://localhost:8000/> in a browser that supports WebGL2 (almost all
   and, for a pair, A vs B; hover to read values), the frame rate and the
   mouse and touch gestures. Each control with a key shows it on a small
   cap (not on phones). Under the element's tile, a card says what this is
-  and has a QR code of this view: the app's address with the atoms,
-  settings and (unless the atom is turning) the orientation. The card is
-  in saved pictures and videos too. *Hidden* removes the labels and every control over the picture, for a
+  and has a QR code of this view: the atoms, the orbitals shown, the
+  settings, and the orientation (or, while the atom turns, its spin); it
+  opens with these details, the same card and code. The card is in saved
+  pictures and videos too. *Hidden* removes the labels and every control over the picture, for a
   clean view to project or capture (saved pictures and videos then leave
   the labels out too).
 

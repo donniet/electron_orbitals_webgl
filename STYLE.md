@@ -302,10 +302,12 @@ that shows its value, with its slider in a popover row above it.
   whole device pixels, 3 CSS px.
 - Where it does not fit above the axes and the bar (100 px, scaled), the
   line goes, then the modules shrink to 2 px; then the card is left out.
-- The deep link: the app's address with the view (`settingsParams` in its
-  link form: no defaults, no eye or chart mode, the orientation to 3
-  decimals) and `spin=0`; a turning view links without its orientation.
-  Too long for a version-10 code, it keeps only the atoms.
+- The deep link: the app's address (`http://difficult-tech.com/eo/`) with
+  the whole view in one parameter, `x=` (`js/link.js`): the atoms, the
+  orbitals shown, every setting on the view, the orientation of a still
+  view or the spin of a turning one, and the eye's details, so the page it
+  opens shows the same card and code. 41 to 55 bytes: a code of 29 or 33
+  modules.
 
 ### Popover row (`.vpop`, `js/popover.js`)
 - A bar button can open a row above it: the palette picker (every option)

@@ -41,7 +41,8 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `STYLE.md` | Style guide for the controls on the view and in the dock (bar, orbital chips, popovers, tools, the eye, key caps, the about card): halo legibility, both themes, toggle/slider anatomy, tap/hover behaviour, icons, tooltips. Follow it when moving a panel control onto the view. |
 | `print.html`, `js/print.js`, `css/print.css` | Print page: one frame on white at 300 px/in in a box (Letter/A4, grain 1/2/4; a pair fills the width at 4:3, a single atom gets one pane's box, centred), ruled notes above and below; page 2 has the element card, orbital table, radial density (light theme), model notes, and the about card with a QR code of the view. State comes in the URL (`js/settings.js`, as the app reads its own). |
 | `js/main.js` | App state, frame loop, resize, render scale (Auto/Full/Half/Quarter; Auto drops to half, then quarter, when frames are slow), spin, selection actions. |
-| `js/settings.js` | The view's settings in URLs: `DEFAULTS` (what Reset returns to), `readSettings` (app and print page), `settingsParams` (the Print button's query). |
+| `js/settings.js` | The view's settings in URLs: `DEFAULTS` (what Reset returns to), `readSettings` (app and print page), `settingsParams` (the Print button's query), `readSpin`; the sliders' grids. |
+| `js/link.js` | The view packed into one parameter, `x=` (bits, base64url): the deep link's query (`linkQuery`), and `expandLink`, which turns `x=` back into the readable parameters before they are read. Its field orders are append-only; a change that reads old links differently needs a new version. |
 | `js/renderer.js` | WebGL renderer: `renderViews` (one pane per atom) by one of two paths, *image* (one pass) or *streaks* (detect into an RGBA8 + RGBA32F target pair, then draw; needs `EXT_color_buffer_float`, else `canStreak` is false and the Momentum button is disabled); `splitViews`, view geometry (`viewRadius`, `baseHalf`), equalize gains, d/f peak search. |
 | `js/gl.js` | WebGL helpers; `createProgram(..., { defines })` injects `#define`s after `#version` plus `#line 2`; `createTextureTarget` (one texture per color attachment, each on its own texture unit). |
 | `js/shaders.js` | Loads `shaders/*.glsl` (top-level await), resolving `#include "path"` (relative, once per shader, each file its own `#line` source-string number so `gl.js` names the file in compile errors), and exports `SHADER_DEFINES`. |
@@ -63,7 +64,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/press.js` | Long-press (touch stand-in for shift-click) and hover preview (orbital chips, palettes). |
 | `js/atomnav.js` | Element steppers on the view: ‹ › under each pane's tile (A and B step on their own, past each other), ⇆ while comparing; `navSpots` mirrors the overlay's tile layout. |
 | `js/details.js`, `js/overlaylayout.js` | The eye's details on the view (radial chart from `radial.js`, frame rate, gestures), and the overlay's shared layout (compact panes, scale bar, details, about card, top-right and bottom-left panes) used by the canvas and the DOM over it. |
-| `js/about.js`, `js/qr.js` | The app's name and description, the deep link (the view as a URL on the app's site) and the about card the overlay draws in the eye's details (and the print page on page 2); a QR encoder (byte mode, level M, versions 1–10; no libraries). |
+| `js/about.js`, `js/qr.js` | The app's name and description, the deep link (the view as `x=` on the app's site, `http://difficult-tech.com/eo/`, opening with the eye's details) and the about card the overlay draws in the eye's details (and the print page on page 2); a QR encoder (byte mode, level M, versions 1–10; no libraries). |
 | `js/notesui.js` | The model notes for the atoms shown, in the expanded periodic table's gap with a leader line to each atom's cell (collapsed: a dot on ▾); a note's mark opens its footnote under it. |
 | `js/popover.js` | A bar button's row above it (palette picker, Exposure, Tone and Depth fog sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
 | `js/lobetrace.js` | The lobe icons' tracer (contours of the projected density, start orientation): the reference `tools/gen_icons.py` mirrors; only the tests run it. |
@@ -169,6 +170,7 @@ google-chrome --headless=new --no-sandbox --use-angle=swiftshader \
   --enable-unsafe-swiftshader --user-data-dir="$(mktemp -d)" \
   --virtual-time-budget=200000 --dump-dom http://localhost:8000/tests/test.html \
   | grep -oE '<title>[^<]*|class="fail">[^<]*'      # expect: PASS n/n
+# (test.html?only=link runs only the tests whose names contain "link")
 # Video tests play media, which needs real time: no --virtual-time-budget.
 # Chrome stays open, hence the timeout; the result is a console line.
 timeout 240 google-chrome --headless=new --no-sandbox --use-angle=swiftshader \

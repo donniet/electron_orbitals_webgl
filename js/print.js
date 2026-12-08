@@ -19,6 +19,7 @@ import { loadTables } from './tables.js';
 import { createRenderer, baseHalf, viewGeometry, splitViews } from './renderer.js';
 import { hslCss } from './math.js';
 import { readSettings, exposureText } from './settings.js';
+import { expandLink } from './link.js';
 import { drawOverlay } from './overlay.js';
 import { periodGroup, en, rmsPm, modelNotes } from './facts.js';
 import { renderTileCanvas } from './tile.js';
@@ -27,7 +28,7 @@ import { paneViews } from './selection.js';
 import { APP_NAME, APP_SUBTITLE, APP_DESCRIPTION, APP_NAMESAKE, deepLink, qrOf, qrPath } from './about.js';
 import { $, h } from './dom.js';
 
-const params = new URLSearchParams( location.search );
+const params = expandLink( new URLSearchParams( location.search ));     // a deep link's x= too
 
 // Paper sizes and margins (inches). The image is 300 pixels per inch. A
 // pair fills the content width at 4:3 (two side-by-side panes); a single

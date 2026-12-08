@@ -2,12 +2,13 @@
 //
 // URL parameters (handy for debugging / screenshots). The view's settings
 // (z, z2, q, zoom, density, kmax, gamma, equalize, scale=fixed, cut,
-// color=blend, streaks, fog, scheme, res, overlay=0|details, radial, hide)
-// are read by js/settings.js, as on the print page. Only the app has:
+// color=blend, streaks, fog, scheme, res, overlay=0|details, radial, hide,
+// spin) are read by js/settings.js, as on the print page; a deep link's x=
+// holds them packed (js/link.js). Only the app has:
 //   ?debug=1      seed = frame number (reproducible frames)
 //   ?mode=white   background mode ('dark' | 'white')
 //   ?paused=1     start paused
-//   ?spin=0       start without the slow default rotation
+//   ?spin=0       start without the slow default rotation (or spin=x,y,z,deg/s)
 //   ?record=1     open the video recording controls
 //   ?pick=3d      pick on the view at start (keys, comma-separated: the first
 //                 is tapped, the rest added); ?unfold=3d (or core:Ar) opens
@@ -21,7 +22,8 @@ import { elementByZ, ORBITALS, stepElement } from './elements.js';
 import { qAxisAngle, qMul, qNormalize } from './math.js';
 import { createRenderer, baseHalf, viewGeometry, splitViews } from './renderer.js';
 import { NEAREST_ONLY_SCHEMES } from './orbitals.js';
-import { DEFAULTS, RES_K, readSettings, settingsParams } from './settings.js';
+import { DEFAULTS, RES_K, readSettings, readSpin, settingsParams } from './settings.js';
+import { expandLink } from './link.js';
 import { createScaleAnimator, prefersReducedMotion, defaultOrientation } from './view.js';
 import { loadTables } from './tables.js';
 import { attachControls } from './controls.js';
@@ -34,15 +36,14 @@ import { placeDetails, drawDetails, detailsShown, detailsImage } from './details
 import { deepLink } from './about.js';
 import { createRecorderUI } from './recordui.js';
 
-const params = new URLSearchParams( location.search );
+const params = expandLink( new URLSearchParams( location.search ));    // a deep link's x= too
 
 
 // Default orientation: see view.js. Gentle spin at start (about view +y),
-// unless the viewer prefers reduced motion or ?spin=0. A fling replaces it;
-// grabbing the atom stops it.
+// or the URL's (settings.js readSpin; ?spin=0 none), unless the viewer
+// prefers reduced motion. A fling replaces it; grabbing the atom stops it.
 function defaultSpin() {
-  if( params.get( 'spin' ) === '0' || prefersReducedMotion()) return null;
-  return { axis: [ 0, 1, 0 ], rate: 0.0025 };            // rad/ms (~14 deg/s)
+  return prefersReducedMotion() ? null : readSpin( params );
 }
 
 // The view's settings (js/settings.js) plus what only the live app has.

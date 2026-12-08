@@ -7,17 +7,13 @@
 
 import { $, h } from './dom.js';
 import { createPopover } from './popover.js';
-import { DEFAULTS, exposureText } from './settings.js';
+import {
+  DEFAULTS, exposureText, EXPOSURE_RANGE, GAMMA_RANGE, FOG_RANGE,
+  exposureToDensity, densityToExposure, fogToStrength, strengthToFog,
+} from './settings.js';
 
-// Exposure moves in third-stops: value n -> density 2^(n/3), within the
-// model's range [0.01, 3]; 0 is the default (1).
-const EXPOSURE_MIN = 0.01, EXPOSURE_MAX = 3;
-const exposureToDensity = n => Math.min( EXPOSURE_MAX, Math.max( EXPOSURE_MIN, 2 ** ( n / 3 )));
-const densityToExposure = d => Math.round( 3 * Math.log2( d ));
-// Depth fog's slider: 0 is off, n = 1..19 is strength 0.05 (n + 1), so
-// 0.10 to 1.00 in steps of 0.05 (the shader's uFog; 0.6 by default).
-const fogToStrength = n => 0.05 * ( n + 1 );
-const strengthToFog = s => Math.min( 19, Math.max( 1, Math.round( s / 0.05 ) - 1 ));
+// The sliders' grids are in js/settings.js: Exposure in third-stops
+// (density 2^(n/3)), Tone in steps of 0.05, Depth fog off or 0.10 to 1.00.
 
 // A curve y = f(t), t in [0, 1], drawn in the icon's 18-unit box.
 function curve( f ) {
@@ -51,7 +47,7 @@ const FOG_WHAT = 'dims each detection by how far it lies behind the front of the
  */
 const SPECS = [
   {
-    id: 'exposure', open: 'exposure', name: 'Exposure', range: [ -20, 5, 1 ],
+    id: 'exposure', open: 'exposure', name: 'Exposure', range: EXPOSURE_RANGE,
     icon: `${ SVG } stroke-width="1.6"><rect x="2" y="2" width="14" height="14" rx="2.5"/><path d="M2.8 15.2 15.2 2.8"/><path d="M4.5 6.5h4M6.5 4.5v4M10 12.5h4"/></svg>`,
     input: ( app, n ) => app.setDensity( exposureToDensity( n )),
     reset: app => app.setDensity( DEFAULTS.density ),
@@ -68,7 +64,7 @@ const SPECS = [
     },
   },
   {
-    id: 'gamma', open: 'tone', name: 'Tone', range: [ 0.2, 1.5, 0.05 ],
+    id: 'gamma', open: 'tone', name: 'Tone', range: GAMMA_RANGE,
     icon: `${ SVG }>${ FRAME }<path id="v-tone-curve" stroke-width="1.7"/></svg>`,
     input: ( app, n ) => app.setGamma( n ),
     reset: app => app.setGamma( DEFAULTS.gamma ),
@@ -86,7 +82,7 @@ const SPECS = [
   // Depth fog starts at Off. It needs nearest color (a blended pixel has no
   // single depth), so under X-ray it is disabled and says why.
   {
-    id: 'fog', open: 'fog', name: 'Depth fog', range: [ 0, 19, 1 ],
+    id: 'fog', open: 'fog', name: 'Depth fog', range: FOG_RANGE,
     icon: `${ SVG }>${ FRAME }<path id="v-fog-fill" fill="currentColor" fill-opacity="0.35" stroke="none"/>` +
       '<path id="v-fog-curve" stroke-width="1.7"/></svg>',
     input( app, n ) {

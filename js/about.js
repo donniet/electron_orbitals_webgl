@@ -4,31 +4,31 @@
 // it is in the view, saved pictures and video frames alike; the print
 // page puts it on its second page.
 
-import { encodeQr, capacity, MAX_VERSION } from './qr.js';
-import { settingsParams } from './settings.js';
+import { encodeQr } from './qr.js';
+import { linkQuery } from './link.js';
 import { INKS } from './radial.js';
 
 export const APP_NAME = 'Heisenberg Scope';
 export const APP_SUBTITLE = 'electron orbitals, H to Rn';
-export const APP_URL = 'https://difficult-tech.com/electron_orbitals/';
+export const APP_URL = 'http://difficult-tech.com/eo/';
 export const APP_DESCRIPTION = 'Each dot is one simulated detection of an electron, drawn at random from |ψ|² ' +
   'of hydrogen-like orbitals; every frame is a new sample.';
 export const APP_NAMESAKE = "Named after Heisenberg's 1927 thought-experiment microscope for locating an electron.";
 
 /**
- * The view as a URL on the app's site (settingsParams' link form). still:
- * the view is not turning, so the link keeps its orientation and stops the
- * spin (a spinning view links without one: the orientation changes every
- * frame). theme: keep a white background. Too long for a QR code (a lot of
- * hidden orbitals), it keeps only the atoms.
+ * The view as a URL on the app's site, packed into x= (js/link.js): the
+ * atoms, the orbitals shown, every setting on the view, and the rotation.
+ * still: the view is not turning, so the link has its orientation and no
+ * spin; a turning view links its spin instead (the orientation changes
+ * every frame, and the code would with it). It always opens with the eye's
+ * details, so the page it opens shows this card and the same code. theme:
+ * keep a white background.
  */
 export function deepLink( state, { still, theme = true }) {
-  let q = settingsParams( state, { link: true, orientation: still });
-  if( still ) q += '&spin=0';
-  if( theme && state.mode === 'white' ) q += '&mode=white';
-  const url = `${ APP_URL }?${ q }`;
-  if( new TextEncoder().encode( url ).length <= capacity( MAX_VERSION )) return url;
-  return `${ APP_URL }?z=${ state.element.z }${ state.second ? `&z2=${ state.second.z }` : '' }`;
+  return `${ APP_URL }?${ linkQuery({
+    ...state, overlay: true, details: true, mode: theme ? state.mode : 'dark',
+    orientation: still ? state.orientation : null, spin: still ? null : state.spin,
+  })}`;
 }
 
 let cached = { text: null, qr: null };
@@ -75,7 +75,7 @@ function wrap( ctx, text, w ) {
   return lines;
 }
 
-const HOST = APP_URL.replace( /^https?:\/\//, '' );          // difficult-tech.com/electron_orbitals/
+const HOST = APP_URL.replace( /^https?:\/\//, '' );          // difficult-tech.com/eo/
 const FONT = 'system-ui, sans-serif';
 
 /**
@@ -135,12 +135,13 @@ export function drawAboutCard( ctx, { left, top, bottom, w, dpr, mode, link }) {
   ctx.font = `${ 11 * u }px ${ FONT }`;
   const [ host, path ] = [ HOST.slice( 0, HOST.indexOf( '/' ) + 1 ), HOST.slice( HOST.indexOf( '/' ) + 1 ) ];
   if( fit.beside ) {
+    // The address on one line if it fits beside the code, else host and path.
     const tx = qx + fit.qrPx + 8 * u, ty = y + 4 * fit.m;
+    const lines = ctx.measureText( HOST ).width <= x + W - pad - tx ? [ HOST ] : [ host, path ];
     ctx.fillStyle = ink.text;
-    ctx.fillText( host, tx, ty );
-    ctx.fillText( path, tx, ty + 15 * u );
+    lines.forEach(( line, i ) => ctx.fillText( line, tx, ty + i * 15 * u ));
     ctx.fillStyle = ink.muted;
-    ctx.fillText( 'Scan for this view', tx, ty + 36 * u );
+    ctx.fillText( 'Scan for this view', tx, ty + ( lines.length * 15 + 6 ) * u );
   } else {
     ctx.fillStyle = ink.text;
     ctx.fillText( host + path, qx, y + fit.qrPx + 4 * u );
