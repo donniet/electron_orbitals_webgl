@@ -20,7 +20,7 @@
 //                 screenshots)
 
 import { elementByZ, ORBITALS, stepElement } from './elements.js';
-import { qAxisAngle, qMul, qNormalize } from './math.js';
+import { qAxisAngle, qMul, qNormalize, randomSeed } from './math.js';
 import { createRenderer, baseHalf, viewGeometry, splitViews }
   from './renderer.js';
 import { NEAREST_ONLY_SCHEMES } from './orbitals.js';
@@ -41,8 +41,6 @@ import { placeDetails, drawDetails, detailsShown, detailsImage }
   from './details.js';
 import { deepLink } from './about.js';
 import { createRecorderUI } from './recordui.js';
-
-const UINT32_RANGE = 4294967296;
 
 // The URL's parameters, with a deep link's x= expanded.
 const params = expandLink( new URLSearchParams( location.search ));
@@ -569,9 +567,7 @@ function previewed( s ) {
 
 function advance() {
   state.frame++;
-  state.seed = !state.debugSeed ?
-    ( Math.random() * UINT32_RANGE ) >>> 0 :
-    state.frame;
+  state.seed = !state.debugSeed ? randomSeed() : state.frame;
 }
 
 function resize() {

@@ -443,6 +443,14 @@ export function columnDensity( tables, orbital, zeff, p, d, cut = 0 ) {
 }
 
 // ------------------------------------------------------------ random
+const UINT32_RANGE = 2 ** 32;
+
+// A fresh seed for a frame: a uniformly random uint32. Not reproducible:
+// callers that need that (?debug=1, the print page's seed=) pass their own.
+export function randomSeed() {
+  return ( Math.random() * UINT32_RANGE ) >>> 0;
+}
+
 // PCG hash (same as shader). Returns uint32.
 export function pcg( v ) {
   const state = ( Math.imul( v >>> 0, 747796405 ) + 2891336453 ) >>> 0;

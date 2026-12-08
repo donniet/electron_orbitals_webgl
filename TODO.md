@@ -4,12 +4,6 @@ Deferred work, each item its own change (branch) when it is taken up.
 
 ## Bugs
 
-### Z_eff missing when comparing
-
-The print page's orbital table (`renderLegend` in `js/print.js`) has a Z_eff
-column for one atom but drops it when two are shown (found 2026-11-20, then in
-the side panel's legend, since removed).
-
 ### Phone layout (re-check)
 
 Found 2026-11-20, before the side panel was removed; check what still applies:

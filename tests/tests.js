@@ -1466,6 +1466,14 @@ await testAsync( 'print page: boxed 300 dpi image on white, details for both ato
     doc.querySelector( '.title' ).textContent.includes( 'Oxygen' ), 'title' );
   const subs = [ ...doc.querySelectorAll( '#legend tr.sub .orb-label' )].map( td => td.firstChild.textContent );
   assert( subs.join() === '1s,2s,2p', `subshells ${ subs }` );
+  // Z_eff for each atom, as the table has for one atom.
+  const head = [ ...doc.querySelectorAll( '#legend thead th' )].map( th => th.textContent );
+  assert( head.join( '|' ) === '|Subshell|e⁻ C|e⁻ O|Zeff C|Zeff O|rrms C|rrms O', `columns ${ head }` );
+  const row2p = [ ...doc.querySelectorAll( '#legend tr.sub' )]
+    .find( tr => tr.querySelector( '.orb-label' ).firstChild.textContent === '2p' );
+  const nums = [ ...row2p.querySelectorAll( 'td.num' )].map( td => td.textContent );
+  const zeff2p = el => el.zeffBySubshell[ '2p' ].toFixed( 3 );
+  assert( nums[ 2 ] === zeff2p( ELEMENTS[ 5 ]) && nums[ 3 ] === zeff2p( ELEMENTS[ 7 ]), `2p row ${ nums }` );
   const hiddenNote = doc.getElementById( 'hidden-note' );
   assert( !hiddenNote.hidden && hiddenNote.textContent.includes( '2px' ), `hidden note: ${ hiddenNote.textContent }` );
   // The chart compares the totals (its legend, A and B, is drawn in the canvas).

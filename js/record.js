@@ -25,7 +25,7 @@
 // over), kept at 16 bits per sample if asked (quality 'max').
 
 import { createRenderer, splitViews } from './renderer.js';
-import { qAxisAngle, qMul, qNormalize } from './math.js';
+import { qAxisAngle, qMul, qNormalize, randomSeed } from './math.js';
 import { drawOverlay } from './overlay.js';
 import { APP_NAME, deepLink } from './about.js';
 import { drawOrbitalChips } from './orbitalchips.js';
@@ -361,7 +361,7 @@ function createFrameMaker( opts, average = false ) {
       for( let k = 0; k < blend; k++ ) {
         if( step ) await step( k );
         rs.orientation = sub( k );
-        rs.seed = state.debugSeed ? i * blend + k + 1 : ( Math.random() * 4294967296 ) >>> 0;
+        rs.seed = state.debugSeed ? i * blend + k + 1 : randomSeed();
         geos = renderer.renderViews( rs, grain, views.map(( v, j ) => ({ ...v, rect: rects[ j ]})));
         averager?.add();
       }
