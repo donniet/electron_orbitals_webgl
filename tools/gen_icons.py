@@ -14,7 +14,7 @@ them in the browser cost ~0.25 s at startup, so they are traced here once:
 The file is also a contact sheet: open it in a browser to see every outline,
 filled by the sign of psi. js/orbicons.js reads the paths back.
 
-This mirrors js/lobetrace.js step for step (same names, same order, same
+This mirrors js/lobetrace.js (and js/contour.js) step for step (same names, same order, same
 arithmetic, numbers formatted as JS toFixed(2)); the browser tests compare
 the two. Regenerate after changing an angular form (tools/orbitals.py and
 js/orbitals.js), the start orientation (js/view.js defaultOrientation) or the
@@ -149,7 +149,8 @@ def projected(l, A, R):
 
 
 def contour_loops(g, N, level):
-    """Marching squares: closed loops of the level set, as [x, y] lattice points."""
+    """Marching squares: closed loops of the level set, as [x, y] lattice points
+    (mirrors js/contour.js)."""
     def at(i, j):
         return g[j * (N + 1) + i]
 

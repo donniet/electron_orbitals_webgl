@@ -67,9 +67,9 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `js/about.js`, `js/qr.js` | The app's name and description, the deep link (the view as `x=` on the app's site, `http://difficult-tech.com/eo/`, opening with the eye's details) and the about card the overlay draws in the eye's details (and the print page on page 2); a QR encoder (byte mode, level M, versions 1–10; no libraries). |
 | `js/notesui.js` | The model notes for the atoms shown, in the expanded periodic table's gap with a leader line to each atom's cell (collapsed: a dot on ▾); a note's mark opens its footnote under it. |
 | `js/popover.js` | A bar button's row above it (palette picker, Exposure, Tone and Depth fog sliders): click pins, optional hover-open, one open at a time, kept on the stage. |
-| `js/lobetrace.js` | The lobe icons' tracer (contours of the projected density, start orientation): the reference `tools/gen_icons.py` mirrors; only the tests run it. |
+| `js/lobetrace.js`, `js/contour.js` | The lobe icons' tracer (contours of the projected density, start orientation): the reference `tools/gen_icons.py` mirrors; only the tests run it. `contour.js`: marching squares (closed loops of a level set on a lattice). |
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
-| `tools/gen_icons.py`, `icons/lobes.svg` | Trace the lobe outlines ahead of time (mirrors `js/lobetrace.js`) into one SVG, a cell per shape and level, which `js/orbicons.js` loads; open it to see them all. |
+| `tools/gen_icons.py`, `icons/lobes.svg` | Trace the lobe outlines ahead of time (mirrors `js/lobetrace.js` and `js/contour.js`) into one SVG, a cell per shape and level, which `js/orbicons.js` loads; open it to see them all. |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |
 | `tests/` | `test.html` + `tests.js` (browser, incl. GPU), `video.html` + `video.js` (encoders, muxers, recording, rendered images; real time), `pngread.js` (an independent PNG reader for the tests), `test_*.py` (stdlib unittest), `frames.py` + `frames.html`/`frames.js` (what the app draws for a list of URL states, hashed from its canvases; compares with a git revision), `server.py` (no-cache dev server), `bench.*` (frame-time probe). |
 
@@ -140,9 +140,9 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 - `icons/lobes.svg` is **generated** too: after changing an angular form
   (`tools/orbitals.py` and `js/orbitals.js`), the start orientation
   (`defaultOrientation`) or the icon style (`tools/gen_icons.py` and
-  `js/lobetrace.js` together), run `python3 tools/gen_icons.py`. The browser
-  tests fail while the file and the JS tracer disagree; `--check` and the
-  unit tests catch a stale file.
+  `js/lobetrace.js` / `js/contour.js` together), run
+  `python3 tools/gen_icons.py`. The browser tests fail while the file and the
+  JS tracer disagree; `--check` and the unit tests catch a stale file.
 
 ## Verifying changes
 
