@@ -27,10 +27,11 @@ function haloText( ctx, text, x, y, halo, width ) {
 // Everything drawOverlay reads, as a string: an unchanged key means an
 // unchanged drawing, so the live view can skip redrawing it. Keep it in step
 // with drawOverlay and the functions it calls.
-export function overlayKey( canvas, state, views, scale = null, { chart = false, link = null } = {}) {
+export function overlayKey( canvas, state, views, scale = null, { chart = false, link = null, frame = null } = {}) {
   const visible = state.preview ?? state.visible;
   return [
     canvas.width, canvas.height, scale ?? canvas.clientWidth, state.overlay, state.mode, !!state.details, chart, link,
+    frame ? `${ frame.x },${ frame.y },${ frame.w },${ frame.h }` : '',
     state.orientation.join(), visible ? visible.map( v => ( v ? 1 : 0 )).join( '' ) : '',
     ...views.map(({ element, geo: { rect: r, halfExtent }}) =>
       `${ element.z }:${ r.x },${ r.y },${ r.w },${ r.h }:${ halfExtent[ 1 ]}` ),
@@ -47,14 +48,20 @@ export function overlayKey( canvas, state, views, scale = null, { chart = false,
 // With the details (state.details) and a link (about.js deepLink), the
 // about card goes in the bottom-left pane under its tile (overlaylayout.js
 // cardSpot; chart: the view shows the details chart, in the top-right pane).
+// `frame` (device px, top-left origin): the rectangle the drawing is for,
+// if not the whole canvas: the Render preview (js/recordui.js) draws the
+// output frame's overlay over the view, the panes at their crop rectangles,
+// and the axes gizmo and the divider go by the frame. (Panes are placed by
+// their rects either way.)
 // Returns { card }: where the card went (about.js drawAboutCard), or null.
-export function drawOverlay( canvas, state, views, scale = null, { chart = false, link = null } = {}) {
+export function drawOverlay( canvas, state, views, scale = null, { chart = false, link = null, frame = null } = {}) {
   const ctx = canvas.getContext( '2d' );
-  const w = canvas.width, hgt = canvas.height;
-  ctx.clearRect( 0, 0, w, hgt );
+  const hgt = canvas.height;
+  ctx.clearRect( 0, 0, canvas.width, hgt );
   if( !state.overlay ) return { card: null };
-  const dpr = scale ?? ( w / canvas.clientWidth || 1 );
-  const cssWidth = w / dpr;
+  const dpr = scale ?? ( canvas.width / canvas.clientWidth || 1 );
+  const f = frame ?? { x: 0, y: 0, w: canvas.width, h: hgt };
+  const cssWidth = f.w / dpr;
   const fg = state.mode === 'white' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)';
   const halo = state.mode === 'white' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.9)';
   const hw = 4 * dpr;
@@ -95,21 +102,22 @@ export function drawOverlay( canvas, state, views, scale = null, { chart = false
     ctx.restore();
   }
 
-  // Divider between two panes.
+  // Divider between two panes: at the second pane's left edge (side by
+  // side) or top edge (one over the other).
   if( views.length > 1 ) {
     const r = views[ 1 ].geo.rect;
     ctx.strokeStyle = fg;
     ctx.lineWidth = 1 * dpr;
     ctx.beginPath();
-    if( r.x > 0 ) { ctx.moveTo( r.x + 0.5, 0 ); ctx.lineTo( r.x + 0.5, hgt ); }
-    else { const yTop = hgt - r.h; ctx.moveTo( 0, yTop + 0.5 ); ctx.lineTo( w, yTop + 0.5 ); }
+    if( r.x > views[ 0 ].geo.rect.x ) { ctx.moveTo( r.x + 0.5, f.y ); ctx.lineTo( r.x + 0.5, f.y + f.h ); }
+    else { const yTop = hgt - r.y - r.h; ctx.moveTo( f.x, yTop + 0.5 ); ctx.lineTo( f.x + f.w, yTop + 0.5 ); }
     ctx.stroke();
   }
 
   // Axes gizmo (atom frame axes projected to the screen), bottom-left.
   const k = paneK( cssWidth );
   const m = qToMat3( state.orientation );   // atom -> view
-  const gx = 50 * k * dpr, gy = hgt - 50 * k * dpr, gl = 34 * k * dpr;
+  const gx = f.x + 50 * k * dpr, gy = f.y + f.h - 50 * k * dpr, gl = 34 * k * dpr;
   ctx.font = `${ 12 * dpr }px system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';

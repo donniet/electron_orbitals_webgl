@@ -107,8 +107,12 @@ controls are in `js/orbitalui.js` (logic `js/orbitalpick.js`, icons
   popover rows open upward over the bottom of the view (the view never
   resizes); popover rows, which cover the strips' own controls, take the
   strip's background.
-- While a video renders (`#view.rendering`, `#dock.rendering`), the bar,
-  the orbital controls and the tools hide, as the record dot does.
+- While a render is set up, the overlay, the steppers, the bar and the
+  orbital controls are laid out for the output frame, in its crop (as the
+  rendered frame has them; `js/recordui.js` `placeControls`, `previewLayout`
+  in `js/record.js`); the details chart, which frames leave out, hides.
+  While it renders (`#view.rendering`, `#dock.rendering`), the bar, the
+  orbital controls and the tools hide, as the record dot does.
 - **The eye** (`state.overlay`, `state.details`, `o`) cycles three states:
   - *Shown* (default): labels and controls.
   - *Details*: also period / group, electronegativity and ionization

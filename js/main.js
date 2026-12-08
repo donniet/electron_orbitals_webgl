@@ -446,16 +446,23 @@ function frame( t ) {
     // something it shows has changed.
     // In the details, the about card: under the chart, with the view's
     // deep link (its orientation only while it is not turning).
-    const card = state.details
-      ? { chart: detailsShown( state ), link: deepLink( state, { still: !state.spin || state.paused }) } : {};
-    const drawn = `${ overlayKey( overlay, state, lastViews, null, card )}|${ JSON.stringify( recorder.crop())}`;
+    // While a render is set up, the overlay, the steppers and the view's
+    // controls are laid out as the output frame has them (in the crop; no
+    // details chart, which the frames leave out, and the frames' link).
+    const pre = recorder.layout( lastViews );
+    const shown = pre?.views ?? lastViews;
+    const card = !state.details ? { frame: pre?.frame } : pre
+      ? { link: deepLink( state, { still: !state.spin }), frame: pre.frame }
+      : { chart: detailsShown( state ), link: deepLink( state, { still: !state.spin || state.paused }) };
+    const drawn = `${ overlayKey( overlay, state, shown, null, card )}|${ JSON.stringify( recorder.crop())}`;
     if( drawn !== overlayDrawn ) {
-      app.aboutCard = drawOverlay( overlay, state, lastViews, null, card ).card;   // (for the tests)
+      app.aboutCard = drawOverlay( overlay, state, shown, null, card ).card;   // (for the tests)
       recorder.drawCrop( overlay );
       overlayDrawn = drawn;
     }
-    placeAtomNav( lastViews, overlay, state.overlay );
-    if( placeDetails( lastViews, overlay, state )) detailsKey = '';
+    placeAtomNav( shown, overlay, state.overlay );
+    recorder.placeControls( pre );
+    if( placeDetails( shown, overlay, pre ? { ...state, details: false } : state )) detailsKey = '';
     dirty = false;
     // The details chart only changes with the atoms, the *target* view
     // scale, its mode and the theme, so it redraws once per switch rather

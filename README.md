@@ -149,22 +149,32 @@ Then open <http://localhost:8000/> in a browser that supports WebGL2 (almost all
   every setting at its default and every orbital shown. The
   background and play/pause stay as they are. The `r` key does the same.
 
-- **Render a video:** click the red dot among the tools above the view. The
-  periodic table makes way for the render controls:
-  - *Resolution:* the current view, 720p to 4K, square or portrait. Parts of
-    the view outside the video's frame are dimmed (one frame per atom when
-    comparing).
-  - *Duration:* exactly one rotation (the video loops seamlessly; the atom
-    must be spinning) or a number of seconds.
-  - *FPS*, *grain* (default 2 px, which keeps each detection's color intact
-    in compressed video and makes smaller files), *quality*.
-  - *Format:* those your browser can encode. MP4 · H.264 plays almost
-    everywhere; WebM offers VP9, AV1 and VP8.
-  *Render* draws every frame offline; meanwhile the view shows each frame
+- **Render a video or an image:** click the red dot among the tools above
+  the view. The periodic table makes way for the render controls:
+  - *Format:* the video formats your browser can encode (MP4 · H.264, the
+    default, plays almost everywhere; WebM offers VP9, AV1 and VP8), or a
+    PNG image.
+  - *Resolution:* the current view, 720p to 4K, square (1080 × 1080, the
+    default, or 2160 × 2160) or portrait. Parts of the view outside the
+    frame are dimmed (one crop per atom when comparing), and the labels and
+    controls move into the frame, where the rendered frame will have them.
+  - *Duration* (video): a whole number of rotations (the video loops
+    seamlessly; the atom must be spinning) or a number of seconds. With
+    *Expected* on, only the first rotation is rendered; the others repeat it.
+  - *FPS* (video), *grain* (default 2 px, which keeps each detection's color
+    intact in compressed video and makes smaller files), *blend* (frames
+    averaged into each frame or the image, like a longer exposure: less
+    noise; in a video with spin, also motion blur).
+  - *Quality:* a video's bitrate; an image's depth, 8-bit or 16-bit (which
+    keeps the extra precision blending adds).
+  *Render* draws the frames offline; meanwhile the view shows each frame
   as it is made, scaled to fit with black bars (*Cancel* stops it). Then
   the file is offered for download. The overlay is included if
-  it is shown. Per-pixel noise is hard to compress, so files are large (High
-  at 1080p60 is about 100 Mbit/s). Needs a browser with WebCodecs.
+  it is shown. Per-pixel noise is hard to compress, so videos are large (High
+  at 1080p60 is about 100 Mbit/s); videos need a browser with WebCodecs. An
+  image carries the view's link in its text (a PNG `Comment`). Unlike
+  *Save PNG*, which saves the view as it is, *Render* makes a new frame at
+  the chosen size and exposure.
 
 - **Keys:** space pause · r reset · s save PNG · p print · c cut away · n X-ray
   · m momentum lines · e expected · f depth fog · v valence orbitals · a all
@@ -205,7 +215,7 @@ for reproducible screenshots:
 | `fog=0.6` | Depth fog on, at this strength (0.1–1). |
 | `overlay=0` | Hide the labels and controls on the view (the eye); `overlay=details` shows the details. |
 | `res=full` | Noise resolution: `auto` (default), `full` or `half`. |
-| `record=1` | Open the video render controls. |
+| `record=1` | Open the render controls (video or image). |
 | `paused=1` | Start paused. |
 | `spin=0` | Start without the slow rotation. |
 | `debug=1` | Seed = frame number, so frames are reproducible. |

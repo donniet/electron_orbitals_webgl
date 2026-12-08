@@ -9,7 +9,10 @@
 import { muxMp4 } from '../js/mux-mp4.js';
 import { muxWebm } from '../js/mux-webm.js';
 import { cropRect, paneCrops, framePlan, shutterTime, rotationPeriod, h264Codec, vp9Codec, av1Codec, evenSize, record,
-  supportedFormats, FORMATS } from '../js/record.js';
+  supportedFormats, FORMATS, PNG_FORMAT, previewLayout } from '../js/record.js';
+import { splitViews } from '../js/renderer.js';
+import { decodeLink } from '../js/link.js';
+import { readPng } from './pngread.js';
 import { loadTables } from '../js/tables.js';
 import { captureBar, drawBar } from '../js/barsnapshot.js';
 import { ELEMENTS, ORBITALS } from '../js/elements.js';
@@ -144,22 +147,29 @@ await atest( 'paneCrops: one centred crop per output pane, at the recording scal
   near( two[ 0 ].w, 1080 * s, 1e-9 ); near( two[ 0 ].h, 960 * s, 1e-9 );
 });
 
-await atest( 'framePlan: one rotation loops exactly; seconds use the spin rate', async () => {
+await atest( 'framePlan: whole rotations loop exactly; seconds use the spin rate', async () => {
   const q0 = [ 0.1, 0.2, 0.3, 0.9 ];
   const spin = { axis: [ 0, 1, 0 ], rate: 0.0025 };
   near( rotationPeriod( spin ), 2 * Math.PI / 2.5, 1e-12 );
-  const p = framePlan( q0, spin, 60, { rotation: true });
-  assert( p.n === Math.round( rotationPeriod( spin ) * 60 ), `n ${ p.n }` );
-  const a = p.orientation( 0 ), b = p.orientation( p.n );
-  const same = Math.abs( a.reduce(( s, v, i ) => s + v * b[ i ], 0 ));   // q and -q are the same rotation
-  near( same, 1, 1e-9, 'frame n == frame 0' );
+  const dot = ( a, b ) => Math.abs( a.reduce(( s, v, i ) => s + v * b[ i ], 0 ));   // q and -q are the same rotation
+  const p = framePlan( q0, spin, 60, { rotations: 1 });
+  assert( p.n === Math.round( rotationPeriod( spin ) * 60 ) && p.turn === p.n, `n ${ p.n }, turn ${ p.turn }` );
+  near( dot( p.orientation( 0 ), p.orientation( p.n )), 1, 1e-9, 'frame n == frame 0' );
+  const three = framePlan( q0, spin, 60, { rotations: 3 });
+  assert( three.turn === p.n && three.n === 3 * p.n && three.step === p.step, `n ${ three.n }, turn ${ three.turn }` );
+  for( const i of [ 0, 5, p.n - 1 ]) near( dot( three.orientation( i ), three.orientation( i + 2 * p.n )), 1, 1e-9, `frame ${ i } + 2 turns` );
+  for( const bad of [ 0, 1.5, -1 ]) {
+    let threw = false;
+    try { framePlan( q0, spin, 60, { rotations: bad }); } catch { threw = true; }
+    assert( threw, `${ bad } rotations must fail` );
+  }
   const s = framePlan( q0, spin, 30, { seconds: 2 });
   assert( s.n === 60, `n ${ s.n }` );
   near( s.step, 0.0025 * 1000 / 30, 1e-12 );
   const still = framePlan( q0, null, 30, { seconds: 1 });
-  assert( still.step === 0 && still.n === 30, 'no spin: still' );
+  assert( still.step === 0 && still.n === 30 && still.turn === null, 'no spin: still' );
   let threw = false;
-  try { framePlan( q0, null, 30, { rotation: true }); } catch { threw = true; }
+  try { framePlan( q0, null, 30, { rotations: 1 }); } catch { threw = true; }
   assert( threw, 'one rotation without spin must fail' );
 });
 
@@ -213,7 +223,7 @@ for( const formatId of [ 'mp4-h264', 'webm-vp9' ]) {
     let progress = 0, centroids = [];
     const res = await record({
       tables: TABLES, state, views: [{ element: state.element, visible: state.visible }], view: VIEW,
-      width: 320, height: 240, fps: 24, duration: { rotation: true }, grain: 2, formatId, quality: 'high',
+      width: 320, height: 240, fps: 24, duration: { rotations: 1 }, grain: 2, formatId, quality: 'high',
       onProgress: i => { progress = i; },
       onFrame: ( canvas, i ) => {
         if( i > 1 ) return;
@@ -279,6 +289,106 @@ await atest( 'record: blend averages the sub-frames exactly', async () => {
   let threw = false;
   try { await run( 0, 0.1 ); } catch { threw = true; }
   assert( threw, 'blend 0 must fail' );
+});
+
+// Expected over whole turns: the first turn is rendered and encoded, the
+// others repeat its chunks; the file plays every turn, and the same frame
+// of two turns decodes the same.
+for( const formatId of [ 'mp4-h264', 'webm-vp9' ]) {
+  await atest( `record (${ formatId }): Expected over 3 rotations renders one and repeats it`, async () => {
+    const state = recState({ expected: true, color: 'nearest', element: ELEMENTS[ 5 ]});   // carbon: 2p lobes turn (1s would not)
+    let rendered = 0, progress = 0;
+    const res = await record({
+      tables: TABLES, state, views: [{ element: state.element, visible: state.visible }], view: VIEW,
+      width: 160, height: 120, fps: 24, duration: { rotations: 3 }, grain: 1, formatId,
+      onFrame: () => { rendered++; }, onProgress: i => { progress = i; },
+    });
+    assert( res.frames === 36 && rendered === 12 && progress === 36, `frames ${ res.frames }, rendered ${ rendered }, progress ${ progress }` );
+    const url = URL.createObjectURL( res.blob );
+    const video = document.createElement( 'video' );
+    video.muted = true; video.src = url;
+    await videoEvent( video, 'loadeddata' );
+    near( video.duration, 36 / 24, 1.5 / 24, 'duration' );
+    const c = document.createElement( 'canvas' );
+    c.width = 160; c.height = 120;
+    const g = c.getContext( '2d', { willReadFrequently: true });
+    const at = async i => {
+      video.currentTime = ( i + 0.5 ) / 24;
+      await videoEvent( video, 'seeked' );
+      g.drawImage( video, 0, 0 );
+      return g.getImageData( 0, 0, 160, 120 ).data;
+    };
+    const a = await at( 5 ), b = await at( 29 ), other = await at( 8 );
+    let diff = 0, moved = 0;
+    for( let i = 0; i < a.length; i++ ) { if( a[ i ] !== b[ i ]) diff++; if( a[ i ] !== other[ i ]) moved++; }
+    assert( diff === 0, `frame 5 and frame 29 differ in ${ diff } values` );
+    assert( moved > 100, `the atom does not turn (${ moved })` );
+    URL.revokeObjectURL( url );
+  });
+}
+
+// An image: one frame at the view's orientation, its sub-frames averaged
+// (the same as a video's first frame with the same blend and seeds), the
+// view's link in its text; at 16 bits, the average's extra precision.
+await atest( 'record (png): the blended frame, 8 and 16 bits, with the view\'s link', async () => {
+  const state = recState({ spin: null });
+  const opts = { tables: TABLES, state, views: [{ element: state.element, visible: state.visible }], view: VIEW,
+    width: 160, height: 120, grain: 1, blend: 3 };
+  let video = null;
+  await record({ ...opts, fps: 30, duration: { seconds: 1 / 30 }, formatId: 'webm-vp9',
+    onFrame: canvas => { video = canvas.getContext( '2d' ).getImageData( 0, 0, 160, 120 ).data; }});
+  let progress = 0;
+  const res = await record({ ...opts, formatId: PNG_FORMAT.id, quality: 'high', onProgress: ( i, n ) => { progress = i; assert( n === 3 ); }});
+  assert( res.filename === 'orbitals-H-160x120-blend3.png' && res.blob.type === 'image/png', `${ res.filename } ${ res.blob.type }` );
+  assert( progress === 3, `progress ${ progress }` );
+  const png = await readPng( new Uint8Array( await res.blob.arrayBuffer()));
+  assert( png.width === 160 && png.height === 120 && png.depth === 8, `${ png.width }x${ png.height }/${ png.depth }` );
+  const params = decodeLink( new URL( png.text.Comment ).searchParams.get( 'x' ));
+  assert( params?.get( 'z' ) === '1' && png.text.Title.endsWith( ': H' ), JSON.stringify( png.text ));
+  let differ = 0;
+  for( let j = 0, i = 0; j < png.samples.length; j += 3, i += 4 ) for( let c = 0; c < 3; c++ ) if( png.samples[ j + c ] !== video[ i + c ]) differ++;
+  assert( differ === 0, `${ differ } samples differ from the video's first frame` );
+  const odd = await record({ ...opts, width: 161, height: 121, blend: 1, formatId: PNG_FORMAT.id });   // any size, unlike video
+  const pngOdd = await readPng( new Uint8Array( await odd.blob.arrayBuffer()));
+  assert( pngOdd.width === 161 && pngOdd.height === 121 && odd.filename === 'orbitals-H-161x121.png', `${ odd.filename }` );
+  const deep = await record({ ...opts, formatId: PNG_FORMAT.id, quality: 'max' });
+  assert( deep.filename === 'orbitals-H-160x120-blend3-16bit.png', deep.filename );
+  const png16 = await readPng( new Uint8Array( await deep.blob.arrayBuffer()));
+  assert( png16.depth === 16, `depth ${ png16.depth }` );
+  let bad = 0, finer = 0;
+  for( let j = 0, i = 0; j < png16.samples.length; j += 3, i += 4 ) for( let c = 0; c < 3; c++ ) {
+    const v = png16.samples[ j + c ];
+    if( Math.abs( v / 257 - video[ i + c ]) > 0.5 + 1e-9 ) bad++;    // the 8-bit frame is its rounding
+    if( v % 257 ) finer++;                                         // thirds: not on the 8-bit grid
+  }
+  assert( bad === 0, `${ bad } samples are not the 8-bit average's` );
+  assert( finer > 100, `no extra precision (${ finer })` );
+});
+
+// The preview while setting up: each pane at its crop with the geometry
+// the output pane has at the view's scale; the frame the output's size at
+// that scale, its bottom-left at the crops'.
+await atest( 'previewLayout: the output frame\'s panes over the view', async () => {
+  for( const [ W, H, outW, outH, n ] of [[ 1600, 900, 1080, 1080, 1 ], [ 1600, 900, 1080, 1080, 2 ], [ 900, 1600, 1920, 1080, 2 ]]) {
+    const panes = splitViews( W, H, 1, n );
+    const els = [ ELEMENTS[ 25 ], ELEMENTS[ 78 ]].slice( 0, n );
+    const bpp = 0.02;
+    const views = els.map(( element, j ) => ({ element, geo: { ...viewGeometry( element, panes[ j ].w, panes[ j ].h, 1, false, null, bpp ), rect: panes[ j ]}}));
+    const { views: pv, frame } = previewLayout( W, H, views, outW, outH, 2 );
+    const crops = paneCrops( W, H, panes, outW, outH, 2 );
+    const { scale } = cropRect( W, H, outW, outH );
+    const out = splitViews( outW, outH, 2, n );
+    pv.forEach(( v, j ) => {
+      const r = v.geo.rect, c = crops[ j ];
+      near( r.x, c.x, 1e-9 ); near( H - r.y - r.h, c.y, 1e-9 ); near( r.w, c.w, 1e-9 ); near( r.h, c.h, 1e-9 );
+      const o = viewGeometry( els[ j ], out[ j ].w, out[ j ].h, 1, false, null, bpp * scale );   // the output pane's
+      near( v.geo.halfExtent[ 0 ], o.halfExtent[ 0 ], 1e-9, 'half-extent x' );
+      near( v.geo.halfExtent[ 1 ], o.halfExtent[ 1 ], 1e-9, 'half-extent y' );
+    });
+    near( frame.w, outW * scale, 1e-9 ); near( frame.h, outH * scale, 1e-9 );
+    near( frame.x, Math.min( ...crops.map( c => c.x )), 1e-9 );
+    near( frame.y + frame.h, Math.max( ...crops.map( c => c.y + c.h )), 1e-9 );
+  }
 });
 
 await atest( 'record: overlay composited, cancel via AbortSignal', async () => {

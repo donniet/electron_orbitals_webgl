@@ -385,6 +385,11 @@ body.mode-white .v-pal .ps { stop-color: var(--cw); }
 }
 .recbar button:hover:not(:disabled), .recbar .rb-download:hover { border-color: var(--accent); }
 .recbar button:disabled { opacity: 0.4; cursor: default; }
+/* What the chosen format does not use (an image: Duration, FPS): dimmed,
+   and so is a field's name when none of its controls is enabled. */
+.recbar select:disabled, .recbar input:disabled { opacity: 0.4; }
+.recbar .rb-radios label:has(input[type=radio]:disabled) { opacity: 0.5; }
+.recbar .rb-field:not(:has(:enabled)) > span:first-child { opacity: 0.5; }
 .recbar .rb-primary { border-color: var(--accent); }
 .recbar progress { flex: 1 1 auto; min-width: 120px; height: 10px; accent-color: #e0302a; }
 

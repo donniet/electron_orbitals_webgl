@@ -1,15 +1,18 @@
 // Recording UI: the red dot in the tools dock, and the recording controls that
 // replace the periodic-table strip while they are open. The user-facing
-// text says "Render" (every frame is rendered offline); the code says record.
+// text says "Render" (a video or an image, every frame rendered offline);
+// the code says record.
 //
-// States: closed -> setup (dot blinks, outside the crop dimmed)
+// States: closed -> setup (dot blinks, outside the crop dimmed, the view's
+//            overlay and controls laid out as the output frame has them:
+//            layout(); main.js)
 //         -> rendering (dot hidden, live view paused and covered by each
 //            rendered frame, letterboxed; progress bar)
 //         -> done (download link) or error; back to setup with "Render again".
 
 import {
-  RESOLUTIONS, FPS_CHOICES, QUALITY, MAX_BLEND, evenSize, paneCrops, rotationPeriod, framePlan,
-  supportedFormats, estimateBytes, record, videoSupported,
+  RESOLUTIONS, DEFAULT_RESOLUTION, FPS_CHOICES, QUALITY, MAX_BLEND, PNG_FORMAT, evenSize, paneCrops, previewLayout,
+  rotationPeriod, framePlan, supportedFormats, estimateBytes, record,
 } from './record.js';
 import { captureBar } from './barsnapshot.js';
 import { $, h } from './dom.js';
@@ -23,6 +26,7 @@ function formatBytes( b ) {
 
 // Above this estimate, warn that the browser may run out of memory.
 const LARGE_BYTES = 1.5e9;
+const MAX_ROTATIONS = 100;
 
 /**
  * ctx: {
@@ -33,9 +37,9 @@ const LARGE_BYTES = 1.5e9;
  *   changed()                     redraw (crop preview, frozen view)
  *   tableHeight() -> px           height of the collapsed periodic-table strip
  *   fitDock()                     lay out the dock again (the bar's height changed)
- *   preview(canvas)               show a rendered video frame in the view
+ *   preview(canvas)               show a rendered frame in the view
  * }
- * Returns { phase(), crop(), drawCrop(overlayCanvas), refresh(), open() }.
+ * Returns { phase(), crop(), layout(views), placeControls(layout), drawCrop(overlayCanvas), refresh(), open() }.
  */
 export function createRecorderUI( ctx ) {
   const { app } = ctx;
@@ -43,21 +47,21 @@ export function createRecorderUI( ctx ) {
   const bar = $( '#recbar' );
   const ptable = $( '#ptable' );
 
-  const settings = { res: 'current', durMode: 'rotation', seconds: 5, fps: 60, grain: 2, blend: 1, quality: 'high', format: null };
+  const settings = { res: DEFAULT_RESOLUTION, durMode: 'rotation', rotations: 1, seconds: 5, fps: 60, grain: 2, blend: 1,
+    quality: 'high', format: null };
   let phase = 'closed';                 // closed | setup | rendering | done | error
   let formats = [];
   let abort = null, result = null, url = null, error = null, progress = [ 0, 0 ];
 
-  if( !videoSupported()) {
-    dot.disabled = true;
-    dot.title = 'Rendering videos needs WebCodecs (VideoEncoder), which this browser does not have.';
-  }
   dot.addEventListener( 'click', () => ( phase === 'closed' ? open() : phase !== 'rendering' && close()));
 
+  const isImage = () => settings.format === PNG_FORMAT.id;
+
+  // The output size; "current" is the view's (even for a video: 4:2:0).
   function outSize() {
     if( settings.res === 'current' ) {
       const v = ctx.viewInfo();
-      return evenSize( v.width, v.height );
+      return isImage() ? [ v.width, v.height ] : evenSize( v.width, v.height );
     }
     const r = RESOLUTIONS.find( x => x.id === settings.res );
     return [ r.w, r.h ];
@@ -65,7 +69,7 @@ export function createRecorderUI( ctx ) {
 
   function duration() {
     return settings.durMode === 'rotation' && rotationPeriod( app.state.spin )
-      ? { rotation: true } : { seconds: settings.seconds };
+      ? { rotations: settings.rotations } : { seconds: settings.seconds };
   }
 
   // Sub-frames per video frame: with Expected every frame is already the
@@ -73,7 +77,7 @@ export function createRecorderUI( ctx ) {
   const blendN = () => ( app.state.expected ? 1 : settings.blend );
 
   function frameCount() {
-    return framePlan( app.state.orientation, app.state.spin, settings.fps, duration()).n;
+    return isImage() ? 1 : framePlan( app.state.orientation, app.state.spin, settings.fps, duration()).n;
   }
 
   function open() { phase = 'setup'; refreshFormats(); render(); }
@@ -83,7 +87,8 @@ export function createRecorderUI( ctx ) {
   }
 
   // Probe the encoders for the current size / fps / quality; keep the chosen
-  // format if it is still available.
+  // format if it is still available (the first, the most widely playable
+  // video format, if none was chosen; PNG is last and always there).
   let probe = 0;
   async function refreshFormats() {
     const id = ++probe;
@@ -103,7 +108,7 @@ export function createRecorderUI( ctx ) {
       // The control bar as shown, before rendering hides it.
       const bar = app.state.overlay ? await captureBar( $( '#vbar' )) : null;
       phase = 'rendering';
-      progress = [ 0, frameCount()];
+      progress = [ 0, isImage() ? blendN() : frameCount()];
       render();
       result = await record({
         tables: app.tables, state: { ...app.state }, views: ctx.views(), pick: app.orbPick, bar, view: ctx.viewInfo(),
@@ -135,21 +140,36 @@ export function createRecorderUI( ctx ) {
 
   function setupControls() {
     const v = ctx.viewInfo();
-    const [ cw, ch ] = evenSize( v.width, v.height );
+    const image = isImage();
+    const [ cw, ch ] = image ? [ v.width, v.height ] : evenSize( v.width, v.height );
     const period = rotationPeriod( app.state.spin );
     const [ w, hgt ] = outSize();
     const n = frameCount();
     const bytes = estimateBytes( w, hgt, settings.fps, n, settings.quality );
     const set = ( k, parse = x => x ) => val => { settings[ k ] = parse( val ); refreshFormats(); render(); };
+    const videoOnly = image ? 'Not for an image' : null;   // the tooltip of what an image does not use
 
-    const durRotation = h( 'label', { title: period ? 'Exactly one turn: the video loops seamlessly.' : 'The atom is not spinning (flick it, or Reset).' },
-      h( 'input', { type: 'radio', name: 'rb-dur', checked: settings.durMode === 'rotation' && !!period, disabled: !period,
+    // Whole turns: the video loops seamlessly. (With Expected, only the
+    // first is rendered; the others repeat it.)
+    const turns = h( 'input', { type: 'number', min: 1, max: MAX_ROTATIONS, step: 1, value: settings.rotations, class: 'rb-num',
+      disabled: image || !period,
+      onchange: e => {
+        settings.rotations = Math.min( MAX_ROTATIONS, Math.max( 1, Math.round( +e.target.value ) || 1 ));
+        settings.durMode = 'rotation';
+        render();
+      }});
+    const durRotation = h( 'label', { title: videoOnly ?? ( period
+      ? 'Whole turns: the video loops seamlessly.' + ( app.state.expected ? ' With Expected only the first is rendered; the others repeat it.' : '' )
+      : 'The atom is not spinning (flick it, or Reset).' )},
+      h( 'input', { type: 'radio', name: 'rb-dur', checked: settings.durMode === 'rotation' && !!period, disabled: image || !period,
         onchange: () => { settings.durMode = 'rotation'; render(); }}),
-      period ? ` 1 rotation (${ period.toFixed( 1 )} s)` : ' 1 rotation' );
+      ' ', turns, settings.rotations === 1 ? ' rotation' : ' rotations',
+      period ? ` (${( period * settings.rotations ).toFixed( 1 )} s)` : '' );
     const secs = h( 'input', { type: 'number', min: 0.5, max: 600, step: 0.5, value: settings.seconds, class: 'rb-num',
+      disabled: image,
       onchange: e => { settings.seconds = Math.min( 600, Math.max( 0.5, +e.target.value || 5 )); settings.durMode = 'seconds'; render(); }});
-    const durSeconds = h( 'label', {},
-      h( 'input', { type: 'radio', name: 'rb-dur', checked: settings.durMode === 'seconds' || !period,
+    const durSeconds = h( 'label', { title: videoOnly ?? '' },
+      h( 'input', { type: 'radio', name: 'rb-dur', checked: settings.durMode === 'seconds' || !period, disabled: image,
         onchange: () => { settings.durMode = 'seconds'; render(); }}), ' ', secs, ' s' );
 
     const grain = h( 'span', { class: 'rb-radios', title: 'Output pixels per noise sample. 2 px keeps each detection\'s color exact in compressed video and makes smaller files.' },
@@ -160,28 +180,49 @@ export function createRecorderUI( ctx ) {
       disabled: !!app.state.expected,
       title: app.state.expected
         ? 'Blend: off with Expected on: every frame is already the mean, with no noise to average.'
-        : 'Rendered frames averaged into each video frame: less noise, like a longer exposure; with spin, ' +
-          'motion blur over the frame\'s interval. 1: no blending. Rendering takes this many times longer.',
+        : image
+          ? 'Rendered frames averaged into the image: less noise, like a longer exposure. 1: no blending. ' +
+            'Rendering takes this many times longer.'
+          : 'Rendered frames averaged into each video frame: less noise, like a longer exposure; with spin, ' +
+            'motion blur over the frame\'s interval. 1: no blending. Rendering takes this many times longer.',
       onchange: e => { settings.blend = Math.min( MAX_BLEND, Math.max( 1, Math.round( +e.target.value ) || 1 )); render(); }});
 
     const formatSel = formats.length
       ? select( formats.map( f => [ f.id, f.label ]), settings.format, val => { settings.format = val; render(); })
       : h( 'span', { class: 'rb-muted' }, 'none available at this size' );
 
+    const fpsSel = select( FPS_CHOICES.map( f => [ f, String( f )]), settings.fps, set( 'fps', Number ));
+    fpsSel.disabled = image;
+    if( videoOnly ) fpsSel.title = videoOnly;
+
+    // A video's bitrate, or an image's bit depth (16 bits keep the precision
+    // that blending adds).
+    const quality = image
+      ? select( Object.entries( QUALITY ).filter(([ , q ]) => q.image ).map(([ k, q ]) => [ k, q.image ]),
+        settings.quality === 'max' ? 'max' : 'high', set( 'quality' ))
+      : select( Object.entries( QUALITY ).map(([ k, q ]) => [ k, q.label ]), settings.quality, set( 'quality' ));
+    if( image ) quality.title = 'Bits per color sample. 16-bit keeps the precision blending adds (a smoother falloff into the background).';
+
+    const rendered = blendN() > 1 ? ` (${ n * blendN() } rendered)` : '';
+    const summary = image
+      ? h( 'span', { class: 'rb-muted' }, `1 image${ rendered }` )
+      : h( 'span', { class: 'rb-muted' + ( bytes > LARGE_BYTES ? ' rb-warn' : '' )},
+        `${ n } frames${ rendered } · ≈ ${ formatBytes( bytes )}` + ( bytes > LARGE_BYTES ? ' (may not fit in memory)' : '' ));
+
     return [
-      h( 'span', { class: 'rb-title' }, 'Render video' ),
+      h( 'span', { class: 'rb-title' }, 'Render' ),
+      field( 'Format', formatSel ),
       field( 'Resolution', select([[ 'current', `Current view (${ cw } × ${ ch })` ], ...RESOLUTIONS.map( r => [ r.id, r.label ])],
         settings.res, set( 'res' ))),
       field( 'Duration', h( 'span', { class: 'rb-radios' }, durRotation, durSeconds )),
-      field( 'FPS', select( FPS_CHOICES.map( f => [ f, String( f )]), settings.fps, set( 'fps', Number ))),
+      field( 'FPS', fpsSel ),
       field( 'Grain', grain ),
       field( 'Blend', blend ),
-      field( 'Quality', select( Object.entries( QUALITY ).map(([ k, q ]) => [ k, q.label ]), settings.quality, set( 'quality' ))),
-      field( 'Format', formatSel ),
-      h( 'span', { class: 'rb-muted' + ( bytes > LARGE_BYTES ? ' rb-warn' : '' )},
-        `${ n } frames` + ( blendN() > 1 ? ` (${ n * blendN() } rendered)` : '' ) + ` · ≈ ${ formatBytes( bytes )}` + ( bytes > LARGE_BYTES ? ' (may not fit in memory)' : '' )),
+      field( 'Quality', quality ),
+      summary,
       h( 'span', { class: 'rb-actions' },
-        h( 'button', { class: 'rb-primary', disabled: !settings.format, onclick: start, title: 'Render every frame and encode the video' }, '▶ Render' ),
+        h( 'button', { class: 'rb-primary', disabled: !settings.format, onclick: start,
+          title: image ? 'Render the image' : 'Render every frame and encode the video' }, '▶ Render' ),
         h( 'button', { onclick: close, title: 'Close the render controls' }, '✕' )),
     ];
   }
@@ -189,7 +230,9 @@ export function createRecorderUI( ctx ) {
   function updateProgress() {
     const p = bar.querySelector( 'progress' ), t = bar.querySelector( '.rb-progress-text' );
     if( p ) { p.max = progress[ 1 ]; p.value = progress[ 0 ]; }
-    if( t ) t.textContent = `Rendering frame ${ progress[ 0 ]} / ${ progress[ 1 ]}`;
+    if( t ) t.textContent = isImage()
+      ? `Rendering sub-frame ${ progress[ 0 ]} / ${ progress[ 1 ]}`
+      : `Rendering frame ${ progress[ 0 ]} / ${ progress[ 1 ]}`;
   }
 
   function render() {
@@ -197,7 +240,7 @@ export function createRecorderUI( ctx ) {
     $( '#view' ).classList.toggle( 'rendering', phase === 'rendering' );   // hides the view controls too
     dot.classList.toggle( 'blink', phase === 'setup' || phase === 'done' || phase === 'error' );
     dot.setAttribute( 'aria-pressed', String( phase !== 'closed' ));
-    if( videoSupported()) dot.title = phase === 'closed' ? 'Render a video' : 'Close the render controls';
+    dot.title = phase === 'closed' ? 'Render a video or an image' : 'Close the render controls';
     ptable.hidden = phase !== 'closed';
     $( '#ptable-toggle' ).hidden = phase !== 'closed';                 // the table's own toggle
     $( '#dock' ).classList.toggle( 'rendering', phase === 'rendering' ); // only the dot's place stays
@@ -211,7 +254,7 @@ export function createRecorderUI( ctx ) {
         h( 'span', { class: 'rb-actions' }, h( 'button', { onclick: () => abort?.abort()}, 'Cancel' )));
       updateProgress();
     } else if( phase === 'done' ) {
-      bar.append( h( 'span', { class: 'rb-title' }, 'Video ready' ),
+      bar.append( h( 'span', { class: 'rb-title' }, result.blob.type.startsWith( 'image/' ) ? 'Image ready' : 'Video ready' ),
         h( 'a', { class: 'rb-primary rb-download', href: url, download: result.filename },
           `⬇ Download ${ result.filename } (${ formatBytes( result.bytes )})` ),
         h( 'span', { class: 'rb-actions' },
@@ -246,6 +289,40 @@ export function createRecorderUI( ctx ) {
     return paneCrops( v.width, v.height, v.panes, w, hgt, settings.grain );
   }
 
+  // The view's panes as the output frame lays them out, over the view
+  // (record.js previewLayout) while setting up, else null. views: the
+  // on-screen panes [{ element, geo }] as drawn.
+  function layout( views ) {
+    if( phase !== 'setup' || !views?.length ) return null;
+    const v = ctx.viewInfo();
+    const [ w, hgt ] = outSize();
+    return previewLayout( v.width, v.height, views, w, hgt, settings.grain );
+  }
+
+  // The view's controls (the bar, the orbital controls) where the output
+  // frame has them: laid out by css/style.css's rules for .vbar and .vorbs
+  // (which drawBar and drawOrbitalChips mirror) for the frame's width, not
+  // the view's: the orbital controls in the crops' bottom-right corner, the
+  // bar from their bottom-left (with a gap between two panes' crops, the
+  // bar's width is still the frame's). layout: from layout(), or null to
+  // put them back. Not on narrow stages, where they are strips below the view.
+  let placedAt = '';
+  function placeControls( pre ) {
+    const vbar = $( '#vbar' ), vorbs = $( '#vorbs' ), view = $( '#view' ), port = view.parentElement;
+    const narrow = pre && getComputedStyle( vbar ).position === 'static';
+    const key = pre && !narrow ? JSON.stringify([ pre.frame, pre.box ]) + `|${ port.clientWidth }|${ port.clientHeight }` : '';
+    if( key === placedAt ) return;
+    placedAt = key;
+    const props = [ 'left', 'right', 'bottom', 'maxWidth' ];
+    if( !key ) { for( const el of [ vbar, vorbs ]) for( const p of props ) el.style[ p ] = ''; return; }
+    const dpr = ctx.viewInfo().dpr, W = port.clientWidth;
+    const left = pre.box.x / dpr, right = W - ( pre.box.x + pre.box.w ) / dpr;
+    const bottom = port.clientHeight - (( pre.box.y + pre.box.h ) / dpr + view.offsetTop );
+    const w = pre.frame.w / dpr;
+    Object.assign( vorbs.style, { right: `${ right + 12 }px`, bottom: `${ bottom + 12 }px`, maxWidth: `${ 0.32 * w - 20 }px` });
+    Object.assign( vbar.style, { left: `${ left + 100 }px`, right: `${ W - ( left + w - 0.32 * w - 8 )}px`, bottom: `${ bottom + 12 }px` });
+  }
+
   // Dim everything outside the crop rectangles (live overlay only; never
   // part of the video). No outline: the blinking dot marks recording mode,
   // and with "Current view" nothing is dimmed at all.
@@ -268,5 +345,5 @@ export function createRecorderUI( ctx ) {
     if( phase === 'setup' ) { refreshFormats(); render(); } else fit();
   }
 
-  return { phase: () => phase, crop, drawCrop, refresh, open: () => { if( phase === 'closed' && videoSupported()) open(); }};
+  return { phase: () => phase, crop, layout, placeControls, drawCrop, refresh, open: () => { if( phase === 'closed' ) open(); }};
 }

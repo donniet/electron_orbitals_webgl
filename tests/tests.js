@@ -32,6 +32,8 @@ import { decodeLink, expandLink } from '../js/link.js';
 import { COMMANDS, keycaps, gestureHints } from '../js/commands.js';
 import { encodeQr, rsRemainder, formatBits, versionBits, capacity } from '../js/qr.js';
 import { deepLink, APP_URL } from '../js/about.js';
+import { encodePng, crc32 } from '../js/png.js';
+import { readPng } from './pngread.js';
 
 const TABLES = await loadTables();
 const P = id => orbitalIndex( id );
@@ -1348,6 +1350,78 @@ async function testAsync( name, fn ) {
     results.push({ name, ok: false, msg: e.message });
   }
 }
+
+// ------------------------------------------------------------ PNG
+// A test image: smooth ramps (the filters' cases) with speckle (what the
+// app draws), RGBA, rows top-down.
+function pngTestImage( w, h, deep ) {
+  const px = deep ? new Uint16Array( w * h * 4 ) : new Uint8ClampedArray( w * h * 4 );
+  const max = deep ? 65535 : 255;
+  let seed = 7;
+  const rand = () => ( seed = ( seed * 1103515245 + 12345 ) >>> 0 ) / 4294967296;
+  for( let y = 0; y < h; y++ ) for( let x = 0; x < w; x++ ) {
+    const i = 4 * ( y * w + x ), dot = rand() < 0.1;
+    px[ i ] = dot ? Math.floor( rand() * max ) : Math.round(( x / ( w - 1 )) * max );
+    px[ i + 1 ] = Math.round(( y / ( h - 1 )) * max );
+    px[ i + 2 ] = dot ? max : ( x * 7 + y * 13 ) % ( max + 1 );
+    px[ i + 3 ] = max;
+  }
+  return px;
+}
+
+test( 'png: CRC-32 of "123456789" is CBF43926', () => {
+  const got = crc32( new TextEncoder().encode( '123456789' ));
+  assert( got === 0xcbf43926, got.toString( 16 ));
+});
+
+await testAsync( 'png: 8-bit RGB round trip (our reader and the browser\'s), text, sRGB', async () => {
+  const w = 67, h = 41, px = pngTestImage( w, h, false );
+  const bytes = await encodePng({ width: w, height: h, pixels: px, text: { Title: 'Fe', Comment: 'http://x/?x=AB' }});
+  const png = await readPng( bytes );
+  assert( png.width === w && png.height === h && png.depth === 8, `${ png.width }x${ png.height }/${ png.depth }` );
+  assert( png.chunks.join() === 'IHDR,sRGB,tEXt,tEXt,IDAT,IEND', png.chunks.join());
+  assert( png.text.Title === 'Fe' && png.text.Comment === 'http://x/?x=AB', JSON.stringify( png.text ));
+  let bad = 0;
+  for( let i = 0, j = 0; i < px.length; i += 4, j += 3 ) for( let c = 0; c < 3; c++ ) if( png.samples[ j + c ] !== px[ i + c ]) bad++;
+  assert( bad === 0, `${ bad } samples differ (our reader)` );
+  const bmp = await createImageBitmap( new Blob([ bytes ], { type: 'image/png' }), { colorSpaceConversion: 'none' });
+  const c = document.createElement( 'canvas' );
+  c.width = w; c.height = h;
+  const g = c.getContext( '2d', { willReadFrequently: true });
+  g.drawImage( bmp, 0, 0 );
+  const back = g.getImageData( 0, 0, w, h ).data;
+  for( let i = 0; i < px.length; i++ ) if( back[ i ] !== px[ i ]) bad++;
+  assert( bad === 0, `${ bad } values differ (browser)` );
+});
+
+await testAsync( 'png: 16-bit samples exact; the browser reads them as 8-bit', async () => {
+  const w = 33, h = 20, px = pngTestImage( w, h, true );
+  const bytes = await encodePng({ width: w, height: h, pixels: px, depth: 16 });
+  const png = await readPng( bytes );
+  assert( png.depth === 16 && png.samples instanceof Uint16Array, `depth ${ png.depth }` );
+  let bad = 0;
+  for( let i = 0, j = 0; i < px.length; i += 4, j += 3 ) for( let c = 0; c < 3; c++ ) if( png.samples[ j + c ] !== px[ i + c ]) bad++;
+  assert( bad === 0, `${ bad } samples differ` );
+  const bmp = await createImageBitmap( new Blob([ bytes ], { type: 'image/png' }), { colorSpaceConversion: 'none' });
+  const c = document.createElement( 'canvas' );
+  c.width = w; c.height = h;
+  const g = c.getContext( '2d', { willReadFrequently: true });
+  g.drawImage( bmp, 0, 0 );
+  const back = g.getImageData( 0, 0, w, h ).data;
+  let worst = 0;
+  for( let i = 0; i < px.length; i += 4 ) for( let ch = 0; ch < 3; ch++ ) worst = Math.max( worst, Math.abs( back[ i + ch ] - px[ i + ch ] / 257 ));
+  assert( worst <= 1, `browser's 8-bit reading off by ${ worst }` );
+});
+
+await testAsync( 'png: refuses text that is not Latin-1, and pixels of the wrong size', async () => {
+  const fails = async opts => { try { await encodePng( opts ); return false; } catch { return true; } };
+  const one = new Uint8Array( 4 );
+  assert( await fails({ width: 1, height: 1, pixels: one, text: { Title: 'Ψ' }}), 'non-Latin-1 text accepted' );
+  assert( await fails({ width: 1, height: 1, pixels: one, text: { '': 'x' }}), 'empty keyword accepted' );
+  assert( await fails({ width: 2, height: 1, pixels: one }), 'short pixels accepted' );
+  assert( await fails({ width: 1, height: 1, pixels: one, depth: 4 }), 'depth 4 accepted' );
+  assert( !await fails({ width: 1, height: 1, pixels: one, text: { Title: 'Fe é' }}), 'Latin-1 refused' );
+});
 
 // Load a page in a hidden iframe (letter-sized so its layout is the real
 // one) and wait until it says it is ready.

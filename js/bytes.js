@@ -1,4 +1,4 @@
-// Byte helpers shared by the MP4 and WebM muxers.
+// Byte helpers shared by the MP4 and WebM muxers and the PNG encoder.
 
 /** Concatenate byte arrays into one Uint8Array. */
 export function concat( parts ) {
