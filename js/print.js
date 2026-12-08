@@ -320,6 +320,7 @@ function renderLegend() {
     SUBSHELLS.filter( sh => atoms.some( el => el.subshells[ sh.id ]));
   const ns = [ ...new Set( occupied.map( sh => sh.n ))]
     .sort(( a, b ) => a - b );
+
   for( const n of ns ) {
     const shells = occupied.filter( sh => sh.n === n );
     const idxAll = shells.flatMap( sh => orbitalsOf( sh.id ));
@@ -354,6 +355,7 @@ function renderLegend() {
       // an occupied subshell's Z_eff, else blank
       const zeff = ( el, c ) =>
         ( c ? el.zeffBySubshell[ sh.id ].toFixed( 3 ) : '' );
+
       let numbers;
       if( cmp ) {
         numbers = [
@@ -373,6 +375,7 @@ function renderLegend() {
         const color = orbitalCss( ORBITALS[ i ], owner( i ), state.scheme );
         return h( 'span', { class: 'swatch', style: `background:${ color }` });
       });
+
       rows.push( h( 'tr', { class: 'sub' + ( allHidden ? ' hidden' : '' )},
         h( 'td', { class: 'swatches' }, ...swatches ),
         label,
@@ -501,6 +504,7 @@ renderAbout();
 renderCard();
 renderLegend();
 renderRadial();
+
 try {
   renderer = createRenderer( glCanvas, await loadTables());
   // momentum lines need float render targets
