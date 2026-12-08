@@ -289,6 +289,49 @@ CVD separation, contrast against the dark surface `#151922`, the dock and the de
 uses color = shell n and dash = l (s solid, p dashed, d dotted, f dash-dot);
 A vs B uses solid/dashed with a validated pair. Re-validate when adding series.
 
+## Code style
+
+For JS and GLSL. CSS and HTML keep their own plain style (no bracket
+padding); Python keeps 4-space indents. Apply the style to new
+and edited code; existing files are brought over as they are reviewed.
+
+- **Indents** are 2 spaces. No trailing whitespace (`git diff --check`).
+- **Brackets are padded:** a space inside `()`, `[]`, `{}` and template
+  `${ }`: `f( a, b )`, `[ 1, 2 ]`, `{ x: 1 }`, `` `${ n }` ``. An empty pair
+  stays empty, `f()`, and adjacent brackets take no space between them:
+  `f({ x: 1 })`, `g( h( x ))`, `[[ 1 ], [ 2 ]]`.
+- **Control keywords** take their parenthesis directly: `if( x )`,
+  `for( … )`, `while( … )`, `switch( … )`, `catch( e )`.
+- **Braces always** around the body of `if`, `else` and loops, even a single
+  statement, with `} else {` on one line. The exception: a body that is only
+  `return …;`, `break;` or `continue;` may stay unbraced, on the next line:
+
+  ```js
+  if( !el || !el.supported )
+    return;
+  if( which ) {
+    state.second = elementByZ( z );
+  } else {
+    state.element = elementByZ( z );
+  }
+  ```
+
+- **One statement per line**; no `{ a; b; }` one-liners.
+- **Lines** wrap at about 80 columns. A long import breaks before `from`.
+- **Comments** are `//` (not `/** */`). A comment about a statement goes on
+  its own line above it; a short note on a declaration or object field may
+  sit at the end of its line.
+- **Ternaries** only for a simple two-way choice; put the usual
+  (happy-path) case first. More cases, or nesting, become `if` / `else`.
+- **Magic numbers** get a name that says what they mean (`UINT32_RANGE`,
+  `QUIET`), with their units in the comment.
+- **`??` vs `||`:** `??` when the fallback is for a missing value (null or
+  undefined); `||` when falsy values such as `0` or `NaN` are invalid too
+  (`window.devicePixelRatio || 1`).
+
+The repo's [`.vimrc`](.vimrc) types the bracket and indent rules in Vim (its
+header says how to load it).
+
 ## Working agreements
 
 - **Branch per change**, off the current `main` tip. Commit there; the owner

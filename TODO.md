@@ -22,6 +22,31 @@ Found 2026-11-20, before the side panel was removed; check what still applies:
   the headless screenshot race (AGENTS.md, Pitfalls); check `?res=half` on a
   real phone.
 
+## Code
+
+### GLSL includes: a search path, like the compiler's `-I`
+
+`#include "path"` is resolved only relative to the including file
+(`expandIncludes` in `js/shaders.js`), so shaders outside `shaders/lib/`
+reach the library with relative paths: `streaks/detect.glsl` has
+`#include "../lib/shade.glsl"`, `vertex.glsl` has `#include "lib/triangle.glsl"`.
+Moving a shader means rewriting its includes.
+
+Give `expandIncludes` / `loadShader` a list of include directories (e.g.
+`[ 'lib/' ]` under `shaders/`), searched in order, so any shader can write
+`#include "shade.glsl"`. Following C: `"path"` tries the including file's
+directory first, then the search path; `<path>` searches only the path.
+Points to settle:
+
+- Ambiguity: a name found both next to the file and on the path (C takes the
+  first; an error may be clearer).
+- "Included once" must compare resolved URLs, not the names as written.
+- Compile errors keep naming files relative to `shaders/`.
+- Tests: the existing `expandIncludes` tests (it takes `readText`, so they
+  can use an in-memory file set) plus search order, `<>` vs `""`, not found.
+- After it lands, rewrite the `../lib/` and `lib/` includes; `frames.py`
+  should be all SAME.
+
 ## Model
 
 ### Hartree–Fock orbitals instead of hydrogen-like ones
