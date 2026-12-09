@@ -220,16 +220,34 @@ function depthChroma( orbital, element ) {
 //  subshell  hue = l (s, p, d, f), chroma by depth (s included)
 //  shell     hue = n, the radial chart's shell colors, full chroma
 //  valence   core (paler blue) vs valence (amber), see isValence
-// Per detection, nearest color only (the renderer colors the nearest
-// detection itself; per orbital these have no color):
-//  phase     sign of psi at the detection: + red, - blue
-//  momentum  local RMS momentum at the detection: slow blue -> fast amber
+// Per point (the renderer colors points, not orbitals; per orbital these
+// have no color; see schemeBlockers for where they can be drawn):
+//  phase     sign of psi at the nearest detection: + red, - blue
+//  momentum  local RMS momentum at the nearest detection (with Expected,
+//            the expected color of it); with X-ray and Expected, the RMS
+//            momentum of the electrons along the line of sight: slow blue
+//            -> fast amber
 export const COLOR_SCHEMES = [ 'shape', 'gray', 'subshell', 'shell', 'valence', 'phase', 'momentum' ];
 export const SCHEME_LABELS = {
   shape: 'Shape', gray: 'Gray', subshell: 'Subshell (s p d f)', shell: 'Shell (n)',
   valence: 'Core / valence', phase: 'Phase (sign of ψ)', momentum: 'Momentum (local)',
 };
-export const NEAREST_ONLY_SCHEMES = new Set([ 'phase', 'momentum' ]);
+export const POINT_SCHEMES = new Set([ 'phase', 'momentum' ]);
+
+// The modes that stop `scheme` from being drawn in `state` ({ color,
+// expected }): [] if it can be, else 'X-ray' and / or 'Expected' (the
+// renderer draws Shape instead). Phase needs the nearest detection itself:
+// nearest color, Expected off. Momentum needs a point or a line of sight:
+// anything but X-ray without Expected (a blended frame counts its
+// detections but does not place them).
+export function schemeBlockers( scheme, { color, expected }) {
+  const xray = color !== 'nearest';
+  if( scheme === 'phase' )
+    return [ xray && 'X-ray', expected && 'Expected' ].filter( Boolean );
+  if( scheme === 'momentum' && xray && !expected )
+    return [ 'X-ray' ];
+  return [];
+}
 
 // Two-color palettes [hue (degrees), chroma]. As drawn by the renderer (full
 // value; white theme the dual) each pair passes the dataviz palette

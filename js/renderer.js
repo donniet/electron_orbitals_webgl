@@ -3,8 +3,8 @@
 import { createContext, createProgram, createTableTexture, createEmptyVAO, createTextureTarget,
   resizeTextureTarget } from './gl.js';
 import { VERT, FULLSCREEN, IMAGE, STREAK_DETECT, STREAK_DRAW, SHADER_DEFINES, STREAK_R } from './shaders.js';
-import { ORBITALS, NUM_ORBITALS, angularCoefs, orbitalColor, radialPolyRef, NEAREST_ONLY_SCHEMES,
-  PALETTE_COLORS } from './orbitals.js';
+import { ORBITALS, NUM_ORBITALS, angularCoefs, orbitalColor, radialPolyRef, POINT_SCHEMES,
+  schemeBlockers, PALETTE_COLORS } from './orbitals.js';
 import { ELEMENTS } from './elements.js';
 import { viewToAtom, mat3ToGL, momentLookup, columnRef, angularMax2, BOHR_PM } from './math.js';
 
@@ -22,7 +22,7 @@ export function streakParam( v ) {
   return v === 'local' ? v : false;
 }
 
-// Per-detection palettes (nearest color only) -> uPalette.
+// Palettes that color points (POINT_SCHEMES) -> uPalette.
 const PALETTES = { phase: 1, momentum: 2 };
 
 // Momentum palette range, shared by every pane: ln p (atomic units) at the
@@ -214,7 +214,7 @@ export function createRenderer( canvas, tables ) {
   tables.rows.forEach(( r, i ) => polys.set( radialPolyRef( r.n, r.l ).poly, 8 * i ));
 
   // The physics programs (image, and the streak path's detect pass),
-  // compiled on first use per feature set: PALETTES adds the per-detection
+  // compiled on first use per feature set: PALETTES adds the point
   // palettes (phase, momentum), kept out of the default programs, which are
   // measurably faster without them.
   const physics = new Map();
@@ -401,10 +401,11 @@ export function createRenderer( canvas, tables ) {
     return range;
   }
 
-  // Phase and momentum palettes color each detection, so need nearest
-  // color (and the PALETTES programs) and detections (not Expected); else
-  // they fall back to the orbitals' shape colors.
-  const palettesOn = state => state.color === 'nearest' && !state.expected && NEAREST_ONLY_SCHEMES.has( state.scheme );
+  // Phase and momentum palettes color points (the nearest detection, or a
+  // line of sight), so need the PALETTES programs and a state they can be
+  // drawn in (schemeBlockers); else they fall back to the orbitals' shape
+  // colors.
+  const palettesOn = state => POINT_SCHEMES.has( state.scheme ) && !schemeBlockers( state.scheme, state ).length;
 
   // Run a physics program (image or streak detect) over every pane into
   // the bound framebuffer: the uniforms shared by all panes, then each
@@ -413,8 +414,8 @@ export function createRenderer( canvas, tables ) {
   // have has a null location, and WebGL ignores values set through it.
   function drawPhysics({ prog, uniforms: u }, state, k, views ) {
     const nearest = state.color === 'nearest';
-    const perDetection = palettesOn( state );
-    const scheme = !perDetection && NEAREST_ONLY_SCHEMES.has( state.scheme ) ? 'shape' : state.scheme;
+    const pointPalette = palettesOn( state );
+    const scheme = !pointPalette && POINT_SCHEMES.has( state.scheme ) ? 'shape' : state.scheme;
     gl.useProgram( prog );
     gl.uniformMatrix3fv( u.uRot, false, rotation( state.orientation ));
     gl.uniform1ui( u.uSeed, state.seed >>> 0 );
@@ -426,7 +427,7 @@ export function createRenderer( canvas, tables ) {
     gl.uniform1i( u.uExpected, state.expected ? 1 : 0 );     // image only
     gl.uniform1f( u.uFog, state.fog ?? 0 );
     gl.uniform1i( u.uStreakMode, STREAK_MODES[ state.streaks === true ? 'global' : state.streaks ] ?? 0 );
-    if( perDetection ) {
+    if( pointPalette ) {
       gl.uniform1i( u.uPalette, PALETTES[ state.scheme ]);
       const [ a, b ] = Object.values( PALETTE_COLORS[ state.scheme ]);
       gl.uniform2f( u.uPaletteHues, a[ 0 ] / 360, b[ 0 ] / 360 );

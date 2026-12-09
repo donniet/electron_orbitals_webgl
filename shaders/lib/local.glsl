@@ -40,32 +40,28 @@ float psiSign( Orbital o, vec3 X ) {
 // of kappa (as q): T = -Hess_X ln|psi_ref(X)| / 2. It can be indefinite (the
 // Wigner function is not a probability); negative eigenvalues are dropped.
 //
-// Hessian of ln|psi_ref| at scaled point X: psi_ref ~ exp(-u) P(u) A(X), so
-// ln|psi| = -u + ln|P(u)| + ln|A(X)|, A homogeneous of degree l.
-mat3 hessLogPsi( Orbital o, vec3 X ) {
-  int l = int( o.kind.x + 0.5 );
-  int row = int( o.kind.y + 0.5 );
-  float u = max( length( X ), 1e-4 );
-  vec3 r = X / u;
-  // P, P', P'' by Horner (unrolled: constant indices only)
+// Radial polynomial P of `row` and its first two derivatives at u:
+// (P, P', P''), by Horner (unrolled: constant indices only).
+vec3 radialPolyDerivs( int row, float u ) {
   vec4 c0 = uRadialPoly[ 2 * row ], c1 = uRadialPoly[ 2 * row + 1 ];
   float p0 = 0.0, p1 = 0.0, p2 = 0.0;
 #define HORNER( c ) p2 = p2 * u + 2.0 * p1; p1 = p1 * u + p0; p0 = p0 * u + ( c );
   HORNER( c1.w ) HORNER( c1.z ) HORNER( c1.y ) HORNER( c1.x )
   HORNER( c0.w ) HORNER( c0.z ) HORNER( c0.y ) HORNER( c0.x )
 #undef HORNER
-  p0 = p0 < 0.0 ? min( p0, -1e-6 ) : max( p0, 1e-6 );       // away from radial nodes
-  float lp = p1 / p0;
-  float g1 = -1.0 + lp;                // d/du ln|q|
-  float g2 = p2 / p0 - lp * lp;        // d2/du2 ln|q|
-  mat3 rr = outerProduct( r, r );
-  mat3 H = g2 * rr + ( g1 / u ) * ( mat3( 1.0 ) - rr );
-  if( l == 0 ) return H;
-  // ln|A|: Hess = Hess A / A - grad A grad A^T / A^2
-  float A;
-  vec3 g;
-  mat3 HA;
-  if( l == 1 ) {
+  return vec3( p0, p1, p2 );
+}
+
+// The angular form A at scaled point X (homogeneous of degree l), its
+// gradient g and Hessian HA. s: A = 1 (its constant does not matter where
+// this is used).
+void angularForm( Orbital o, vec3 X, out float A, out vec3 g, out mat3 HA ) {
+  int l = int( o.kind.x + 0.5 );
+  if( l == 0 ) {
+    A = 1.0;
+    g = vec3( 0.0 );
+    HA = mat3( 0.0 );
+  } else if( l == 1 ) {
     A = dot( o.c0.xyz, X ); g = o.c0.xyz; HA = mat3( 0.0 );
   } else if( l == 2 ) {
     mat3 Q = mat3( o.c0.x, o.c0.y, o.c0.z,  o.c0.y, o.c0.w, o.c1.x,  o.c0.z, o.c1.x, o.c1.y );
@@ -77,6 +73,29 @@ mat3 hessLogPsi( Orbital o, vec3 X ) {
     mat3 M = X.x * Cx + X.y * Cy + X.z * Cz;
     A = dot( X, M * X ); g = 3.0 * ( M * X ); HA = 6.0 * M;
   }
+}
+
+// Hessian of ln|psi_ref| at scaled point X: psi_ref ~ exp(-u) P(u) A(X), so
+// ln|psi| = -u + ln|P(u)| + ln|A(X)|, A homogeneous of degree l.
+mat3 hessLogPsi( Orbital o, vec3 X ) {
+  int l = int( o.kind.x + 0.5 );
+  int row = int( o.kind.y + 0.5 );
+  float u = max( length( X ), 1e-4 );
+  vec3 r = X / u;
+  vec3 pd = radialPolyDerivs( row, u );
+  float p0 = pd.x, p1 = pd.y, p2 = pd.z;
+  p0 = p0 < 0.0 ? min( p0, -1e-6 ) : max( p0, 1e-6 );       // away from radial nodes
+  float lp = p1 / p0;
+  float g1 = -1.0 + lp;                // d/du ln|q|
+  float g2 = p2 / p0 - lp * lp;        // d2/du2 ln|q|
+  mat3 rr = outerProduct( r, r );
+  mat3 H = g2 * rr + ( g1 / u ) * ( mat3( 1.0 ) - rr );
+  if( l == 0 ) return H;
+  // ln|A|: Hess = Hess A / A - grad A grad A^T / A^2
+  float A;
+  vec3 g;
+  mat3 HA;
+  angularForm( o, X, A, g, HA );
   float eps = 1e-6 * pow( u, float( l ));                   // away from angular nodes
   A = A < 0.0 ? min( A, -eps ) : max( A, eps );
   return H + HA / A - outerProduct( g, g ) / ( A * A );
@@ -106,15 +125,53 @@ vec3 jacobiEigen( mat3 A, out mat3 V ) {
 }
 #undef JACOBI_ROT
 
-// Local RMS momentum at scaled point X, in atomic units: kappa times the
-// square root of the trace of the local momentum spread T (above), its
-// negative part dropped as for the streaks. Large near the nucleus and
-// near nodes.
-float localMomentum( Orbital o, vec3 X ) {
+// Trace of the local momentum spread T (above) at scaled point X, its
+// negative part dropped as for the streaks: the local mean square momentum,
+// in units of kappa^2. Large near the nucleus and near nodes (there it
+// diverges, but times the density it stays finite).
+float localSpread( Orbital o, vec3 X ) {
   mat3 V;
   vec3 lam = max( jacobiEigen( -0.5 * hessLogPsi( o, X ), V ), 0.0 );
-  float p = o.orb.y * sqrt( lam.x + lam.y + lam.z );
+  return lam.x + lam.y + lam.z;
+}
+
+// Local RMS momentum at scaled point X, in atomic units: kappa times the
+// square root of localSpread.
+float localMomentum( Orbital o, vec3 X ) {
+  float p = o.orb.y * sqrt( localSpread( o, X ));
   return p < 1e30 ? max( p, 1e-30 ) : 1e30;               // finite, also at nodes
+}
+
+// The density and the density times the local spread at scaled point X,
+// both up to the orbital's normalization (the ratio of their integrals is a
+// mean square momentum in units of kappa^2): ( psi^2, the sum of the
+// positive eigenvalues of rho T ). With psi = exp(-u) P(u) A(X),
+// rho T = (grad psi grad psi^T - psi Hess psi) / 2 is smooth where T alone
+// diverges (radial and angular nodes), so it needs none of hessLogPsi's
+// clamps, and rho comes from the same psi (a tabulated rho does not vanish
+// at a node as P(u)^2 does). Its eigenvalues are rho times T's, so the
+// negative part is dropped as in localSpread. exp(-u) is factored out of
+// psi and applied, squared, at the end.
+vec2 densitySpread( Orbital o, vec3 X ) {
+  int row = int( o.kind.y + 0.5 );
+  float u = max( length( X ), 1e-4 );
+  vec3 r = X / u;
+  vec3 pd = radialPolyDerivs( row, u );
+  // exp(-u) P(u) and its first two derivatives, without the exp(-u)
+  float f0 = pd.x, f1 = pd.y - pd.x, f2 = pd.z - 2.0 * pd.y + pd.x;
+  float A;
+  vec3 gA;
+  mat3 HA;
+  angularForm( o, X, A, gA, HA );
+  mat3 rr = outerProduct( r, r );
+  vec3 df = f1 * r;
+  mat3 Hf = f2 * rr + ( f1 / u ) * ( mat3( 1.0 ) - rr );
+  float psi = f0 * A;
+  vec3 dpsi = A * df + f0 * gA;
+  mat3 Hpsi = A * Hf + outerProduct( df, gA ) + outerProduct( gA, df ) + f0 * HA;
+  mat3 V;
+  vec3 lam = max( jacobiEigen( 0.5 * ( outerProduct( dpsi, dpsi ) - psi * Hpsi ), V ), 0.0 );
+  return exp( -2.0 * u ) * vec2( psi * psi, lam.x + lam.y + lam.z );
 }
 
 #endif // __LOCAL_GLSL__

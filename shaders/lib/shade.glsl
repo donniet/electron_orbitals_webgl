@@ -8,8 +8,8 @@
 // count instead of a Poisson draw, and for "nearest" the expected color of
 // the nearest detection (expectedNearestRGB).
 //
-// Host-provided define (optional): PALETTES, per-detection palettes, phase
-// and momentum (nearest color), see uPalette.
+// Host-provided define (optional): PALETTES, the palettes that color points,
+// phase and momentum, see uPalette.
 
 #include "nearest.glsl"
 #include "local.glsl"
@@ -38,11 +38,15 @@ float fogAt( float t ) {
 }
 
 #ifdef PALETTES
-// Per-detection palettes (nearest color only; js/orbitals.js): 0 = the
-// orbitals' own hue and chroma; 1 = phase: sign of psi at the nearest
-// detection, hue uPaletteHues.x (+) or .y (-); 2 = momentum: its local RMS
-// momentum p (atomic units), hue mixed from .x (slow) to .y (fast) by
-// t = (ln p - uMomentumRange.x) / (uMomentumRange.y - uMomentumRange.x).
+// Palettes that color points, not orbitals (js/orbitals.js POINT_SCHEMES):
+// 0 = the orbitals' own hue and chroma; 1 = phase: sign of psi at the
+// nearest detection, hue uPaletteHues.x (+) or .y (-) (nearest color, no
+// Expected); 2 = momentum: a momentum p (atomic units), hue mixed from .x
+// (slow) to .y (fast) by momentumT. Which momentum: the local RMS momentum
+// at the nearest detection (nearest; with Expected, the expected color of
+// it), or with X-ray and Expected the RMS momentum of the electrons along
+// the line of sight (columnSpread). Noisy X-ray places no detections, so
+// the host does not use these there.
 uniform int   uPalette;
 uniform vec2  uPaletteHues;  // hues in [0, 1)
 uniform vec2  uMomentumRange;
@@ -85,6 +89,56 @@ vec3 shade( vec2 chroma, float total ) {
   return vec3( 1.0 ) - hsv2rgb( vec3( fract( hue + 0.5 ), purity, amount ));
 }
 
+#ifdef PALETTES
+// Palette hue as a unit chroma vector: x = uPaletteHues.x, y = .y.
+vec2 paletteHue( float hue ) {
+  return vec2( cos( TWO_PI * hue ), sin( TWO_PI * hue ));
+}
+
+// Momentum palette position of momentum p (atomic units) given as ln p:
+// t = (ln p - uMomentumRange.x) / (uMomentumRange.y - uMomentumRange.x),
+// clamped to [0, 1] (0 slow, 1 fast). The color, mix(slow, fast, t), is
+// linear in t, so averaging colors is averaging t.
+float momentumT( float lnp ) {
+  return clamp(( lnp - uMomentumRange.x ) / ( uMomentumRange.y - uMomentumRange.x ), 0.0, 1.0 );
+}
+
+// Momentum palette position at scaled point X of orbital o (nearest color).
+float localMomentumT( Orbital o, vec3 X ) {
+  return momentumT( log( localMomentum( o, X )));
+}
+
+// Steps of the march along a ray in columnSpread.
+#define SPREAD_STEPS 20
+
+// X-ray with Expected, momentum palette: orbital o's mean square momentum
+// along the drawn part of the scaled ray P + t d (units of kappa^2): the
+// ratio of the integrals of rho tr T+ and rho, both from densitySpread (rho
+// tr T+ stays finite at nodes, where tr T+ diverges). The trapezoid rule in
+// s, t = H s^3, as in nearestDepthRef (H the orbital's half-chord; the
+// cut-away marches the half behind the plane). 0 off the orbital.
+// Mirrored in js/math.js (columnSpread).
+float columnSpread( Orbital o, vec3 P, vec3 d ) {
+  float u2 = dot( P, P );
+  float ext = o.kind.w;
+  if( u2 >= ext * ext )
+    return 0.0;
+  float H = sqrt( ext * ext - u2 );
+  float sHi = cutAway() ? 0.0 : 1.0;
+  float hs = ( sHi + 1.0 ) / float( SPREAD_STEPS );
+  vec2 acc = vec2( 0.0 );
+  for( int j = 0; j <= SPREAD_STEPS; j++ ) {
+    float s = sHi - float( j ) * hs;
+    float dtds = 3.0 * H * s * s;
+    if( dtds == 0.0 )
+      continue;
+    float w = j == 0 || j == SPREAD_STEPS ? 0.5 : 1.0;
+    acc += w * dtds * densitySpread( o, P + H * s * s * s * d );
+  }
+  return acc.x > 0.0 ? acc.y / acc.x : 0.0;
+}
+#endif
+
 // Color mode "nearest": only the nearest orbital's detections are shown, in
 // its own color (or the detection's palette color), dimmed by depth fog.
 vec3 nearestRGB( Nearest n ) {
@@ -96,15 +150,12 @@ vec3 nearestRGB( Nearest n ) {
     chroma = orbitalChroma( o, total );
 #ifdef PALETTES
     if( uPalette != 0 ) {
-      // Per-detection palettes color the nearest detection itself.
-      vec2 h0 = vec2( cos( TWO_PI * uPaletteHues.x ), sin( TWO_PI * uPaletteHues.x ));
-      vec2 h1 = vec2( cos( TWO_PI * uPaletteHues.y ), sin( TWO_PI * uPaletteHues.y ));
+      // Point palettes color the nearest detection itself.
+      vec2 h0 = paletteHue( uPaletteHues.x ), h1 = paletteHue( uPaletteHues.y );
       if( uPalette == 1 ) {
         chroma = total * ( psiSign( o, n.X ) >= 0.0 ? h0 : h1 );
       } else {
-        float t = ( log( localMomentum( o, n.X )) - uMomentumRange.x )
-                / ( uMomentumRange.y - uMomentumRange.x );
-        chroma = total * mix( h0, h1, clamp( t, 0.0, 1.0 ));
+        chroma = total * mix( h0, h1, localMomentumT( o, n.X ));
       }
     }
 #endif
@@ -138,12 +189,38 @@ vec3 nearestRGB( Nearest n ) {
 // that its mass over the drawn part of the ray is lambda_i. Within a step
 // the orbitals share the step's chance of a first detection,
 // T (1 - exp(-m)), in proportion to their masses m_i (m = sum m_i).
-// Mirrored in js/math.js (expectedNearestWeights).
+// With the momentum palette each point counts in its own palette color
+// (localMomentumT there) instead of its orbital's hue: the expected color of
+// the nearest detection in the noisy momentum frames. The color is linear
+// in t, so the trapezoids carry one more number per orbital, f t.
+// Mirrored in js/math.js (expectedNearestWeights, its valueAt).
 #define EXPECTED_STEPS 20
+
+// expectedNearestRGB's color at a march point: the orbital's hue, or with
+// the momentum palette the palette color at the point (trapezoid of f t).
+#ifdef PALETTES
+#define PALETTE_INIT( i ) ftPrev[ i ] = 0.0;
+#define PALETTE_HUE( o, i, f, mi, t ) \
+  if( momentum ) { \
+    float ft = f > 0.0 ? f * localMomentumT( o, o.orb.y * ( p + t * d )) : 0.0; \
+    hue += aux[ i ].y * ( mi * h0 + ( ftPrev[ i ] + ft ) * ( h1 - h0 )); \
+    ftPrev[ i ] = ft; \
+  } else { \
+    hue += mi * orbitalChroma( o, aux[ i ].y ); \
+  }
+#else
+#define PALETTE_INIT( i )
+#define PALETTE_HUE( o, i, f, mi, t ) hue += mi * orbitalChroma( o, aux[ i ].y );
+#endif
 
 vec3 expectedNearestRGB( vec3 p, vec3 d ) {
   vec4 A[ NUM_ORBITALS ];      // angular cubic on the scaled ray
   vec4 aux[ NUM_ORBITALS ];    // (density weight, tone, density at the last step, u2 = |kappa p|^2)
+#ifdef PALETTES
+  float ftPrev[ NUM_ORBITALS ];  // momentum palette: density times t at the last step
+  bool momentum = uPalette == 2;
+  vec2 h0 = paletteHue( uPaletteHues.x ), h1 = paletteHue( uPaletteHues.y );
+#endif
   float pp = dot( p, p );
   float sHi = cutAway() ? 0.0 : 1.0;
   float hs = ( sHi + 1.0 ) / float( EXPECTED_STEPS );
@@ -161,6 +238,7 @@ vec3 expectedNearestRGB( vec3 p, vec3 d ) {
     float shown = lambda > 1e-4 ? lambda / ( 1.0 - exp( -lambda )) : 1.0 + 0.5 * lambda; \
     /* lambda / mass, with the march's constant factors kappa (dt) and hs / 2 (trapezoids) */ \
     aux[ i ] = vec4( on ? lambda / massRef * kappa * 0.5 * hs : 0.0, toneAmount( shown ), 0.0, u2 ); \
+    PALETTE_INIT( i )                                                          \
     if( on ) H = max( H, sqrt( ext * ext - u2 ) / kappa );                     \
   });
   vec2 chroma = vec2( 0.0 );
@@ -180,7 +258,7 @@ vec3 expectedNearestRGB( vec3 p, vec3 d ) {
         aux[ i ].z = f;                                                        \
         m += mi;                                                               \
         tone += mi * aux[ i ].y;                                               \
-        hue += mi * orbitalChroma( o, aux[ i ].y );                            \
+        PALETTE_HUE( o, i, f, mi, t )                                          \
       });
       if( j == 0 ) continue;   // the first point only starts the trapezoids
       // T (1 - e^-m) / m, the share per unit mass (-> T as m -> 0)
@@ -198,12 +276,34 @@ vec3 expectedNearestRGB( vec3 p, vec3 d ) {
   return shade( chroma, total );
 }
 
+// X-ray with Expected and the momentum palette: the electrons on this line
+// of sight and their summed mean square momentum (atomic units): orbital o
+// adds occupancy kappa^2 colRef electrons (its column; rho scales as
+// kappa^3, dt as 1 / kappa), each with kappa^2 columnSpread. Electrons, not
+// detections: the equalize gains do not weight them.
+#ifdef PALETTES
+#define COLUMN_MOMENTUM( o, P, D, colRef ) \
+  if( columnMomentum ) { \
+    float k2 = o.orb.y * o.orb.y; \
+    float n = o.orb.x * k2 * max( colRef, 0.0 ); \
+    electrons += n * vec2( 1.0, k2 * columnSpread( o, o.orb.y * P, D )); \
+  }
+#else
+#define COLUMN_MOMENTUM( o, P, D, colRef )
+#endif
+
 vec3 shadeOrbitals( vec3 P, vec3 D, uvec4 key ) {
   // Blend: every orbital's tone-mapped count (with Expected, its expected
-  // count) in its own hue, summed.
+  // count) in its own hue, summed. With Expected and the momentum palette,
+  // the same total in one hue: the RMS momentum of the electrons on the
+  // line of sight (COLUMN_MOMENTUM).
   vec2 chroma = vec2( 0.0 );
   float total = 0.0;
   float sat;
+#ifdef PALETTES
+  bool columnMomentum = uPalette == 2 && uExpected != 0;
+  vec2 electrons = vec2( 0.0 );   // (electrons, sum of their p^2)
+#endif
 
   FOR_EACH_ORBITAL( o, i, {                                                  \
     float colRef = columnRef( o, o.orb.y * P, D );                           \
@@ -211,8 +311,16 @@ vec3 shadeOrbitals( vec3 P, vec3 D, uvec4 key ) {
       : toneAmount( detections( o, colRef, incKey( key, i )));               \
     chroma += orbitalChroma( o, sat );                                       \
     total += sat;                                                            \
+    COLUMN_MOMENTUM( o, P, D, colRef )                                       \
   });
 
+#ifdef PALETTES
+  if( columnMomentum ) {
+    float t = electrons.x > 0.0 && electrons.y > 0.0
+      ? momentumT( 0.5 * log( electrons.y / electrons.x )) : 0.0;
+    chroma = total * mix( paletteHue( uPaletteHues.x ), paletteHue( uPaletteHues.y ), t );
+  }
+#endif
   return shade( chroma, total );
 }
 

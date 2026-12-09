@@ -15,7 +15,7 @@
 
 import { ORBITALS } from './elements.js';
 import { SUBSHELLS, CAPACITY, orbitalsOf, orbitalColor, SCHEME_LABELS,
-         NEAREST_ONLY_SCHEMES } from './orbitals.js';
+         POINT_SCHEMES, schemeBlockers } from './orbitals.js';
 import { loadTables } from './tables.js';
 import { createRenderer, baseHalf, viewGeometry, splitViews }
   from './renderer.js';
@@ -168,6 +168,8 @@ const PALETTE_NOTES = {
   phase: 'red ψ > 0, blue ψ < 0',
   momentum: 'local RMS momentum, slow blue to fast amber',
 };
+// The momentum palette under X-ray (with Expected).
+const COLUMN_MOMENTUM_NOTE = 'RMS momentum along each line of sight, slow blue to fast amber';
 
 const STREAK_NOTES = {
   local: 'momentum lines: local spread',
@@ -185,14 +187,14 @@ function caption( W, H ) {
     state.color === 'nearest' ? 'nearest color' : 'blended color',
   ];
   if( state.scheme !== 'shape' ) {
-    // A palette that colors detections draws as shape without them
-    // (blended color, or Expected).
-    const noDetections = state.color !== 'nearest' || state.expected;
-    if( NEAREST_ONLY_SCHEMES.has( state.scheme ) && noDetections ) {
+    // A palette that colors points draws as shape where it cannot be
+    // drawn (schemeBlockers).
+    if( POINT_SCHEMES.has( state.scheme ) && schemeBlockers( state.scheme, state ).length ) {
       parts.push( 'palette: shape' );
     } else {
       const label = SCHEME_LABELS[ state.scheme ].toLowerCase();
-      const note = PALETTE_NOTES[ state.scheme ];
+      const note = state.scheme === 'momentum' && state.color !== 'nearest'
+        ? COLUMN_MOMENTUM_NOTE : PALETTE_NOTES[ state.scheme ];
       parts.push( `palette: ${ label }` + ( note ? ` (${ note })` : '' ));
     }
   }

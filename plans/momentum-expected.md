@@ -1,6 +1,7 @@
 # Plan: the momentum palette with Expected (nearest and X-ray)
 
-Referenced from `TODO.md` (Model). Written 2026-12-09.
+Written 2026-12-09; implemented on branch `momentum-expected` the same day
+(see Result at the end). Follow-ups are in `TODO.md`.
 
 ## Problem
 
@@ -48,13 +49,22 @@ The physics does not need that restriction:
      previous point's `f t`); `localSpread` is evaluated only where the
      density is non-zero.
    - **X-ray + Expected** (`shadeOrbitals`): with `uPalette == 2` and
-     `uExpected`, each orbital's `columnSpread( o, P, d )` =
-     `( ∫ rho_ref dt, ∫ rho_ref tr T+ dt )` over the drawn part of its ray
-     (the trapezoid rule in s, t = H s^3, like `nearestDepthRef`; 20 steps
-     like Expected's march; the cut-away marches the back half). Then
-     `p^2 = sum occ kappa^4 spread / sum occ kappa^2 mass` over the shown
-     orbitals (electrons, not the equalize gains), and the pixel is
-     `total * mix( h0, h1, t( ln p ))` with the usual X-ray total.
+     `uExpected`, each orbital's `columnSpread( o, P, d )`, its mean square
+     momentum on the line of sight, `∫ rho tr T+ dt / ∫ rho dt` over the
+     drawn part of its ray (the trapezoid rule in s, t = H s^3, like
+     `nearestDepthRef`; 20 steps like Expected's march; the cut-away marches
+     the back half). Then `p^2 = sum occ kappa^4 colRef spread / sum occ
+     kappa^2 colRef` over the shown orbitals (electrons, not the equalize
+     gains), and the pixel is `total * mix( h0, h1, t( ln p ))` with the
+     usual X-ray total.
+   - Both integrands come from `densitySpread( o, X )` (`local.glsl`):
+     `( psi^2, rho tr T+ )` with `rho T = (grad psi grad psi^T - psi Hess
+     psi) / 2` and `psi = exp(-u) P(u) A(X)`, up to the normalization (it
+     cancels in the ratio; `columnRef` weights the orbitals). Not the
+     tabulated rho times `localSpread`: a first version did that, and near
+     a radial node the interpolated table does not vanish as `P(u)^2` does
+     while `localSpread` diverges, so 2s came out at `<q^2>` = 426 instead
+     of about 1.
 3. Phase stays as it is (nearest, detections only).
 
 ### JavaScript
@@ -81,11 +91,12 @@ The physics does not need that restriction:
 
 ## Verification
 
-1. **CPU (tests.js):** `columnSpread` for 1s: over the whole plane,
-   `∫∫ spread / ∫∫ mass = <q^2> = 1` (1s has `T >= 0`, `tr T = 1/u`). The
-   20-step march agrees with a fine march (a few %) for s, p, d, f rays, cut
-   and whole. `expectedNearestWeights` with a constant value returns its
-   weights times that value.
+1. **CPU (tests.js):** away from nodes, `densitySpread`'s ratio is
+   `localSpread`. Over the whole plane, the column-weighted spread is
+   `<q^2> = 1` for 1s (`T >= 0`) and slightly more for 2s (the dropped
+   negative part). The 20-step march agrees with a fine march for s, p, d,
+   f rays, cut and whole. `expectedNearestWeights` with a constant value
+   returns its weights times that value.
 2. **GPU vs CPU:** for opposite palette hues (220 and 40) a pixel's signed
    purity is `1 - 2 t`. X-ray + Expected: t from the pixel matches the CPU
    `columnSpread` mirror (H, Ar, Fe). Nearest + Expected, hydrogen: t
@@ -110,3 +121,22 @@ The physics does not need that restriction:
   instead of `tr T+`), or come exactly from new 1-D moment tables.
 - Phase with Expected (nearest): the expected sign color is just as easy
   in the march; not asked for.
+
+## Result
+
+- Tests: unit tests OK; `tests/test.html` all new tests pass. The full run
+  had three failures, none from this change: "model notes in the table gap"
+  fails on `main` too; "the eye's details" (also on `main`) and "picking
+  3d" timed out with no frame drawn (the virtual-time pitfall in AGENTS.md;
+  "picking 3d" passes alone). `tests/video.html` 20/20.
+- `frames.py --against main`: every existing case SAME (so the noisy
+  momentum palette is bit-identical after the `local.glsl` refactor); the
+  two new cases DIFF (gl), as expected.
+- Accuracy (Node, CPU mirror): plane integral 1.0015 for 1s; 20 steps vs
+  4000 within 0.010 in ln p on the test rays. The worst seen anywhere was
+  0.12 (6s, a ray 0.05 n from the nucleus: the s cusp), about 0.025 of a
+  palette range.
+- Cost (`tests/bench.html`, SwiftShader, 200 x 200, ms per frame, O / Kr /
+  Rn): nearest + Expected 40 / 98 / 202, with momentum 211 / 521 / 1036;
+  X-ray + Expected 9.5 / 20 / 37, with momentum 125 / 194 / 299. The cost
+  is the Jacobi eigen-solve at every march step. Real GPUs untested.

@@ -208,8 +208,12 @@ export const EXPECTED_STEPS = 20;
 // orbital's, and that there is none. items: [{ orbital, kappa, lambda }],
 // lambda its expected count on the drawn part of the ray. All orbitals are
 // marched together in t = H s^3; see expectedNearestRGB() in the shader,
-// which this mirrors (without tone and fog). Returns { weights, none }.
-export function expectedNearestWeights( tables, items, p, d, cut = false, steps = EXPECTED_STEPS ) {
+// which this mirrors (without tone and fog). Returns { weights, none,
+// values }: with valueAt( i, X ) (X the scaled point of orbital i), values[ i ]
+// is its weight's mean of that value times the weight, trapezoids as in the
+// shader's momentum palette (f t); without it, zeros.
+export function expectedNearestWeights( tables, items, p, d, cut = false, steps = EXPECTED_STEPS,
+                                        valueAt = null ) {
   const pp = dot3( p, p );
   let H = 0;
   const on = items.map(({ orbital, kappa, lambda }) => {
@@ -219,32 +223,42 @@ export function expectedNearestWeights( tables, items, p, d, cut = false, steps 
     const ext = tables.rows[ orbital.row ].extent, u2 = kappa * kappa * pp;
     if( !( lambda > 0 && massRef > 0 && u2 < ext * ext )) return null;
     H = Math.max( H, Math.sqrt( ext * ext - u2 ) / kappa );
-    return { w: lambda / massRef, A: angularPoly( orbital, P, d ), u2, kappa, row: orbital.row, prev: 0 };
+    return { w: lambda / massRef, A: angularPoly( orbital, P, d ), u2, kappa, row: orbital.row, prev: 0, prevV: 0 };
   });
   const weights = items.map(() => 0);
+  const values = items.map(() => 0);
   let T = 1;
   if( H > 0 ) {
     const sHi = cut ? 0 : 1, hs = ( sHi + 1 ) / steps;
     for( let j = 0; j <= steps; j++ ) {
       const s = sHi - j * hs, t = H * s * s * s, dtds = 3 * H * s * s;
-      const ms = on.map( o => {
+      const vs = items.map(() => 0 );
+      const ms = on.map(( o, i ) => {
         if( !o ) return 0;
         const tr = o.kappa * t, A = o.A;
         const a = A[ 0 ] + tr * ( A[ 1 ] + tr * ( A[ 2 ] + tr * A[ 3 ]));
         const f = o.w * radialLookup( tables, o.row, Math.sqrt( o.u2 + tr * tr )) * a * a * o.kappa * dtds;
         const mi = 0.5 * ( o.prev + f ) * hs;
         o.prev = f;
+        if( valueAt ) {
+          const fv = f > 0 ? f * valueAt( i, p.map(( c, k ) => o.kappa * ( c + t * d[ k ]))) : 0;
+          vs[ i ] = 0.5 * ( o.prevV + fv ) * hs;
+          o.prevV = fv;
+        }
         return mi;
       });
       if( j === 0 ) continue;
       const m = ms.reduce(( x, y ) => x + y, 0 );
       const share = T * ( m > 1e-4 ? ( 1 - Math.exp( -m )) / m : 1 - 0.5 * m );
-      ms.forEach(( mi, i ) => { weights[ i ] += share * mi; });
+      ms.forEach(( mi, i ) => {
+        weights[ i ] += share * mi;
+        values[ i ] += share * vs[ i ];
+      });
       T *= Math.exp( -m );
       if( T < 1e-4 ) break;
     }
   }
-  return { weights, none: T };
+  return { weights, none: T, values };
 }
 
 // ------------------------------------------------------------ momentum (streaks)
@@ -305,11 +319,9 @@ export function momentumQ( tables, row, F ) {
 
 export const STREAM_MOMENTUM_LOCAL = 4 << 20;
 
-// Hessian (row-major 3x3) of ln|psi_ref| at scaled point X; see
-// hessLogPsi() in the shader, which this mirrors. psi_ref ~ exp(-u) P(u) A(X).
-export function hessLogPsi( orbital, X ) {
-  const u = Math.max( Math.hypot( X[ 0 ], X[ 1 ], X[ 2 ]), 1e-4 );
-  const r = X.map( c => c / u );
+// Radial polynomial P of (n, l) and its first two derivatives at u:
+// [ P, P', P'' ]. Mirrors radialPolyDerivs() in the shader.
+function radialPolyDerivs( orbital, u ) {
   const cs = radialPolyRef( orbital.n, orbital.l ).poly;
   let p0 = 0, p1 = 0, p2 = 0;
   for( let k = cs.length - 1; k >= 0; k-- ) {
@@ -317,23 +329,38 @@ export function hessLogPsi( orbital, X ) {
     p1 = p1 * u + p0;
     p0 = p0 * u + cs[ k ];
   }
+  return [ p0, p1, p2 ];
+}
+
+// The angular form A at scaled point X, its gradient g and Hessian HA
+// (row-major); s: A = 1. Mirrors angularForm() in the shader.
+function angularForm( orbital, X ) {
+  if( orbital.l === 0 )
+    return { A: 1, g: [ 0, 0, 0 ], HA: [[ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ]]};
+  if( orbital.l === 1 )
+    return { A: dot3( orbital.e, X ), g: orbital.e, HA: [[ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ]]};
+  if( orbital.l === 2 ) {
+    const QX = mulQ( orbital.Q, X );
+    return { A: dot3( X, QX ), g: QX.map( c => 2 * c ), HA: orbital.Q.map( row => row.map( c => 2 * c )) };
+  }
+  const C = orbital.C;
+  const M = [ 0, 1, 2 ].map( i => [ 0, 1, 2 ].map( j => C[ 0 ][ i ][ j ] * X[ 0 ] + C[ 1 ][ i ][ j ] * X[ 1 ] + C[ 2 ][ i ][ j ] * X[ 2 ]));
+  const MX = mulQ( M, X );
+  return { A: dot3( X, MX ), g: MX.map( c => 3 * c ), HA: M.map( row => row.map( c => 6 * c )) };
+}
+
+// Hessian (row-major 3x3) of ln|psi_ref| at scaled point X; see
+// hessLogPsi() in the shader, which this mirrors. psi_ref ~ exp(-u) P(u) A(X).
+export function hessLogPsi( orbital, X ) {
+  const u = Math.max( Math.hypot( X[ 0 ], X[ 1 ], X[ 2 ]), 1e-4 );
+  const r = X.map( c => c / u );
+  let [ p0, p1, p2 ] = radialPolyDerivs( orbital, u );
   p0 = p0 < 0 ? Math.min( p0, -1e-6 ) : Math.max( p0, 1e-6 );
   const lp = p1 / p0, g1 = -1 + lp, g2 = p2 / p0 - lp * lp;
   const H = [ 0, 1, 2 ].map( i => [ 0, 1, 2 ].map( j =>
     g2 * r[ i ] * r[ j ] + ( g1 / u ) * (( i === j ? 1 : 0 ) - r[ i ] * r[ j ])));
   if( orbital.l === 0 ) return H;
-  let A, g, HA;
-  if( orbital.l === 1 ) {
-    A = dot3( orbital.e, X ); g = orbital.e; HA = [[ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ]];
-  } else if( orbital.l === 2 ) {
-    const QX = mulQ( orbital.Q, X );
-    A = dot3( X, QX ); g = QX.map( c => 2 * c ); HA = orbital.Q.map( row => row.map( c => 2 * c ));
-  } else {
-    const C = orbital.C;
-    const M = [ 0, 1, 2 ].map( i => [ 0, 1, 2 ].map( j => C[ 0 ][ i ][ j ] * X[ 0 ] + C[ 1 ][ i ][ j ] * X[ 1 ] + C[ 2 ][ i ][ j ] * X[ 2 ]));
-    const MX = mulQ( M, X );
-    A = dot3( X, MX ); g = MX.map( c => 3 * c ); HA = M.map( row => row.map( c => 6 * c ));
-  }
+  let { A, g, HA } = angularForm( orbital, X );
   const eps = 1e-6 * u ** orbital.l;
   A = A < 0 ? Math.min( A, -eps ) : Math.max( A, eps );
   return H.map(( row, i ) => row.map(( h, j ) => h + HA[ i ][ j ] / A - g[ i ] * g[ j ] / ( A * A )));
@@ -362,13 +389,70 @@ export function psiSign( orbital, X ) {
   return ( P < 0 ) !== ( A < 0 ) ? -1 : 1;
 }
 
-// Local RMS momentum (atomic units) at scaled point X of an orbital with
-// kappa = Z_eff / n: kappa sqrt(trace of T, negative part dropped). Mirrors
-// localMomentum() in the shader (momentum palette).
-export function localMomentum( orbital, X, kappa ) {
+// Trace of T at scaled point X, negative part dropped: the local mean
+// square momentum in units of kappa^2. Mirrors localSpread() in the shader.
+export function localSpread( orbital, X ) {
   const { lam } = jacobiEigen( localMomentumTensor( orbital, X ));
-  const p = kappa * Math.sqrt( lam.reduce(( a, l ) => a + Math.max( l, 0 ), 0 ));
+  return lam.reduce(( a, l ) => a + Math.max( l, 0 ), 0 );
+}
+
+// Local RMS momentum (atomic units) at scaled point X of an orbital with
+// kappa = Z_eff / n: kappa sqrt( localSpread ). Mirrors localMomentum() in
+// the shader (momentum palette).
+export function localMomentum( orbital, X, kappa ) {
+  const p = kappa * Math.sqrt( localSpread( orbital, X ));
   return p < 1e30 ? Math.max( p, 1e-30 ) : 1e30;
+}
+
+// [ psi^2, rho tr T+ ] at scaled point X, both up to the orbital's
+// normalization, from rho T = (grad psi grad psi^T - psi Hess psi) / 2 with
+// psi = exp(-u) P(u) A(X): smooth at nodes, no clamps. Mirrors
+// densitySpread() in the shader.
+export function densitySpread( orbital, X ) {
+  const u = Math.max( Math.hypot( X[ 0 ], X[ 1 ], X[ 2 ]), 1e-4 );
+  const r = X.map( c => c / u );
+  const [ p0, p1, p2 ] = radialPolyDerivs( orbital, u );
+  const f0 = p0, f1 = p1 - p0, f2 = p2 - 2 * p1 + p0;      // exp(-u) P and derivatives, without exp(-u)
+  const { A, g, HA } = angularForm( orbital, X );
+  const df = r.map( c => f1 * c );
+  const psi = f0 * A;
+  const dpsi = [ 0, 1, 2 ].map( i => A * df[ i ] + f0 * g[ i ]);
+  const M = [ 0, 1, 2 ].map( i => [ 0, 1, 2 ].map( j => {
+    const Hf = f2 * r[ i ] * r[ j ] + ( f1 / u ) * (( i === j ? 1 : 0 ) - r[ i ] * r[ j ]);
+    const Hpsi = A * Hf + df[ i ] * g[ j ] + g[ i ] * df[ j ] + f0 * HA[ i ][ j ];
+    return 0.5 * ( dpsi[ i ] * dpsi[ j ] - psi * Hpsi );
+  }));
+  const { lam } = jacobiEigen( M );
+  const e2 = Math.exp( -2 * u );
+  return [ e2 * psi * psi, e2 * lam.reduce(( a, l ) => a + Math.max( l, 0 ), 0 )];
+}
+
+export const SPREAD_STEPS = 20;
+
+// Mean square momentum (units of kappa^2) of `orbital` along the drawn part
+// of the scaled ray P + t d: the ratio of the integrals of densitySpread,
+// by the trapezoid rule in s, t = H s^3; cut: only t <= 0; 0 off the
+// orbital. Mirrors columnSpread() in the shader (X-ray with Expected,
+// momentum palette).
+export function columnSpread( tables, orbital, P, d, cut = false, steps = SPREAD_STEPS ) {
+  const u2 = dot3( P, P );
+  const ext = tables.rows[ orbital.row ].extent;
+  if( u2 >= ext * ext )
+    return 0;
+  const H = Math.sqrt( ext * ext - u2 );
+  const sHi = cut ? 0 : 1;
+  const hs = ( sHi + 1 ) / steps;
+  let mass = 0, spread = 0;
+  for( let j = 0; j <= steps; j++ ) {
+    const s = sHi - j * hs, t = H * s * s * s, dtds = 3 * H * s * s;
+    if( dtds === 0 )
+      continue;
+    const w = ( j === 0 || j === steps ? 0.5 : 1 ) * dtds;
+    const [ m, k ] = densitySpread( orbital, P.map(( c, i ) => c + t * d[ i ]));
+    mass += w * m;
+    spread += w * k;
+  }
+  return mass > 0 ? spread / mass : 0;
 }
 
 // Cyclic Jacobi eigen-decomposition of symmetric 3x3 A (row-major):

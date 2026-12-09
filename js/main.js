@@ -23,7 +23,7 @@ import { elementByZ, ORBITALS, stepElement } from './elements.js';
 import { qAxisAngle, qMul, qNormalize, randomSeed } from './math.js';
 import { createRenderer, baseHalf, viewGeometry, splitViews }
   from './renderer.js';
-import { NEAREST_ONLY_SCHEMES } from './orbitals.js';
+import { schemeBlockers } from './orbitals.js';
 import { DEFAULTS, RES_K, readSettings, readSpin, settingsParams }
   from './settings.js';
 import { expandLink } from './link.js';
@@ -298,9 +298,12 @@ const app = {
   setScheme( s ) {
     state.scheme = s;
     state.schemePreview = null;
-    // they color detections
-    if( NEAREST_ONLY_SCHEMES.has( s )) {
+    // Phase and momentum color points: turn off what stops them.
+    const off = schemeBlockers( s, state );
+    if( off.includes( 'X-ray' )) {
       state.color = 'nearest';
+    }
+    if( off.includes( 'Expected' )) {
       state.expected = false;
     }
     syncControls( state );
@@ -550,18 +553,18 @@ if( params.get( 'pick' )) {
   pickKeys.forEach(( key, i ) => app.tapOrb( key, i > 0 ));
 }
 
-// The state to draw: with a palette preview, that palette (and nearest color
-// and detections if it needs them) over the real state, which is left
-// unchanged.
+// The state to draw: with a palette preview, that palette (without the
+// modes that stop it, as picking it would) over the real state, which is
+// left unchanged.
 function previewed( s ) {
   const p = s.schemePreview;
   if( !p )
     return s;
-  const perDetection = NEAREST_ONLY_SCHEMES.has( p );
+  const off = schemeBlockers( p, s );
   return Object.create( s, {
     scheme: { value: p },
-    color: { value: perDetection ? 'nearest' : s.color },
-    expected: { value: perDetection ? false : s.expected },
+    color: { value: off.includes( 'X-ray' ) ? 'nearest' : s.color },
+    expected: { value: off.includes( 'Expected' ) ? false : s.expected },
   });
 }
 

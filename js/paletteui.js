@@ -2,10 +2,11 @@
 // showing the current palette's icon; clicking it opens every palette in a
 // row above it. Hovering one previews it on the view (state.schemePreview,
 // never the palette itself); clicking picks it (app.setScheme). Phase and
-// Momentum color the nearest detection, so picking them turns X-ray and
-// Expected off.
+// Momentum color points, so picking one turns off what stops it
+// (schemeBlockers): Phase, X-ray and Expected; Momentum, X-ray without
+// Expected.
 
-import { COLOR_SCHEMES, NEAREST_ONLY_SCHEMES } from './orbitals.js';
+import { COLOR_SCHEMES, POINT_SCHEMES, schemeBlockers } from './orbitals.js';
 import { paletteIcon } from './paletteicons.js';
 import { createPopover } from './popover.js';
 import { hoverPreview } from './press.js';
@@ -22,11 +23,16 @@ const WHAT = {
   shell: 'hue shows the shell n, in the radial chart\'s colors.',
   valence: 'inner (core) electrons blue, valence electrons amber.',
   phase: 'the sign of the wavefunction at each detection, red + and blue − (which lobe is + is a convention; the pattern is not).',
-  momentum: 'the local RMS momentum at each detection, slow blue to fast amber.',
+  momentum: 'the local RMS momentum at each detection, slow blue to fast amber; with X-ray and Expected on, ' +
+    'the RMS momentum of the electrons along each line of sight.',
 };
-const NEAREST_NOTE = 'It colors the nearest detection, so it needs X-ray and Expected off.';
-// What is on that stops a per-detection palette ('' if nothing).
-const blocking = state => [ state.color !== 'nearest' && 'X-ray', state.expected && 'Expected' ].filter( Boolean ).join( ' and ' );
+// What a point palette needs.
+const NEEDS = {
+  phase: 'It colors the nearest detection, so it needs X-ray and Expected off.',
+  momentum: 'With X-ray on it needs Expected on too: a blended frame does not place its detections.',
+};
+// What is on that stops palette s ('' if nothing).
+const blocking = ( s, state ) => schemeBlockers( s, state ).join( ' and ' );
 
 let shownIcon = '';
 
@@ -56,22 +62,22 @@ export function buildPaletteControl( app ) {
 export function syncPaletteControl( state ) {
   const btn = $( '#v-palette' );
   if( !btn ) return;
-  // Under X-ray or Expected a nearest-only palette falls back to Shape: show what is drawn.
-  const fallback = !!blocking( state ) && NEAREST_ONLY_SCHEMES.has( state.scheme );
-  const drawn = fallback ? 'shape' : state.scheme;
+  // Where a point palette cannot be drawn it falls back to Shape: show what is drawn.
+  const stop = blocking( state.scheme, state );
+  const drawn = stop ? 'shape' : state.scheme;
   if( shownIcon !== drawn ) {
     btn.querySelector( '.v-pal' )?.remove();
     btn.append( paletteIcon( drawn, 22 ));
     shownIcon = drawn;
   }
   btn.title = `Palette: ${ NAME[ state.scheme ]}, ${ WHAT[ state.scheme ]}` +
-    ( fallback ? ` ${ NEAREST_NOTE } With ${ blocking( state )} on, Shape is drawn.` : '' ) +
+    ( stop ? ` ${ NEEDS[ state.scheme ]} With ${ stop } on, Shape is drawn.` : '' ) +
     ' Click to choose another; hover one to preview it.';
   btn.setAttribute( 'aria-label', `Palette: ${ NAME[ state.scheme ]}` );
   for( const b of document.querySelectorAll( '#v-palpop .vpal' )) {
     const s = b.dataset.scheme;
     b.setAttribute( 'aria-pressed', String( s === state.scheme ));
     b.title = `${ NAME[ s ]}: ${ WHAT[ s ]}` +
-      ( NEAREST_ONLY_SCHEMES.has( s ) ? ` ${ NEAREST_NOTE }${ blocking( state ) ? ` Picking it turns ${ blocking( state )} off.` : '' }` : '' );
+      ( POINT_SCHEMES.has( s ) ? ` ${ NEEDS[ s ]}${ blocking( s, state ) ? ` Picking it turns ${ blocking( s, state )} off.` : '' }` : '' );
   }
 }

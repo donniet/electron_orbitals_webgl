@@ -12,8 +12,8 @@
 // Host-provided defines (js/gl.js createProgram, after #version):
 //   NUM_ORBITALS  size of the Orbitals uniform block (js/orbitals.js)
 //   NUM_ROWS      number of radial table rows
-//   PALETTES      (optional) per-detection palettes, phase and momentum
-//                 (nearest color), see lib/shade.glsl
+//   PALETTES      (optional) palettes that color points, phase and
+//                 momentum, see lib/shade.glsl
 //
 // Momentum streaks have a render path of their own (shaders/streaks/).
 

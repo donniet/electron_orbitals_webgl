@@ -54,6 +54,8 @@ export const CASES = [
   [ 'expected-blend', 'z=26&color=blend&expected=1' ],
   [ 'expected', 'z=26&expected=1' ],
   [ 'expected-pair-cut-fog', 'z=10&z2=54&expected=1&cut=1&fog=0.6&mode=white' ],
+  [ 'expected-momentum', 'z=26&expected=1&scheme=momentum&cut=1' ],
+  [ 'expected-blend-momentum', 'z=36&color=blend&expected=1&scheme=momentum' ],
   [ 'no-overlay', 'z=26&overlay=0' ],
   // The eye's details: the about card and its QR code (the frame rate is DOM, not hashed).
   [ 'about', 'z=26&z2=79&overlay=details&q=0.3,0.1,0.2,0.9' ],

@@ -55,6 +55,18 @@ JavaScript (`createAverager`, `js/record.js`). Instead, sum on the GPU in
 two RGBA16UI textures used in turn, and divide with today's rounding in a
 resolve pass. Plan: [`plans/record-gpu-average.md`](plans/record-gpu-average.md).
 
+### Point palettes: closed-form eigenvalues instead of Jacobi
+
+The momentum palette under Expected runs a 6-sweep Jacobi eigen-solve
+(`jacobiEigen`, `shaders/lib/local.glsl`) at every march step of every
+orbital: in SwiftShader 5x the cost of Expected nearest, 8-13x of Expected
+X-ray (numbers in [`plans/momentum-expected.md`](plans/momentum-expected.md)).
+Only the sum of the positive eigenvalues is needed: the closed-form roots of
+the 3x3 characteristic polynomial (trigonometric) would do, or just the trace
+where the matrix is positive semi-definite. The noisy palette and the local
+streaks share the solver, so `frames.py` will DIFF there; measure the
+eigenvalue error against Jacobi first.
+
 ### Equalize: faster, more accurate d/f peak search
 
 `searchPeak` (`js/renderer.js`) takes about 1.5 s for all 22 d/f shapes,
@@ -65,12 +77,14 @@ coarse grid plus a local refinement. Plan:
 
 ## Model
 
-### Momentum palette with Expected
+### Momentum palette: line-of-sight momentum under X-ray + Expected
 
-The momentum palette needs nearest color with Expected off; Shape is drawn
-otherwise. With Expected it can be the expected color of the nearest
-detection (nearest), or the RMS momentum of the electrons along each line of
-sight (X-ray). Plan: [`plans/momentum-expected.md`](plans/momentum-expected.md).
+X-ray + Expected colors each pixel by the RMS momentum (full 3-D local
+spread) of the electrons on its line of sight. The pixel position (x, y)
+commutes with p_z, so `<p_z^2 | x, y> = ∫ (d psi/dz)^2 dz / ∫ psi^2 dz` is a
+genuine conditional moment, not a Wigner quasi-probability: a possible
+variant (the same march with T_zz in view space, or exactly from new 1-D
+moment tables). See [`plans/momentum-expected.md`](plans/momentum-expected.md).
 
 ### Hartree–Fock orbitals instead of hydrogen-like ones
 

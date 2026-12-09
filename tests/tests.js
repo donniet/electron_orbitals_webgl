@@ -9,12 +9,14 @@ import { commonCore, configChips, chipRows, configModel, shownState } from '../j
 import { paletteIcon } from '../js/paletteicons.js';
 import { lobeLoops, DEFAULT_LEVEL } from '../js/orbicons.js';
 import { traceLobes } from '../js/lobetrace.js';
-import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalChroma, orbitalColor, COLOR_SCHEMES, SHELL_COLORS, L_HUE, PALETTE_COLORS } from '../js/orbitals.js';
+import { SUBSHELLS, orbitalIndex, orbitalsOf, isValence, angularCoefs, orbitalChroma, orbitalColor, COLOR_SCHEMES, SHELL_COLORS, L_HUE, PALETTE_COLORS,
+  schemeBlockers } from '../js/orbitals.js';
 import {
   qAxisAngle, qMul, qNormalize, qToMat3, mat3MulVec, viewToAtom, mat3ToGL,
   meanR2, horizon, momentLookup, radialDensity, columnDensity, makeRng, poisson, pcg, hsvToRgb,
   columnRef, angularPoly, radialLookup, nearestDepthRef, NO_DEPTH, expectedNearestWeights, EXPECTED_STEPS,
   angularMax2, momentumDirection, momentumQ, streakHalf, localMomentumTensor, jacobiEigen, psiSign, localMomentum,
+  localSpread, densitySpread, columnSpread,
 } from '../js/math.js';
 import { radialRefR, HUND_ORDER } from '../js/orbitals.js';
 import { STREAK_R, expandIncludes } from '../js/shaders.js';
@@ -1642,6 +1644,45 @@ test( 'local momentum: |psi|^2-weighted local spread = the momentum distribution
   }
 });
 
+test( 'column spread (CPU): rho T without clamps; over the plane it gives <q^2>; 20 steps vs a fine march', () => {
+  // Away from nodes, densitySpread's ratio is localSpread.
+  for( const [ id, X ] of [[ '2s', [ 0.3, 0.5, 1.4 ]], [ '3px', [ 1.2, -0.4, 0.7 ]], [ '3dz2', [ 0.4, 0.9, 1.6 ]],
+    [ '4fxyz', [ 1.1, 0.8, -0.6 ]]]) {
+    const o = ORBITALS[ P( id )], [ m, k ] = densitySpread( o, X );
+    near( k / m, localSpread( o, X ), 1e-9 * localSpread( o, X ), `${ id }: spread / density` );
+  }
+  // Over the whole plane, the column-weighted spread is <q^2> = 1 (1s: T >= 0,
+  // so nothing is dropped; 2s: dropping T's negative part adds about 5%).
+  // s is symmetric: rings of radius b, columns along z.
+  for( const [ id, lo, hi ] of [[ '1s', 0.995, 1.005 ], [ '2s', 0.995, 1.08 ]]) {
+    const o = ORBITALS[ P( id )], ext = TABLES.rows[ o.row ].extent, nb = 200;
+    let n = 0, k = 0;
+    for( let i = 0; i < nb; i++ ) {
+      const b = ( i + 0.5 ) * ext / nb, col = columnRef( TABLES, o, [ b, 0, 0 ], [ 0, 0, 1 ]);
+      n += b * col;
+      k += b * col * columnSpread( TABLES, o, [ b, 0, 0 ], [ 0, 0, 1 ], false, 200 );
+    }
+    assert( k / n > lo && k / n < hi, `${ id }: <q^2> over the plane ${ ( k / n ).toFixed( 4 )}` );
+  }
+  // The shader's 20 steps against 4000. Measured worst 0.010 in ln p (4s, the
+  // ray past the nucleus, where the s cusp is narrow); 0.02 is a hundredth of
+  // a typical palette range.
+  let worst = 0;
+  for( const { id, o, d, P: Pr } of marchCases()) {
+    for( const cut of [ false, true ]) {
+      const fine = columnSpread( TABLES, o, Pr, d, cut, 4000 );
+      if( !( fine > 0 )) continue;
+      worst = Math.max( worst, Math.abs( 0.5 * Math.log( columnSpread( TABLES, o, Pr, d, cut ) / fine )));
+    }
+  }
+  assert( worst < 0.02, `worst |ln p - fine| ${ worst.toFixed( 4 )}` );
+  // expectedNearestWeights' values: a constant value gives the weights times it.
+  const { o, d, P: Pr } = marchCases()[ 4 ];
+  const { weights, values } = expectedNearestWeights( TABLES, [{ orbital: o, kappa: 1, lambda: 2 }], Pr, d, false,
+    EXPECTED_STEPS, () => 0.7 );
+  near( values[ 0 ], 0.7 * weights[ 0 ], 1e-12, 'constant value' );
+});
+
 // The detection pass of a streak frame for oxygen, rotated, nearest color.
 const STREAK_Q = qAxisAngle([ 0.3, 1, 0.2 ], 0.9 );
 function streakFrame( k = 1, streaks = true ) {
@@ -1837,7 +1878,7 @@ await testAsync( 'app: Depth fog follows the URL, needs nearest color, f toggles
   f.remove();
 });
 
-await testAsync( 'app: Expected follows the URL, e toggles, Momentum lines and per-detection palettes need it off', async () => {
+await testAsync( 'app: Expected follows the URL, e toggles, Momentum lines and the phase palette need it off', async () => {
   const f = await loadApp( 'z=5&paused=1&spin=0&expected=1' );
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel ), st = app.state;
   const key = k => f.contentWindow.dispatchEvent( new f.contentWindow.KeyboardEvent( 'keydown', { key: k }));
@@ -1849,8 +1890,10 @@ await testAsync( 'app: Expected follows the URL, e toggles, Momentum lines and p
     key( 'e' );
     assert( st.expected && !st.streaks, 'e: Expected on, lines off' );
   }
+  app.setScheme( 'momentum' );
+  assert( st.expected && st.color === 'nearest', 'the momentum palette keeps Expected on' );
   app.setScheme( 'phase' );
-  assert( !st.expected && st.color === 'nearest', 'a per-detection palette turns Expected off' );
+  assert( !st.expected && st.color === 'nearest', 'the phase palette turns Expected off' );
   app.setScheme( 'shape' );
   key( 'e' );
   assert( st.expected, 'e: on' );
@@ -1955,6 +1998,18 @@ test( 'palettes: core/valence per orbital; sign of psi and local momentum (CPU)'
   assert( lo < Math.log( fe.zeff[ orbitalIndex( '4s' )] / 4 ) + 1e-9, 'slow end below the 4s kappa' );
 });
 
+test( 'point palettes: phase needs nearest without Expected; momentum anything but X-ray without Expected', () => {
+  const at = ( color, expected ) => ({ color, expected });
+  assert( schemeBlockers( 'phase', at( 'nearest', false )).length === 0, 'phase: nearest' );
+  assert( schemeBlockers( 'phase', at( 'blend', true )).join() === 'X-ray,Expected', 'phase: X-ray and Expected' );
+  assert( schemeBlockers( 'phase', at( 'nearest', true )).join() === 'Expected', 'phase: Expected' );
+  for( const [ color, expected ] of [[ 'nearest', false ], [ 'nearest', true ], [ 'blend', true ]]) {
+    assert( schemeBlockers( 'momentum', at( color, expected )).length === 0, `momentum: ${ color } ${ expected }` );
+  }
+  assert( schemeBlockers( 'momentum', at( 'blend', false )).join() === 'X-ray', 'momentum: noisy X-ray' );
+  assert( schemeBlockers( 'shell', at( 'blend', false )).length === 0, 'orbital palettes: anywhere' );
+});
+
 test( 'GPU phase and momentum palettes match the CPU mirror at each detection', () => {
   for( const [ z, scheme ] of [[ 10, 'phase' ], [ 18, 'phase' ], [ 18, 'momentum' ]]) {
     const { det, state } = renderFrame( z, { color: 'nearest', streaks: 'local', scheme, seed: 5, q: STREAK_Q,
@@ -1995,6 +2050,107 @@ test( 'GPU phase and momentum palettes match the CPU mirror at each detection', 
   }
 });
 
+// The momentum palette position (0 slow, 1 fast) of ln p in range
+// [ lo, hi ] (momentumRange), as momentumT() in the shader.
+const paletteT = ( lnp, [ lo, hi ]) => Math.min( 1, Math.max( 0, ( lnp - lo ) / ( hi - lo )));
+
+// The momentum palette position a dark-theme pixel shows. The palette's two
+// hues are opposite, so a pixel's chroma is its total times (1 - 2 t) toward
+// slow: its purity is |1 - 2 t|, and its hue says which side of neutral.
+function pixelMomentumT( px, i ) {
+  const rgb = [ px[ i ], px[ i + 1 ], px[ i + 2 ]];
+  const max = Math.max( ...rgb ), purity = ( max - Math.min( ...rgb )) / max;
+  return rgb[ 2 ] > rgb[ 0 ] ? ( 1 - purity ) / 2 : ( 1 + purity ) / 2;
+}
+
+// Render one 256 x 256 frame of element z; the pixels and the geometry
+// (halfExtent, gains).
+function renderWithGeometry( z, opts ) {
+  const canvas = document.createElement( 'canvas' );
+  canvas.width = 256; canvas.height = 256;
+  const r = createRenderer( canvas, TABLES );
+  const state = frameState( z, opts );
+  const geo = r.render( state, 1 );
+  const px = new Uint8Array( 256 * 256 * 4 );
+  r.gl.readPixels( 0, 0, 256, 256, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px );
+  r.gl.getExtension( 'WEBGL_lose_context' )?.loseContext();
+  return { px, geo, state };
+}
+
+// Bright pixels on a coarse grid of a frame (the CPU mirrors are slow), each
+// with its ray: p (atom frame, Bohr) and d.
+function sampleRays( px, geo, q, step = 12 ) {
+  const R = viewToAtom( q ), d = mat3MulVec( R, [ 0, 0, 1 ]), out = [];
+  for( let y = 4; y < 256; y += step ) for( let x = 4; x < 256; x += step ) {
+    const i = 4 * ( y * 256 + x );
+    if( Math.max( px[ i ], px[ i + 1 ], px[ i + 2 ]) < 100 ) continue;     // too dim for the purity in 8 bits
+    const xy = [(( x + 0.5 ) / 128 - 1 ) * geo.halfExtent[ 0 ], (( y + 0.5 ) / 128 - 1 ) * geo.halfExtent[ 1 ]];
+    out.push({ i, p: mat3MulVec( R, [ xy[ 0 ], xy[ 1 ], 0 ]), d });
+  }
+  return out;
+}
+
+test( 'GPU momentum palette, X-ray + Expected: each pixel is the RMS momentum of its line of sight', () => {
+  const { slow, fast } = PALETTE_COLORS.momentum;
+  near(( fast[ 0 ] - slow[ 0 ] + 360 ) % 360, 180, 0, 'the palette\'s hues are opposite (pixelMomentumT)' );
+  for( const [ z, cut ] of [[ 1, false ], [ 18, true ], [ 26, false ]]) {
+    const { px, geo, state } = renderWithGeometry( z, { color: 'blend', expected: true, scheme: 'momentum',
+      q: STREAK_Q, cut, density: 1 });
+    const el = state.element, range = momentumRange([ el ]);
+    let n = 0, worst = 0;
+    for( const { i, p, d } of sampleRays( px, geo, STREAK_Q )) {
+      // electrons on the line of sight, and the sum of their p^2
+      let N = 0, K = 0;
+      ORBITALS.forEach(( o, oi ) => {
+        if( !( el.occupancy[ oi ] > 0 )) return;
+        const kappa = el.zeff[ oi ] / o.n, Pk = p.map( c => kappa * c );
+        const e = el.occupancy[ oi ] * kappa * kappa * Math.max( columnRef( TABLES, o, Pk, d, cut ? -1 : 0 ), 0 );
+        N += e;
+        K += e * kappa * kappa * columnSpread( TABLES, o, Pk, d, cut );
+      });
+      const want = N > 0 && K > 0 ? paletteT( 0.5 * Math.log( K / N ), range ) : 0;
+      worst = Math.max( worst, Math.abs( pixelMomentumT( px, i ) - want ));
+      n++;
+    }
+    assert( n > 50, `Z=${ z }: only ${ n } pixels` );
+    assert( worst < 0.02, `Z=${ z }${ cut ? ' cut' : '' }: worst |t - CPU| ${ worst.toFixed( 4 )} over ${ n } pixels` );
+  }
+});
+
+test( 'GPU momentum palette, nearest + Expected: the expected color of the nearest detection', () => {
+  for( const z of [ 1, 10 ]) {
+    const { px, geo, state } = renderWithGeometry( z, { color: 'nearest', expected: true, scheme: 'momentum',
+      q: STREAK_Q, density: 1 });
+    const el = state.element, range = momentumRange([ el ]);
+    const tone = lambda => {
+      const shown = lambda > 1e-4 ? lambda / ( 1 - Math.exp( -lambda )) : 1 + 0.5 * lambda;
+      return Math.min( 1, Math.pow( shown / state.kMax, state.gamma ));
+    };
+    let n = 0, worst = 0;
+    for( const { i, p, d } of sampleRays( px, geo, STREAK_Q )) {
+      const items = [];
+      ORBITALS.forEach(( o, oi ) => {
+        if( !( el.occupancy[ oi ] > 0 )) return;
+        const kappa = el.zeff[ oi ] / o.n;
+        const colRef = columnRef( TABLES, o, p.map( c => kappa * c ), d );
+        items.push({ orbital: o, kappa, lambda: el.occupancy[ oi ] * kappa * kappa * colRef * geo.gains[ oi ] });
+      });
+      const { weights, values } = expectedNearestWeights( TABLES, items, p, d, false, EXPECTED_STEPS,
+        ( j, X ) => paletteT( Math.log( localMomentum( items[ j ].orbital, X, items[ j ].kappa )), range ));
+      // each orbital counts with its tone: t is the tone-weighted mean
+      let tw = 0, tv = 0;
+      items.forEach(( it, j ) => {
+        tw += tone( it.lambda ) * weights[ j ];
+        tv += tone( it.lambda ) * values[ j ];
+      });
+      worst = Math.max( worst, Math.abs( pixelMomentumT( px, i ) - tv / tw ));
+      n++;
+    }
+    assert( n > 50, `Z=${ z }: only ${ n } pixels` );
+    assert( worst < 0.02, `Z=${ z }: worst |t - CPU| ${ worst.toFixed( 4 )} over ${ n } pixels` );
+  }
+});
+
 await testAsync( 'app: Palette follows the URL; nearest-only palettes turn X-ray off; carried to print', async () => {
   const f = await loadApp( 'z=26&paused=1&spin=0&scheme=shell' );
   const app = f.contentWindow.orbitalsApp, q = sel => f.contentDocument.querySelector( sel ), st = app.state;
@@ -2005,11 +2161,24 @@ await testAsync( 'app: Palette follows the URL; nearest-only palettes turn X-ray
   assert( st.scheme === 'phase' && st.color === 'nearest', 'phase switches X-ray off' );
   q( '#v-xray' ).click();
   assert( /With X-ray on, Shape is drawn/.test( q( '#v-palette' ).title ), 'X-ray back on: the button says Shape is drawn' );
+  // Momentum: under X-ray it needs Expected, and keeps both.
+  app.setExpected( true );
+  app.setScheme( 'momentum' );
+  assert( st.color !== 'nearest' && st.expected, 'momentum under X-ray + Expected keeps both' );
+  assert( !/Shape is drawn/.test( q( '#v-palette' ).title ), 'and is drawn' );
+  app.setExpected( false );
+  assert( /With X-ray on, Shape is drawn/.test( q( '#v-palette' ).title ), 'noisy X-ray: Shape is drawn' );
+  app.setScheme( 'momentum' );
+  assert( st.color === 'nearest' && !st.expected, 'picking it there turns X-ray off' );
   f.remove();
   const p = await loadFrame( '../print.html?z=26&seed=7&paper=letter&grain=4&scheme=subshell' );
   const cap = p.contentDocument.getElementById( 'caption' ).textContent;
   assert( cap.includes( 'palette: subshell (s p d f)' ), `caption: ${ cap }` );
   p.remove();
+  const m = await loadFrame( '../print.html?z=26&seed=7&paper=letter&grain=4&scheme=momentum&color=blend&expected=1' );
+  const mcap = m.contentDocument.getElementById( 'caption' ).textContent;
+  assert( mcap.includes( 'RMS momentum along each line of sight' ), `caption: ${ mcap }` );
+  m.remove();
 });
 
 // ------------------------------------------------------------ orbital controls on the view
