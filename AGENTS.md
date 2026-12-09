@@ -71,6 +71,7 @@ static-y noise. Two atoms can be shown side by side (A/B comparison).
 | `tools/gen_tables.py`, `tools/orbitals.py` | Generate the moment tables (`data/orbital_tables*`, incl. the odd cut-away moments). |
 | `tools/gen_icons.py`, `icons/lobes.svg` | Trace the lobe outlines ahead of time (mirrors `js/lobetrace.js` and `js/contour.js`) into one SVG, a cell per shape and level, which `js/orbicons.js` loads; open it to see them all. |
 | `tools/build_elements.py` | Builds `data/elements.json` from cached, cited sources in `data/sources/`. |
+| `plans/` | Plans for deferred work (problem, approach, files, verification), each referenced from `TODO.md`. |
 | `tests/` | `test.html` + `tests.js` (browser, incl. GPU), `video.html` + `video.js` (encoders, muxers, recording, rendered images; real time), `pngread.js` (an independent PNG reader for the tests), `test_*.py` (stdlib unittest), `frames.py` + `frames.html`/`frames.js` (what the app draws for a list of URL states, hashed from its canvases; compares with a git revision), `server.py` (no-cache dev server), `bench.*` (frame-time probe). |
 
 ## Physics and math (don't break these)

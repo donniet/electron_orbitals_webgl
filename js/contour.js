@@ -37,7 +37,7 @@ export function contourLoops( g, N, level ) {
         ( tl ? 8 : 0 ) | ( tr ? 4 : 0 ) | ( br ? 2 : 0 ) | ( bl ? 1 : 0 );
       const corners =
         at( i, j ) + at( i + 1, j ) + at( i + 1, j + 1 ) + at( i, j + 1 );
-      const centre = corners / 4 > level;
+      const center = corners / 4 > level;
       switch( idx ) {
         case 1:
         case 14:
@@ -64,14 +64,14 @@ export function contourLoops( g, N, level ) {
           segs.push([ L(), T()]);
           break;
         case 5:
-          if( centre ) {
+          if( center ) {
             segs.push([ L(), T()], [ B(), Rt()]);
           } else {
             segs.push([ L(), B()], [ T(), Rt()]);
           }
           break;
         case 10:
-          if( centre ) {
+          if( center ) {
             segs.push([ T(), Rt()], [ L(), B()]);
           } else {
             segs.push([ L(), T()], [ B(), Rt()]);
@@ -93,6 +93,7 @@ export function contourLoops( g, N, level ) {
       byKey.get( key ).push( n );
     }
   });
+
   const used = new Set(), loops = [];
   for( let n = 0; n < segs.length; n++ ) {
     if( used.has( n ))

@@ -41,6 +41,28 @@ Points to settle:
 - After it lands, rewrite the `../lib/` and `lib/` includes; `frames.py`
   should be all SAME.
 
+## Performance
+
+Nothing in the live frame is CPU-bound: per-pixel work is in the shaders,
+and the JavaScript per frame is small bookkeeping and WebGL / Canvas calls
+(so WebAssembly would not help there; considered 2026-12-08). The CPU loops
+that do cost time are outside the live frame:
+
+### Recording: average sub-frames on the GPU
+
+Blending reads every sub-frame back with `readPixels` and adds it up in
+JavaScript (`createAverager`, `js/record.js`). Instead, sum on the GPU in
+two RGBA16UI textures used in turn, and divide with today's rounding in a
+resolve pass. Plan: [`plans/record-gpu-average.md`](plans/record-gpu-average.md).
+
+### Equalize: faster, more accurate d/f peak search
+
+`searchPeak` (`js/renderer.js`) takes about 1.5 s for all 22 d/f shapes,
+inside the frame where Equalize is first used, and its grid is off by up to
+2.4% (rotated copies of a shape get different peaks). Replace it with a
+coarse grid plus a local refinement. Plan:
+[`plans/equalize-peak-search.md`](plans/equalize-peak-search.md).
+
 ## Model
 
 ### Hartree–Fock orbitals instead of hydrogen-like ones
