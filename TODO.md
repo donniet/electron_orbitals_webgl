@@ -65,6 +65,13 @@ coarse grid plus a local refinement. Plan:
 
 ## Model
 
+### Momentum palette with Expected
+
+The momentum palette needs nearest color with Expected off; Shape is drawn
+otherwise. With Expected it can be the expected color of the nearest
+detection (nearest), or the RMS momentum of the electrons along each line of
+sight (X-ray). Plan: [`plans/momentum-expected.md`](plans/momentum-expected.md).
+
 ### Hartree–Fock orbitals instead of hydrogen-like ones
 
 Draw each atom's orbitals from published Roothaan–Hartree–Fock wavefunctions
